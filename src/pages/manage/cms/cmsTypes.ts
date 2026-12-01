@@ -7,9 +7,16 @@
 export type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
 export type Doc = { [key: string]: Json };
 
+/* The registration and login pages an empty CMS field leads to on this server (the API's PORTAL_REGISTER_URL / …). */
+export interface PortalLinks {
+  register_url: string;
+  login_url: string;
+}
+
 export interface LandingDoc {
   content: Doc;
   defaults: Doc;
+  portal_links?: PortalLinks;
   logo: { mime_type: string; size_bytes: number; version: string; path: string; updated_at: string } | null;
   updated_at: string | null;
   updated_by: string | null;

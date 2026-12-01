@@ -41,6 +41,8 @@ const FAQS: CmsFaq[] = [
   { id: 'f2', question: 'Is the programme free?', answer: 'Yes.', answer_kind: 'TEXT', display_order: 20, is_active: true, updated_at: '' },
 ];
 
+const PORTAL_LINKS = { register_url: 'https://testipp.example.test/register', login_url: 'https://testipp.example.test/login' };
+
 interface Opts {
   role?: ManageRole;
   write?: (method: string, path: string, body: unknown) => Response | undefined;
@@ -62,7 +64,8 @@ function mockApi(opts: Opts = {}) {
       if (path.startsWith('/manage/cms/courses/')) return json(200, { data: { ...COURSES.find((c) => path.endsWith(c.id)), ...(body as object) } });
       return json(method === 'POST' ? 201 : 200, { data: {} });
     }
-    if (path === '/manage/cms/landing') return json(200, { data: { content: CONTENT, defaults: CONTENT, logo: null, updated_at: null, updated_by: null } });
+    if (path === '/manage/cms/landing')
+      return json(200, { data: { content: CONTENT, defaults: CONTENT, portal_links: PORTAL_LINKS, logo: null, updated_at: null, updated_by: null } });
     if (path === '/manage/cms/courses') return json(200, { data: COURSES });
     if (path === '/manage/cms/faqs') return json(200, { data: FAQS });
     return json(404, { message: 'not mocked' });
@@ -115,6 +118,13 @@ describe('Manage → CMS', () => {
     expect(sent.hero.title_line1).toBe('NEW TITLE');
     expect(sent.branding.title_line2).toBe('PROGRAMME');
     expect(screen.getByRole('link', { name: 'Preview the page ↗' })).toHaveAttribute('href', 'https://landing.example.test/');
+  });
+
+  it("names the server's registration and login pages that an empty field leads to", async () => {
+    mockApi();
+    renderAt('/manage/cms/site');
+    expect(await screen.findByText("Leave empty to use the server's address: https://testipp.example.test/register")).toBeInTheDocument();
+    expect(screen.getByText("Leave empty to use the server's address: https://testipp.example.test/login")).toBeInTheDocument();
   });
 
   it('shows what the API refuses at its box and marks the tab', async () => {

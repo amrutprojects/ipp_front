@@ -19,9 +19,10 @@
 
 <!--
   Where the page's content comes from: the IPP API's public GET /landing (Manage → CMS in the panel at /manage).
-  Change it only if the API moves. If the API cannot be reached, the page shows the default content written below.
+  `npm run build` writes VITE_API_BASE_URL + /ipp here (src/landingApi.ts); a relative address is this site's own, so
+  every server reads its own API. If the API cannot be reached, the page shows the default content written below.
 -->
-<meta name="cms-api" content="https://ippapi.sumago.ai/api/v1/ipp">
+<meta name="cms-api" content="/api/v1/ipp">
 
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%235c2a0d'/%3E%3Cpath d='M32 15 8 26l24 11 24-11z' fill='%23fff'/%3E%3Cpath d='M18 32v9c8 6 20 6 28 0v-9l-14 6z' fill='%23fff' opacity='.85'/%3E%3Crect x='14' y='50' width='36' height='4' rx='2' fill='%23e88c2c'/%3E%3C/svg%3E">
 
@@ -618,8 +619,8 @@ html:not(.js) .page-loader{display:none}
       <h1>3 MONTH INTERNSHIP &amp; PLACEMENT PROGRAM</h1>
       <p>Build Industry-Ready Skills. Gain Practical Experience. Prepare for Your Career.</p>
       <p class="actions" style="justify-content:center">
-        <a class="btn btn-primary" href="https://ipp.sumago.ai/register">Register Now</a>
-        <a class="btn btn-secondary" href="https://ipp.sumago.ai/login">Login</a>
+        <a class="btn btn-primary" href="/register">Register Now</a>
+        <a class="btn btn-secondary" href="/login">Login</a>
       </p>
     </div>
   </noscript>
@@ -634,7 +635,7 @@ html:not(.js) .page-loader{display:none}
   'use strict';
 
   /*
-   * On the portal (ipp.sumago.ai) this page is the file /landing.html, which the portal's "/" opens: the address bar
+   * On the portal this page is the file /landing.html, which the portal's "/" opens: the address bar
    * shows "/" again. Anywhere else the address stays as it is.
    */
   if (location.pathname === '/landing.html' && window.history && history.replaceState) {
@@ -646,6 +647,8 @@ html:not(.js) .page-loader{display:none}
      The same as the API's defaults (ipp_backend src/modules/cms/defaults.ts)
      and its starting courses and FAQs (migration 0012).
      ====================================================================== */
+  /* The portal's pages on this site (the API names the server's own ones when it answers). */
+  var portalPage = function (p) { try { return new URL(p, location.href).href; } catch (e) { return p; } };
   var reg = function (label) { return { enabled: true, label: label || 'Register Now', action: 'register', url: '', section: 'home' }; };
   var log = function (label) { return { enabled: true, label: label || 'Login', action: 'login', url: '', section: 'home' }; };
   var DEFAULT_CONTENT = {
@@ -654,7 +657,7 @@ html:not(.js) .page-loader{display:none}
       description: 'Explore the 3 Month Internship & Placement Program offering 100% free technical skill development training, practical projects and placement assistance for eligible youth in Maharashtra.',
       keywords: '3 Month Internship Program, Free Skill Development Training Maharashtra, Free Technical Training, AI ML Training, Data Science Training, Full Stack Development Training, Python Internship, Java Internship, .NET Internship, MERN Stack Internship, Software Testing Training, Cyber Security Training, Placement Assistance Maharashtra'
     },
-    links: { register_url: 'https://ipp.sumago.ai/register', login_url: 'https://ipp.sumago.ai/login', landing_url: '' },
+    links: { register_url: portalPage('/register'), login_url: portalPage('/login'), landing_url: '' },
     branding: { logo_alt: '3 Month Internship & Placement Program', title_line1: '3 MONTH INTERNSHIP', title_line2: '& PLACEMENT PROGRAM', show_title_with_logo: true },
     header: { register: reg(), login: log(), mobile_bar: true },
     nav: [
@@ -904,8 +907,8 @@ html:not(.js) .page-loader{display:none}
     faq('q7', 'What is the annual family income limit?', 'Annual family income must be below ₹8 lakh.'),
     faq('q8', 'What is the age limit?', '18 to 35 years.'),
     faq('q9', 'Which documents are required?', 'The complete document checklist is provided in the Documents Required section above.'),
-    faq('q10', 'Where can I register?', 'Register on the official portal: https://ipp.sumago.ai/register'),
-    faq('q11', 'How can I access my account?', 'Log in to your account at: https://ipp.sumago.ai/login'),
+    faq('q10', 'Where can I register?', 'Register on the official portal: ' + portalPage('/register')),
+    faq('q11', 'How can I access my account?', 'Log in to your account at: ' + portalPage('/login')),
     faq('q12', 'Can I apply if I have already benefited from another government skill development scheme?', 'Candidates who have previously availed benefits under another Central or State Government Skill Development Training Scheme are not eligible under the stated criteria.')
   ];
 
@@ -917,7 +920,14 @@ html:not(.js) .page-loader{display:none}
   var ICONS = ['cap', 'check', 'clock', 'calendar', 'user-check', 'briefcase', 'code', 'cpu', 'bar', 'trend', 'pie', 'db', 'layers', 'coffee', 'network', 'monitor', 'server', 'globe', 'tool', 'users', 'user', 'clipboard', 'box', 'target', 'star', 'message', 'grid', 'book', 'gift', 'pin', 'id', 'file', 'home', 'photo', 'shield', 'wallet', 'ban', 'edit', 'send', 'search', 'flag', 'info', 'zap', 'mic', 'folder', 'compass', 'lock', 'bug'];
   var SECTION_IDS = ['home', 'about', 'courses', 'structure', 'benefits', 'eligibility', 'documents', 'journey', 'placement', 'faqs', 'get-started'];
   var metaApi = doc.querySelector('meta[name="cms-api"]');
-  var API = metaApi && /^https?:\/\//i.test(metaApi.content) ? metaApi.content.replace(/\/+$/, '') : '';
+  /* A relative address (the default) is this site's own API; only http(s) is ever read. */
+  var API = '';
+  if (metaApi && metaApi.content) {
+    try {
+      var apiUrl = new URL(metaApi.content, location.href);
+      if (apiUrl.protocol === 'https:' || apiUrl.protocol === 'http:') API = apiUrl.href.replace(/\/+$/, '');
+    } catch (e) { API = ''; }
+  }
   var CACHE_KEY = 'ipp-landing-cms-v1';
   var C, COURSES, FAQS, LOGO;
 

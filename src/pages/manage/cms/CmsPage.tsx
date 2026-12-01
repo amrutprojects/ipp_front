@@ -10,7 +10,7 @@ import CoursesPanel from './CoursesPanel';
 import FaqsPanel from './FaqsPanel';
 import { Fields } from './fields';
 import LogoCard from './LogoCard';
-import { CMS_TABS, partsOf, type CmsTab } from './sections';
+import { CMS_TABS, partsOf, withPortalLinks, type CmsTab } from './sections';
 
 /*
  * Manage → CMS (/manage/cms/:tab): everything the public landing page shows. The texts, links, buttons and switches of
@@ -177,7 +177,7 @@ export default function CmsPage() {
                 />
               </div>
             ) : null}
-            <Fields defs={tab.defs} value={doc} onChange={edit} path="" errors={errors} readOnly={!canEdit} />
+            <Fields defs={withPortalLinks(tab.defs, saved.portal_links)} value={doc} onChange={edit} path="" errors={errors} readOnly={!canEdit} />
           </section>
           {tab.extra === 'courses' ? <CoursesPanel canEdit={canEdit} /> : null}
           {tab.extra === 'faqs' ? <FaqsPanel canEdit={canEdit} /> : null}

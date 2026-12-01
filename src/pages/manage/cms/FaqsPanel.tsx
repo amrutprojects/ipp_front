@@ -65,7 +65,7 @@ function FaqDialog({ row, onClose, onSaved }: { row: CmsFaq | null; onClose: () 
             hint={
               kind === 'COURSES'
                 ? 'The page lists the short names of the active courses under this text, without counting them.'
-                : 'Web addresses in the answer become links.'
+                : 'Web addresses in the answer become links. {register_url} and {login_url} become the registration and login pages (Site & links).'
             }
           >
             <textarea id="faq-answer" className="inp" rows={4} maxLength={2000} value={answer} onChange={(e) => setAnswer(e.target.value)} />

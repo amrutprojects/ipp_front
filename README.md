@@ -57,5 +57,7 @@ API (`.env` of sarthi-api, see its `.env.example`):
 
 ```bash
 npm run build      # dist/, a static single-page app: serve index.html for every path (/application, /manage, …)
+                   # dist/landing.html (the home page) reads VITE_API_BASE_URL + /ipp; its Register / Login buttons go to the
+                   # API's PORTAL_REGISTER_URL / PORTAL_LOGIN_URL (else PORTAL_URL + /register, /login) or Manage → CMS → Site & links
 npm test
 ```
