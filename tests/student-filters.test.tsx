@@ -104,17 +104,20 @@ describe('Tracking panel filters', () => {
     const bar = await filterBar();
     const controls = screen.getByRole('group', { name: 'Filters' }).querySelectorAll('label, button');
     expect([...controls].map((c) => c.firstChild!.textContent)).toEqual([
-      'Name',
       'District',
       'Category',
       'Technology',
       'Centre',
       'Stage of application',
       'Documents',
-      'Mobile no.',
       'Final verification',
       'Clear filters',
     ]);
+    /* A name or a mobile number is found with the one search box, not with fields of their own. */
+    expect(bar.queryByLabelText('Name')).not.toBeInTheDocument();
+    expect(bar.queryByLabelText('Mobile no.')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('searchbox')).toHaveLength(1);
+    expect(screen.getByRole('searchbox', { name: 'Search' })).toHaveAttribute('placeholder', 'Search name, email, mobile or registration ID');
     expect(texts(bar.getByLabelText('Technology'))).toEqual(['All technologies', 'Full Stack Python', 'Cyber Security']);
     expect(texts(bar.getByLabelText('Centre'))).toEqual(['All centres', 'Pune Centre']);
     expect(texts(bar.getByLabelText('District'))).toEqual(['All districts', 'Pune', 'Satara']);
@@ -155,21 +158,17 @@ describe('Tracking panel filters', () => {
     await userEvent.selectOptions(bar.getByLabelText('Stage of application'), 'ADMIN');
     await userEvent.selectOptions(bar.getByLabelText('Documents'), 'Verified');
     await userEvent.selectOptions(bar.getByLabelText('Final verification'), 'Not verified');
-    await userEvent.type(bar.getByLabelText('Name'), ' Asha ');
-    await userEvent.type(bar.getByLabelText('Mobile no.'), '90000');
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Filter by follow-up' }), 'NONE');
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search' }), 'IPP-000001');
     await waitFor(
       () =>
         expect(sent(lists)).toEqual({
-          name: 'Asha',
           district_id: DISTRICT,
           caste_id: CASTE,
           technology_id: TECHNOLOGY,
           centre_id: CENTRE,
           application_stage: 'ADMIN',
           documents: 'VERIFIED',
-          mobile: '90000',
           final: 'NOT_VERIFIED',
           follow_up: 'NONE',
           search: 'IPP-000001',
@@ -178,24 +177,20 @@ describe('Tracking panel filters', () => {
     );
   });
 
-  it('applies the text filters once typing stops, and keeps only the digits of a mobile number', async () => {
+  it('applies the search once typing stops: a name or a mobile number is searched for there', async () => {
     const lists = mockApi();
     renderPage();
-    const bar = await filterBar();
+    await filterBar();
     const before = lists.length;
-    await userEvent.type(bar.getByLabelText('Name'), 'Asha');
+    const search = screen.getByRole('searchbox', { name: 'Search' });
+    await userEvent.type(search, ' Asha ');
     expect(lists).toHaveLength(before);
-    await waitFor(() => expect(sent(lists)).toEqual({ name: 'Asha' }));
+    await waitFor(() => expect(sent(lists)).toEqual({ search: 'Asha' }));
     expect(lists).toHaveLength(before + 1);
 
-    const mobile = bar.getByLabelText('Mobile no.');
-    await userEvent.type(mobile, '90 00a');
-    expect(mobile).toHaveValue('9000');
-    await userEvent.clear(mobile);
-    await userEvent.click(mobile);
-    await userEvent.paste('+91 90000 00000');
-    expect(mobile).toHaveValue('9000000000');
-    await waitFor(() => expect(sent(lists)).toEqual({ name: 'Asha', mobile: '9000000000' }));
+    await userEvent.clear(search);
+    await userEvent.type(search, '9000000000');
+    await waitFor(() => expect(sent(lists)).toEqual({ search: '9000000000' }));
   });
 
   it('goes back to page 1 when a filter changes', async () => {
@@ -210,8 +205,8 @@ describe('Tracking panel filters', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Next →' }));
     await waitFor(() => expect(lists[lists.length - 1]!.get('page')).toBe('2'));
-    await userEvent.type(bar.getByLabelText('Name'), 'Asha');
-    await waitFor(() => expect(sent(lists)).toEqual({ documents: 'NOT_VERIFIED', name: 'Asha' }));
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search' }), 'Asha');
+    await waitFor(() => expect(sent(lists)).toEqual({ documents: 'NOT_VERIFIED', search: 'Asha' }));
     expect(lists[lists.length - 1]!.get('page')).toBe('1');
   });
 
@@ -285,17 +280,16 @@ describe('Tracking panel filters', () => {
     await userEvent.selectOptions(bar.getByLabelText('Centre'), 'Pune Centre');
     await userEvent.selectOptions(bar.getByLabelText('Final verification'), 'Verified');
     await userEvent.click(screen.getByRole('button', { name: /Step 2 filled/ }));
-    await userEvent.type(bar.getByLabelText('Name'), 'Asha');
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search' }), 'asha');
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Filter by follow-up' }), 'CALLED');
-    await waitFor(() => expect(sent(lists)).toMatchObject({ name: 'Asha', search: 'asha', follow_up: 'CALLED', application_stage: 'MAIN_DONE' }));
+    await waitFor(() => expect(sent(lists)).toMatchObject({ search: 'asha', follow_up: 'CALLED', application_stage: 'MAIN_DONE' }));
     await userEvent.click(screen.getByRole('button', { name: 'Next →' }));
     await waitFor(() => expect(lists[lists.length - 1]!.get('page')).toBe('2'));
 
     await userEvent.click(bar.getByRole('button', { name: 'Clear filters' }));
     await waitFor(() => expect(sent(lists)).toEqual({}));
     expect(lists[lists.length - 1]!.get('page')).toBe('1');
-    for (const label of ['Name', 'District', 'Category', 'Technology', 'Centre', 'Stage of application', 'Documents', 'Mobile no.', 'Final verification'])
+    for (const label of ['District', 'Category', 'Technology', 'Centre', 'Stage of application', 'Documents', 'Final verification'])
       expect(bar.getByLabelText(label)).toHaveValue('');
     expect(screen.getByRole('searchbox', { name: 'Search' })).toHaveValue('');
     expect(screen.getByRole('combobox', { name: 'Filter by follow-up' })).toHaveValue('');

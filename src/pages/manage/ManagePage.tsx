@@ -21,8 +21,8 @@ import DeleteRecordDialog from './DeleteRecordDialog';
 import StudentFilters, { filtersFromAddress, NO_FILTERS, type ListFilters } from './StudentFilters';
 
 const LIMIT = 25;
-/* What is typed into the search and the text filters, as applied (once typing stops). */
-const NO_TEXT = { search: '', name: '', mobile: '' };
+/* What is typed into the search, as applied (once typing stops). */
+const NO_TEXT = { search: '' };
 
 /* A phone with an arrow: "follow up this student". */
 function FollowUpIcon() {
@@ -88,12 +88,10 @@ export default function ManagePage() {
             /* The Submitted tile covers every approval stage; all other stages are stages of application. */
             stage: stage === 'SUBMITTED' ? stage : undefined,
             application_stage: stage === 'SUBMITTED' ? undefined : stage || undefined,
-            name: text.name || undefined,
             district_id: district_id || undefined,
             caste_id: caste_id || undefined,
             technology_id: technology_id || undefined,
             documents: documents || undefined,
-            mobile: text.mobile || undefined,
             centre_id: centre_id || undefined,
             final: final || undefined,
             follow_up: followUp || undefined,
@@ -160,20 +158,19 @@ export default function ManagePage() {
   useEffect(() => {
     void loadOptions();
   }, [loadOptions]);
-  /* Search, name and mobile: applied after typing stops. */
+  /* The search: applied after typing stops. */
   useEffect(() => {
-    const next = { search: search.trim(), name: filters.name.trim(), mobile: filters.mobile };
-    if (next.search === text.search && next.name === text.name && next.mobile === text.mobile) return;
+    const next = { search: search.trim() };
+    if (next.search === text.search) return;
     const t = setTimeout(() => {
       setText(next);
       setPage(1);
     }, 400);
     return () => clearTimeout(t);
-  }, [search, filters.name, filters.mobile, text]);
+  }, [search, text]);
   const changeFilters = (patch: Partial<ListFilters>) => {
     setFilters((f) => ({ ...f, ...patch }));
-    /* The text filters go back to page 1 once they are applied. */
-    if (!('name' in patch) && !('mobile' in patch)) setPage(1);
+    setPage(1);
   };
   /* Everything that narrows the list, the search and the follow-up filter included. */
   const clearFilters = () => {

@@ -2,24 +2,20 @@ import { APPLICATION_STAGES, type ApplicationStage, type FilterChoice, type List
 
 /* What the list is filtered by; '' = all. The summary tiles also set `stage` (SUBMITTED = submitted, at any approval stage). */
 export interface ListFilters {
-  name: string;
   district_id: string;
   caste_id: string;
   technology_id: string;
   stage: ApplicationStage | Stage | '';
   documents: VerifiedFilter | '';
-  mobile: string;
   centre_id: string;
   final: VerifiedFilter | '';
 }
 export const NO_FILTERS: ListFilters = {
-  name: '',
   district_id: '',
   caste_id: '',
   technology_id: '',
   stage: '',
   documents: '',
-  mobile: '',
   centre_id: '',
   final: '',
 };
@@ -90,8 +86,8 @@ function Choice({
 }
 
 /*
- * The list's filters, in the order every student list of the program has them. District, category, technology, centre and
- * stage are chosen from GET /manage/filters; name and mobile match a part (the page applies them once typing stops).
+ * The list's filters, in the order every student list of the program has them, chosen from GET /manage/filters. A name or a
+ * mobile number is found with the list's search box, which also finds e-mails and registration IDs.
  */
 export default function StudentFilters({
   value,
@@ -117,17 +113,6 @@ export default function StudentFilters({
   return (
     <div className="filters" role="group" aria-label="Filters">
       <div className="filters-grid">
-        <label>
-          Name
-          <input
-            className="inp"
-            type="search"
-            maxLength={100}
-            autoComplete="off"
-            value={value.name}
-            onChange={(e) => onChange({ name: e.target.value })}
-          />
-        </label>
         <Choice
           label="District"
           all="All districts"
@@ -173,18 +158,6 @@ export default function StudentFilters({
           options={VERIFIED}
           onChange={(v) => onChange({ documents: v as ListFilters['documents'] })}
         />
-        <label>
-          Mobile no.
-          {/* Digits only; of a pasted +91 number, the last ten. */}
-          <input
-            className="inp"
-            type="search"
-            inputMode="numeric"
-            autoComplete="off"
-            value={value.mobile}
-            onChange={(e) => onChange({ mobile: e.target.value.replace(/\D/g, '').slice(-10) })}
-          />
-        </label>
         <Choice
           label="Final verification"
           all="All"
