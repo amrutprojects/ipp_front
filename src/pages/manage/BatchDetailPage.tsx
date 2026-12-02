@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { api, ApiError } from '../../api';
+import { api, ApiError, downloadFile } from '../../api';
 import { Field, fmtDate, Notice } from '../../components/ui';
 import { useCanEdit } from '../../session';
 import type { ApplicantDetail, ApprovalEvent, BatchDetail } from '../../types';
@@ -52,6 +52,8 @@ export default function BatchDetailPage() {
   const [busy, setBusy] = useState(false);
   /* The students whose history is open. */
   const [open, setOpen] = useState<Set<string>>(new Set());
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState('');
 
   /* The batch as the API has it, also in the form. */
   const show = useCallback((b: BatchDetail) => {
@@ -221,7 +223,26 @@ export default function BatchDetailPage() {
         </section>
       ) : null}
 
-      <h3 style={{ margin: '18px 0 8px' }}>Students in this batch</h3>
+      <div className="row" style={{ margin: '18px 0 8px' }}>
+        <h3 style={{ margin: 0 }}>Students in this batch</h3>
+        <span className="spacer" />
+        {/* The saved batch and every student of it, as the server has them now (the details form need not be saved first). */}
+        <button
+          type="button"
+          className="btn sm"
+          disabled={exporting}
+          onClick={() => {
+            setExportError('');
+            setExporting(true);
+            void downloadFile(`/manage/batches/${encodeURIComponent(id)}/export.xlsx`, 'manage', `${batch.name}.xlsx`)
+              .catch(() => setExportError('Could not export the batch to Excel. Please try again.'))
+              .finally(() => setExporting(false));
+          }}
+        >
+          {exporting ? 'Preparing Excel…' : 'Export to Excel'}
+        </button>
+      </div>
+      {exportError ? <Notice tone="error">{exportError}</Notice> : null}
       <div className="tbl-wrap">
         <table className="tbl">
           <thead>

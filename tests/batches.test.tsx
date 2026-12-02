@@ -121,6 +121,7 @@ interface Opts {
   patch?: (body: unknown) => Response;
   batches?: Batch[];
   pages?: Applicant[][];
+  exportXlsx?: () => Response;
 }
 function mockApi(opts: Opts = {}) {
   const calls: { method: string; url: string; body?: unknown }[] = [];
@@ -174,6 +175,16 @@ function mockApi(opts: Opts = {}) {
     if (url.endsWith('/manage/batches/b1') && method === 'PATCH')
       return opts.patch ? opts.patch(body) : json(200, { data: { ...DETAIL, ...(body as object) } });
     if (url.endsWith('/manage/batches/b1')) return json(200, { data: DETAIL });
+    if (url.endsWith('/manage/batches/b1/export.xlsx'))
+      return opts.exportXlsx
+        ? opts.exportXlsx()
+        : new Response(new Blob(['PK']), {
+            status: 200,
+            headers: {
+              'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+              'Content-Disposition': `attachment; filename="Pune_Batch_1.xlsx"; filename*=UTF-8''Pune%20Batch%201.xlsx`,
+            },
+          });
     return json(404, { message: 'Batch not found' });
   });
   return calls;
@@ -593,5 +604,47 @@ describe('Batches (tracking panel)', () => {
     renderAt('/manage/batches/unknown');
     expect(await screen.findByText('Batch not found')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '← Batches' })).toHaveAttribute('href', '/manage/batches');
+  });
+});
+
+describe('Export a batch to Excel', () => {
+  const saving = () => {
+    URL.createObjectURL = vi.fn(() => 'blob:xlsx');
+    URL.revokeObjectURL = vi.fn();
+    const saved: string[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      saved.push(this.download);
+    });
+    return saved;
+  };
+
+  it('downloads the saved batch beside "Students in this batch", without saving the details first', async () => {
+    const calls = mockApi();
+    const saved = saving();
+    renderAt('/manage/batches/b1');
+    const heading = await screen.findByRole('heading', { name: 'Students in this batch' });
+    const button = within(heading.parentElement!).getByRole('button', { name: 'Export to Excel' });
+    /* A name typed but not saved: the export is of the saved batch, and nothing is saved for it. */
+    const name = screen.getByLabelText(/Batch name/);
+    await userEvent.clear(name);
+    await userEvent.type(name, 'Not saved yet');
+    await userEvent.click(button);
+    await waitFor(() => expect(saved).toEqual(['Pune Batch 1.xlsx']));
+    const exports = calls.filter((c) => c.url.endsWith('/manage/batches/b1/export.xlsx'));
+    expect(exports).toHaveLength(1);
+    expect(exports[0]!.method).toBe('GET');
+    expect(calls.some((c) => c.method === 'PATCH')).toBe(false);
+    expect(button).toBeEnabled();
+    expect(button).toHaveTextContent('Export to Excel');
+  });
+
+  it('is there for a view-only login too, and says so when the export fails', async () => {
+    mockApi({ role: 'VIEWER', exportXlsx: () => json(500, { message: 'Something went wrong' }) });
+    const saved = saving();
+    renderAt('/manage/batches/b1');
+    await userEvent.click(await screen.findByRole('button', { name: 'Export to Excel' }));
+    expect(await screen.findByText('Could not export the batch to Excel. Please try again.')).toBeInTheDocument();
+    expect(saved).toEqual([]);
+    expect(screen.queryByLabelText(/Batch name/)).not.toBeInTheDocument();
   });
 });
