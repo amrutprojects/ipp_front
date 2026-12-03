@@ -251,14 +251,18 @@ describe('the students of a batch', () => {
     expect(isBatch(two, rules)).toBe(true);
     expect(pickBlocked(satara[2]!, two, rules)).toEqual({ reason: '2 of 2 are selected', show: false });
     const three = addPicks(pune, [], rules);
-    expect([three.length, isBatch(three, rules), isBatch(three.slice(0, 2), rules)]).toEqual([3, true, false]);
+    /* Fewer than the size is a batch too (with free places); none, or more than the size, is not. */
+    expect([three.length, isBatch(three, rules), isBatch(three.slice(0, 2), rules), isBatch([], rules)]).toEqual([3, true, true, false]);
+    expect(isBatch([...three, toPick(pune[3]!)], rules)).toBe(false);
+    expect(isBatch(three, { ...rules, size: null })).toBe(false);
   });
 
   it('without a district: any size there is, as the centre’s district decides; with one, that district’s', () => {
     const open = { ...rules, districtRequired: false };
     const all = addPicks(none, [], open);
     expect(all).toHaveLength(3);
-    expect([1, 2, 3].map((n) => isBatch(all.slice(0, n), open))).toEqual([false, true, true]);
+    expect([1, 2, 3].map((n) => isBatch(all.slice(0, n), open))).toEqual([true, true, true]);
+    expect(isBatch([...all, toPick(none[3]!)], open)).toBe(false);
     /* Two of Satara are full, whoever they are. */
     expect(pickBlocked(satara[0]!, all.slice(0, 2), open)).toEqual({ reason: '2 of 2 are selected', show: false });
     expect(pickBlocked(satara[0]!, all.slice(0, 1), open)).toBeNull();

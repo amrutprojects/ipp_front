@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, ApiError } from '../../api';
 import { Field, fmtDate, Modal, Notice } from '../../components/ui';
-import { FOLLOW_UP_NOTE_MAX, FOLLOW_UP_STATUS, type Applicant, type FollowUp, type FollowUpStatus } from '../../types';
+import { FOLLOW_UP_NOTE_MAX, type Applicant, type FollowUp, type FollowUpChoice, type FollowUpStatus } from '../../types';
 
 /*
- * Follow-up of one student: record a status (Pending follow-up, Follow-up call, Second follow-up, Form filled) with an
+ * Follow-up of one student: record a status (the ones switched on in Masters → Dropdown lists → Follow-up status) with an
  * optional note, and see every earlier follow-up (newest first, who recorded it and when). Each save adds to the history.
  */
 export default function FollowUpDialog({
@@ -21,8 +21,13 @@ export default function FollowUpDialog({
 }) {
   const [history, setHistory] = useState<FollowUp[] | null>(null);
   const [historyFailed, setHistoryFailed] = useState(false);
+  /* The statuses offered now (null = not loaded yet). */
+  const [choices, setChoices] = useState<FollowUpChoice[] | null>(null);
+  const [choicesFailed, setChoicesFailed] = useState(false);
   /* Starts from the list row; replaced by the latest saved status once the history arrives, unless already changed. */
-  const [status, setStatus] = useState<FollowUpStatus>(applicant.follow_up?.status ?? 'PENDING');
+  const [status, setStatus] = useState<FollowUpStatus>(applicant.follow_up?.status ?? '');
+  /* The student's status while it is offered; else (none yet, or switched off or deleted since) the first one offered. */
+  const chosen = choices?.some((c) => c.code === status) ? status : (choices?.[0]?.code ?? '');
   const touched = useRef(false);
   /* Once a save has started, its answer is the history; a slower first load must not overwrite it. */
   const saving = useRef(false);
@@ -39,7 +44,7 @@ export default function FollowUpDialog({
       .then((r) => {
         if (!live || saving.current) return;
         setHistory(r.data);
-        if (!touched.current) setStatus(r.data[0]?.status ?? 'PENDING');
+        if (!touched.current) setStatus(r.data[0]?.status ?? '');
       })
       .catch(() => live && !saving.current && setHistoryFailed(true));
     return () => {
@@ -47,16 +52,27 @@ export default function FollowUpDialog({
     };
   }, [url]);
 
+  useEffect(() => {
+    if (readOnly) return;
+    let live = true;
+    api<FollowUpChoice[]>('/manage/follow-up-statuses', { realm: 'manage' })
+      .then((r) => live && setChoices(r.data ?? []))
+      .catch(() => live && setChoicesFailed(true));
+    return () => {
+      live = false;
+    };
+  }, [readOnly]);
+
   const save = async (e: FormEvent) => {
     e.preventDefault();
-    if (busy) return;
+    if (busy || !chosen) return;
     saving.current = true;
     setError('');
     setFieldErrors({});
     setSaved(false);
     setBusy(true);
     try {
-      const res = await api<FollowUp[]>(url, { method: 'POST', realm: 'manage', body: { status, note: note.trim() || undefined } });
+      const res = await api<FollowUp[]>(url, { method: 'POST', realm: 'manage', body: { status: chosen, note: note.trim() || undefined } });
       setHistory(res.data);
       setHistoryFailed(false);
       setNote('');
@@ -87,22 +103,36 @@ export default function FollowUpDialog({
         <form onSubmit={save} noValidate>
           {error ? <Notice tone="error">{error}</Notice> : null}
           {saved ? <Notice tone="ok">Follow-up saved.</Notice> : null}
+          {choices?.length === 0 ? (
+            <Notice tone="warn">
+              No follow-up status is switched on. Add one, or switch one on, in Masters → Dropdown lists → Follow-up status.
+            </Notice>
+          ) : null}
           <div className="grid one">
-            <Field id="fu-status" label="Follow-up status" error={fieldErrors.status}>
+            <Field
+              id="fu-status"
+              label="Follow-up status"
+              error={
+                fieldErrors.status ||
+                (choicesFailed ? 'Could not load the follow-up statuses. Close and open the follow-up again.' : undefined)
+              }
+            >
               <select
                 id="fu-status"
                 className="inp"
-                value={status}
+                value={chosen}
+                disabled={!choices?.length}
                 onChange={(e) => {
                   touched.current = true;
-                  setStatus(e.target.value as FollowUpStatus);
+                  setStatus(e.target.value);
                   setSaved(false);
                 }}
                 data-autofocus
               >
-                {Object.entries(FOLLOW_UP_STATUS).map(([code, label]) => (
-                  <option key={code} value={code}>
-                    {label}
+                {choices === null ? <option value="">{choicesFailed ? '—' : 'Loading…'}</option> : null}
+                {(choices ?? []).map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.label}
                   </option>
                 ))}
               </select>
@@ -132,7 +162,7 @@ export default function FollowUpDialog({
             <button type="button" className="btn ghost" onClick={onClose} disabled={busy}>
               Close
             </button>
-            <button type="submit" className="btn" disabled={busy}>
+            <button type="submit" className="btn" disabled={busy || !chosen}>
               {busy ? 'Saving…' : 'Save follow-up'}
             </button>
           </div>

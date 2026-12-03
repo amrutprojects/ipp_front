@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { api, type PageMeta } from '../../api';
 import { fmtDate, Notice } from '../../components/ui';
 import type { Batch, BatchPlace } from '../../types';
+import { CapacityBadge } from './BatchCapacity';
 import { batchDates, deliveryLabel } from './batchPlan';
 import { BatchRunCell } from './BatchRun';
 import BatchSync from './BatchSync';
@@ -81,7 +82,7 @@ export default function BatchesPage() {
         To create a batch, select students in <Link to="/manage?application_stage=BATCH">Applicants (waiting for a batch)</Link> and choose
         Create batch.
         {meta?.size
-          ? ` A batch has exactly ${meta.size} student${meta.size === 1 ? '' : 's'} of one district, or as many as the district's own size (Settings → Batch size).`
+          ? ` A batch has up to ${meta.size} student${meta.size === 1 ? '' : 's'} of one district, or the district's own size (Settings → Batch size); it starts only when it is complete.`
           : ''}
       </p>
       {error ? <Notice tone="error">{error}</Notice> : null}
@@ -104,7 +105,10 @@ export default function BatchesPage() {
               <th>Batch</th>
               <th>District</th>
               <th>Centre</th>
+              <th>Capacity</th>
               <th>Students</th>
+              <th>Remaining</th>
+              <th>Status</th>
               <th>Where it is now</th>
               <th>Batch status</th>
               <th>Rejected</th>
@@ -117,7 +121,7 @@ export default function BatchesPage() {
           <tbody>
             {rows.length === 0 ? (
               <tr>
-                <td colSpan={12} className="center muted" style={{ padding: 28 }}>
+                <td colSpan={15} className="center muted" style={{ padding: 28 }}>
                   {loading ? 'Loading…' : query ? 'No batches match.' : 'No batches yet.'}
                 </td>
               </tr>
@@ -134,7 +138,11 @@ export default function BatchesPage() {
                     {b.centre.name ?? '—'}
                     {b.centre.code ? <div className="hint mono">{b.centre.code}</div> : null}
                   </td>
-                  <td>{b.students}</td>
+                  {/* The saved capacity (an older API: the size the batch was made with). */}
+                  <td>{b.capacity?.size ?? b.size}</td>
+                  <td>{b.capacity?.students ?? b.students}</td>
+                  <td>{b.capacity ? b.capacity.remaining : '—'}</td>
+                  <td>{b.capacity ? <CapacityBadge capacity={b.capacity} /> : '—'}</td>
                   <td>
                     {batchPlaces(b)}
                     <BatchSync batch={b} onRetried={() => void load()} />

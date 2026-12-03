@@ -29,8 +29,8 @@ export const choseOther = (picks: BatchPick[], centre: { id: string; name: strin
 };
 
 /*
- * What a batch must be: exactly as many students as the size of its district (its own, else `size`; null = not loaded), all of
- * one district (or without one, if not required).
+ * What a batch must be: at least one student and at most the size of its district (its own, else `size`; null = not loaded),
+ * all of one district (or without one, if not required). With fewer it has free places, and it starts only when complete.
  */
 export interface BatchRules {
   size: number | null;
@@ -49,12 +49,12 @@ export function sizeFor(picks: Pick<BatchPick, 'district_id'>[], { size, sizes }
 }
 
 /*
- * Whether these are as many as a batch has. Students without a district only: their centre's district decides (in the
- * dialog), so any size there is will do here.
+ * Whether these can make a batch: one at least, never more than its size. Students without a district only: their centre's
+ * district decides (in the dialog), so up to the largest size there is will do here.
  */
 const anySize = ({ size, sizes }: Pick<BatchRules, 'size' | 'sizes'>) => (size === null ? [] : [size, ...Object.values(sizes)]);
 export const isBatch = (picks: BatchPick[], rules: BatchRules): boolean =>
-  districtOf(picks) ? picks.length === sizeFor(picks, rules) : anySize(rules).includes(picks.length);
+  picks.length > 0 && picks.length <= (districtOf(picks) ? (sizeFor(picks, rules) ?? 0) : Math.max(0, ...anySize(rules)));
 
 /*
  * Why a student who waits for a batch cannot be ticked now; null = can be (or is). `show` = said in the row, not only on the

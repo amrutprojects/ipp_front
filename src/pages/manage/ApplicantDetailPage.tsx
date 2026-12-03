@@ -4,13 +4,23 @@ import { api, ApiError, downloadFile, openFile } from '../../api';
 import { kb } from '../../components/DocumentField';
 import { fmtDate, Notice } from '../../components/ui';
 import { fallbackView, viewRows } from '../../form';
-import { MAIN_FIELDS, type Applicant, type ApplicantDetail, type DocumentCheckSaved, type FollowUp, type FormEdit, type Stage } from '../../types';
+import {
+  MAIN_FIELDS,
+  type Applicant,
+  type ApplicantDetail,
+  type DocumentCheckSaved,
+  type FollowUp,
+  type FormEdit,
+  type HistoryClear,
+  type Stage,
+} from '../../types';
 import ApprovalHistory from './ApprovalHistory';
 import ApprovalStageCell from './ApprovalStageCell';
 import ApproveDialog from './ApproveDialog';
 import { RejectButton, ReturnsCard, useReturns } from './ReturnToCandidate';
 import FollowUpDialog from './FollowUpDialog';
 import { ManageShell } from './ManageLayout';
+import { BatchTransfersCard, StudentActions } from './StudentBatchActions';
 import { useCanEdit } from '../../session';
 
 /* The cards of the form, whichever step a field is asked in. */
@@ -189,6 +199,8 @@ export default function ApplicantDetailPage() {
   const [history, setHistory] = useState<FollowUp[] | null>(null);
   const [historyFailed, setHistoryFailed] = useState(false);
   const [following, setFollowing] = useState(false);
+  /* Goes up after the history is cleared or the batch changed: the batch transfers are loaded again. */
+  const [changes, setChanges] = useState(0);
   const canEdit = useCanEdit();
 
   useEffect(() => {
@@ -287,6 +299,11 @@ export default function ApplicantDetailPage() {
   const rows = viewRows(detail.view_fields ?? fallbackView(form, d, detail.aadhaar_masked), 'en').map((r) =>
     r.text ? r : { ...r, text: r.key === 'email' ? account.email : r.key === 'mobile_number' ? account.mobile_number : '' },
   );
+  /* The latest clear of the approval history (ADMIN only: the API leaves it out for a VIEWER, and it is not shown to one). */
+  const lastClear = canEdit
+    ? (detail.history_clears ?? []).reduce<HistoryClear | null>((a, c) => (!a || Date.parse(c.at) > Date.parse(a.at) ? c : a), null)
+    : null;
+  const rejection = detail.active_rejection ?? null;
   const dates: Rows = [
     ['Account created', fmtDate(account.created_at)],
     ['OTP verified', fmtDate(account.email_verified_at)],
@@ -376,9 +393,35 @@ export default function ApplicantDetailPage() {
       {submitted ? <ReturnsCard returns={returns.data} /> : null}
       {submitted ? (
         <Card title="Approval history">
+          {canEdit && detail.approval?.actions ? (
+            <div className="row-actions" style={{ marginBottom: 10 }}>
+              <StudentActions
+                id={account.id}
+                name={account.name || name}
+                actions={detail.approval.actions}
+                onDone={(message) => {
+                  setFlash(message);
+                  setChanges((n) => n + 1);
+                  returns.reload();
+                  void reload();
+                }}
+              />
+            </div>
+          ) : null}
+          {rejection ? (
+            <Notice tone="warn">
+              Reason for correction ({rejection.from.name}): {rejection.reason}
+            </Notice>
+          ) : null}
+          {lastClear ? (
+            <p className="hint" style={{ margin: '0 0 8px' }}>
+              Approval history cleared on {fmtDate(lastClear.at)} by {lastClear.by}
+            </p>
+          ) : null}
           <ApprovalHistory events={detail.history ?? []} />
         </Card>
       ) : null}
+      {submitted && canEdit ? <BatchTransfersCard id={account.id} version={changes} /> : null}
       {submitted && detail.edits?.length ? (
         <Card title="Changes">
           <Changes edits={detail.edits} />

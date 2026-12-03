@@ -1,5 +1,22 @@
 import { APPLICATION_STAGES, type ApplicationStage, type FilterChoice, type ListFilterOptions, type Stage, type Summary, type VerifiedFilter } from '../../types';
 
+/* How the list is sorted: by name (A–Z, Z–A) or by the day the account was created (oldest or newest first). */
+export type StudentSort = 'NAME_ASC' | 'NAME_DESC' | 'OLDEST' | 'NEWEST';
+export const SORTS: { value: StudentSort; label: string }[] = [
+  { value: 'NAME_ASC', label: 'Alphabetically (A-Z)' },
+  { value: 'NAME_DESC', label: 'Alphabetically (Z-A)' },
+  { value: 'OLDEST', label: 'Date (Old First)' },
+  { value: 'NEWEST', label: 'Date (New First)' },
+];
+/* What GET /manage/applicants is asked for, for a sort; newest first is its own order (nothing to send). */
+const SORT_QUERY: Record<StudentSort, { sortBy?: 'name' | 'createdAt'; sortOrder?: 'ASC' | 'DESC' }> = {
+  NAME_ASC: { sortBy: 'name', sortOrder: 'ASC' },
+  NAME_DESC: { sortBy: 'name', sortOrder: 'DESC' },
+  OLDEST: { sortBy: 'createdAt', sortOrder: 'ASC' },
+  NEWEST: {},
+};
+export const sortQuery = (sort: StudentSort) => SORT_QUERY[sort];
+
 /* What the list is filtered by; '' = all. The summary tiles also set `stage` (SUBMITTED = submitted, at any approval stage). */
 export interface ListFilters {
   district_id: string;
@@ -9,6 +26,11 @@ export interface ListFilters {
   documents: VerifiedFilter | '';
   centre_id: string;
   final: VerifiedFilter | '';
+  /* The day the account was created: from / to (YYYY-MM-DD), both included. */
+  created_from: string;
+  created_to: string;
+  /* Newest first unless chosen otherwise. */
+  sort: StudentSort;
 }
 export const NO_FILTERS: ListFilters = {
   district_id: '',
@@ -18,20 +40,26 @@ export const NO_FILTERS: ListFilters = {
   documents: '',
   centre_id: '',
   final: '',
+  created_from: '',
+  created_to: '',
+  sort: 'NEWEST',
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const CHECKS: readonly string[] = ['VERIFIED', 'NOT_VERIFIED'];
 
 /*
  * The filters a link opens the list with (the Dashboard's figures, Batches): ?application_stage= (or SUBMITTED, the
- * Form submitted tile), ?district_id=, ?caste_id=, ?technology_id=, ?centre_id=, ?documents=, ?final=. A value the list
- * does not offer is left out.
+ * Form submitted tile), ?district_id=, ?caste_id=, ?technology_id=, ?centre_id=, ?documents=, ?final=, ?created_from=,
+ * ?created_to=, ?sort= (NAME_ASC, NAME_DESC, OLDEST, NEWEST). A value the list does not offer is left out.
  */
 export function filtersFromAddress(params: URLSearchParams): ListFilters {
   const id = (key: string) => (UUID.test(params.get(key) ?? '') ? params.get(key)! : '');
+  const day = (key: string) => (DAY.test(params.get(key) ?? '') ? params.get(key)! : '');
   const check = (key: string) => (CHECKS.includes(params.get(key) ?? '') ? (params.get(key) as VerifiedFilter) : '');
   const stage = params.get('application_stage') ?? '';
+  const sort = SORTS.find((s) => s.value === params.get('sort'))?.value;
   return {
     ...NO_FILTERS,
     stage: stage === 'SUBMITTED' || (APPLICATION_STAGES as readonly string[]).includes(stage) ? (stage as ApplicationStage | Stage) : '',
@@ -41,8 +69,15 @@ export function filtersFromAddress(params: URLSearchParams): ListFilters {
     centre_id: id('centre_id'),
     documents: check('documents'),
     final: check('final'),
+    created_from: day('created_from'),
+    created_to: day('created_to'),
+    sort: sort ?? NO_FILTERS.sort,
   };
 }
+
+/* "End date must be on or after the start date" (the API refuses it too); '' = fine. */
+export const dateRangeIssue = (f: Pick<ListFilters, 'created_from' | 'created_to'>) =>
+  f.created_from && f.created_to && f.created_to < f.created_from ? 'End date must be on or after the start date' : '';
 
 const VERIFIED: { value: VerifiedFilter; label: string }[] = [
   { value: 'VERIFIED', label: 'Verified' },
@@ -165,6 +200,42 @@ export default function StudentFilters({
           options={VERIFIED}
           onChange={(v) => onChange({ final: v as ListFilters['final'] })}
         />
+        <label title="Students whose account was created on or after this day">
+          Start date (account created)
+          <input
+            className="inp"
+            type="date"
+            value={value.created_from}
+            max={value.created_to || undefined}
+            onChange={(e) => onChange({ created_from: e.target.value })}
+          />
+        </label>
+        <label title="Students whose account was created on or before this day">
+          End date (account created)
+          <input
+            className="inp"
+            type="date"
+            value={value.created_to}
+            min={value.created_from || undefined}
+            onChange={(e) => onChange({ created_to: e.target.value })}
+            aria-invalid={dateRangeIssue(value) ? true : undefined}
+          />
+        </label>
+        <label>
+          Sort
+          <select className="inp" value={value.sort} onChange={(e) => onChange({ sort: e.target.value as StudentSort })}>
+            {SORTS.map((s) => (
+              <option key={s.value} value={s.value}>
+                {s.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        {dateRangeIssue(value) ? (
+          <span className="err" role="alert">
+            {dateRangeIssue(value)}
+          </span>
+        ) : null}
         {failed ? <span className="err">Could not load the filter choices. Choose Refresh to try again.</span> : null}
       </div>
       <button type="button" className="btn ghost sm" onClick={onClear}>

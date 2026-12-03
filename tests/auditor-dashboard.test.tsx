@@ -197,5 +197,10 @@ describe('Student tracking opened from a link', () => {
     expect(from('application_stage=BATCH').stage).toBe('BATCH');
     expect(from('application_stage=SUBMITTED').stage).toBe('SUBMITTED');
     expect(from('application_stage=NOPE&district_id=not-an-id&documents=MAYBE')).toEqual(NO_FILTERS);
+    expect(from('created_from=2026-12-01&created_to=2026-12-31')).toEqual({ ...NO_FILTERS, created_from: '2026-12-01', created_to: '2026-12-31' });
+    expect(from('created_from=1-12-2026&created_to=yesterday')).toEqual(NO_FILTERS);
+    expect(from('sort=NAME_ASC').sort).toBe('NAME_ASC');
+    expect(from('sort=OLDEST').sort).toBe('OLDEST');
+    expect(from('sort=name')).toEqual(NO_FILTERS);
   });
 });

@@ -38,6 +38,12 @@ export default function ApproveDialog({
   const [reasonError, setReasonError] = useState('');
   const typed = asked ? reason.trim() : '';
   const batch = target.kind === 'one' ? (target.applicant.approval?.batch ?? null) : null;
+  /*
+   * The student changed district (e.g. while correcting the form) but goes back into the batch of the old one: a warning only,
+   * the form goes to the Divisional Officer of the batch's district.
+   */
+  const student = target.kind === 'one' ? target.applicant : null;
+  const otherDistrict = !!(student?.district_id && batch?.district_id && student.district_id !== batch.district_id);
   /* Already in a batch (sent back to the Auditor), and the others, which will wait for one. */
   const back = applicants.filter((a) => a.approval?.batch).length;
   const wait = applicants.length - back;
@@ -105,6 +111,12 @@ export default function ApproveDialog({
       onClose={() => !busy && onClose()}
     >
       {error ? <Notice tone="error">{error}</Notice> : null}
+      {otherDistrict ? (
+        <Notice tone="warn">
+          This student&apos;s district ({student?.district ?? '—'}) differs from the batch&apos;s district ({batch?.district ?? '—'}). The form will go
+          to the Divisional Officer of {batch?.district ?? '—'}.
+        </Notice>
+      ) : null}
       <p>
         {target.kind === 'one'
           ? batch

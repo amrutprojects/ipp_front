@@ -2579,3 +2579,23 @@ a.dash-row:focus-visible {
   overflow-y: auto;
   margin-bottom: 12px;
 }
+/* Clear history / Change batch: an action that is off shows why on hover (a disabled button takes no pointer events). */
+.act-wrap {
+  display: inline-flex;
+}
+.act-wrap.off {
+  cursor: not-allowed;
+}
+.act-wrap.off .btn:disabled {
+  pointer-events: none;
+}
+/* Change batch: the student's current batch. */
+.change-batch-current {
+  display: grid;
+  gap: 2px;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--brand-050);
+}

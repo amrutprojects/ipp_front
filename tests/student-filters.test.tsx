@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import ManagePage from '../src/pages/manage/ManagePage';
@@ -38,6 +38,14 @@ const OPTIONS: ListFilterOptions = {
     { code: 'ADMIN', label: 'With Admin (final approval)' },
     { code: 'APPROVED', label: 'Final approved' },
   ],
+  /* Masters → Dropdown lists → Follow-up status: the four of the program, renamed and added to. */
+  follow_ups: [
+    { code: 'PENDING', label: 'Pending follow-up' },
+    { code: 'CALLED', label: 'First call done' },
+    { code: 'FU1', label: 'Not reachable' },
+    { code: 'SECOND_CALL', label: 'Second follow-up' },
+    { code: 'FORM_FILLED', label: 'Form filled' },
+  ],
 };
 
 const SUMMARY: Summary = {
@@ -50,7 +58,7 @@ const SUMMARY: Summary = {
     { code: 'MAIN_DONE', label: 'Step 2 filled', count: 8 },
     { code: 'SUBMITTED', label: 'Form submitted', count: 34 },
   ],
-  follow_ups: { NONE: 60, PENDING: 0, CALLED: 0, SECOND_CALL: 0, FORM_FILLED: 0 },
+  follow_ups: { NONE: 55, PENDING: 0, CALLED: 3, FU1: 2, SECOND_CALL: 0, FORM_FILLED: 0 },
   approvals: { AWAITING: 12, RETURNED: 3, BATCH: 9, DIVISION: 4, COEP: 5, HEAD_OFFICE: 0, ADMIN: 6, APPROVED: 7 },
 };
 
@@ -111,8 +119,15 @@ describe('Tracking panel filters', () => {
       'Stage of application',
       'Documents',
       'Final verification',
+      'Start date (account created)',
+      'End date (account created)',
+      'Sort',
       'Clear filters',
     ]);
+    expect(texts(bar.getByLabelText('Sort'))).toEqual(['Alphabetically (A-Z)', 'Alphabetically (Z-A)', 'Date (Old First)', 'Date (New First)']);
+    expect(bar.getByLabelText('Sort')).toHaveValue('NEWEST');
+    expect(bar.getByLabelText('Start date (account created)')).toHaveAttribute('type', 'date');
+    expect(bar.getByLabelText('End date (account created)')).toHaveAttribute('type', 'date');
     /* A name or a mobile number is found with the one search box, not with fields of their own. */
     expect(bar.queryByLabelText('Name')).not.toBeInTheDocument();
     expect(bar.queryByLabelText('Mobile no.')).not.toBeInTheDocument();
@@ -141,6 +156,18 @@ describe('Tracking panel filters', () => {
         'Final approved (7)',
       ]),
     );
+    /* The follow-up statuses of the master, with how many students have each now. */
+    await waitFor(() =>
+      expect(texts(screen.getByRole('combobox', { name: 'Filter by follow-up' }))).toEqual([
+        'All follow-ups',
+        'Not followed up yet (55)',
+        'Pending follow-up (0)',
+        'First call done (3)',
+        'Not reachable (2)',
+        'Second follow-up (0)',
+        'Form filled (0)',
+      ]),
+    );
     /* One stage filter only: the former approval dropdown is gone. */
     expect(screen.queryByRole('combobox', { name: 'Filter by approval' })).not.toBeInTheDocument();
     expect(screen.getAllByRole('combobox', { name: /stage/i })).toHaveLength(1);
@@ -158,6 +185,8 @@ describe('Tracking panel filters', () => {
     await userEvent.selectOptions(bar.getByLabelText('Stage of application'), 'ADMIN');
     await userEvent.selectOptions(bar.getByLabelText('Documents'), 'Verified');
     await userEvent.selectOptions(bar.getByLabelText('Final verification'), 'Not verified');
+    fireEvent.change(bar.getByLabelText('Start date (account created)'), { target: { value: '2026-12-01' } });
+    fireEvent.change(bar.getByLabelText('End date (account created)'), { target: { value: '2026-12-03' } });
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Filter by follow-up' }), 'NONE');
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search' }), 'IPP-000001');
     await waitFor(
@@ -170,11 +199,58 @@ describe('Tracking panel filters', () => {
           application_stage: 'ADMIN',
           documents: 'VERIFIED',
           final: 'NOT_VERIFIED',
+          created_from: '2026-12-01',
+          created_to: '2026-12-03',
           follow_up: 'NONE',
           search: 'IPP-000001',
         }),
       { timeout: 2000 },
     );
+  });
+
+  it('filters by the day the account was created: one side or both; an end before the start is not sent', async () => {
+    const lists = mockApi();
+    renderPage();
+    const bar = await filterBar();
+    const start = bar.getByLabelText('Start date (account created)');
+    const end = bar.getByLabelText('End date (account created)');
+    fireEvent.change(start, { target: { value: '2026-12-01' } });
+    await waitFor(() => expect(sent(lists)).toEqual({ created_from: '2026-12-01' }));
+    /* The end date cannot be picked before the start date, and the other way round. */
+    expect(end).toHaveAttribute('min', '2026-12-01');
+    fireEvent.change(end, { target: { value: '2026-12-05' } });
+    await waitFor(() => expect(sent(lists)).toEqual({ created_from: '2026-12-01', created_to: '2026-12-05' }));
+    expect(start).toHaveAttribute('max', '2026-12-05');
+    /* Typed in anyway: said so, and the list stays as it was. */
+    const before = lists.length;
+    fireEvent.change(start, { target: { value: '2026-12-09' } });
+    expect(await bar.findByRole('alert')).toHaveTextContent('End date must be on or after the start date');
+    expect(end).toHaveAttribute('aria-invalid', 'true');
+    expect(lists).toHaveLength(before);
+    fireEvent.change(start, { target: { value: '' } });
+    await waitFor(() => expect(sent(lists)).toEqual({ created_to: '2026-12-05' }));
+    expect(bar.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('sorts by name (A-Z, Z-A) or by the day the account was created; newest first is the order the list has anyway', async () => {
+    const lists = mockApi();
+    renderPage();
+    const bar = await filterBar();
+    const sort = bar.getByLabelText('Sort');
+    await userEvent.click(await screen.findByRole('button', { name: 'Next →' }));
+    await waitFor(() => expect(lists[lists.length - 1]!.get('page')).toBe('2'));
+    await userEvent.selectOptions(sort, 'Alphabetically (A-Z)');
+    await waitFor(() => expect(sent(lists)).toEqual({ sortBy: 'name', sortOrder: 'ASC' }));
+    expect(lists[lists.length - 1]!.get('page')).toBe('1');
+    await userEvent.selectOptions(sort, 'Alphabetically (Z-A)');
+    await waitFor(() => expect(sent(lists)).toEqual({ sortBy: 'name', sortOrder: 'DESC' }));
+    /* With the filters. */
+    await userEvent.selectOptions(bar.getByLabelText('District'), 'Pune');
+    await waitFor(() => expect(sent(lists)).toEqual({ district_id: DISTRICT, sortBy: 'name', sortOrder: 'DESC' }));
+    await userEvent.selectOptions(sort, 'Date (Old First)');
+    await waitFor(() => expect(sent(lists)).toEqual({ district_id: DISTRICT, sortBy: 'createdAt', sortOrder: 'ASC' }));
+    await userEvent.selectOptions(sort, 'Date (New First)');
+    await waitFor(() => expect(sent(lists)).toEqual({ district_id: DISTRICT }));
   });
 
   it('applies the search once typing stops: a name or a mobile number is searched for there', async () => {
@@ -271,7 +347,7 @@ describe('Tracking panel filters', () => {
     expect(sent(lists)).toEqual({});
   });
 
-  it('Clear filters empties every filter, the search and the follow-up filter, and goes to page 1', async () => {
+  it('Clear filters empties every filter, the search and the follow-up filter, sorts newest first again, and goes to page 1', async () => {
     const lists = mockApi();
     renderPage();
     const bar = await filterBar();
@@ -279,18 +355,34 @@ describe('Tracking panel filters', () => {
     await userEvent.selectOptions(bar.getByLabelText('Technology'), 'Cyber Security');
     await userEvent.selectOptions(bar.getByLabelText('Centre'), 'Pune Centre');
     await userEvent.selectOptions(bar.getByLabelText('Final verification'), 'Verified');
+    fireEvent.change(bar.getByLabelText('Start date (account created)'), { target: { value: '2026-11-01' } });
+    fireEvent.change(bar.getByLabelText('End date (account created)'), { target: { value: '2026-11-30' } });
     await userEvent.click(screen.getByRole('button', { name: /Step 2 filled/ }));
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search' }), 'asha');
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Filter by follow-up' }), 'CALLED');
-    await waitFor(() => expect(sent(lists)).toMatchObject({ search: 'asha', follow_up: 'CALLED', application_stage: 'MAIN_DONE' }));
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Filter by follow-up' }), 'FU1');
+    await userEvent.selectOptions(bar.getByLabelText('Sort'), 'Alphabetically (Z-A)');
+    await waitFor(() =>
+      expect(sent(lists)).toMatchObject({ search: 'asha', follow_up: 'FU1', application_stage: 'MAIN_DONE', sortBy: 'name', sortOrder: 'DESC' }),
+    );
     await userEvent.click(screen.getByRole('button', { name: 'Next →' }));
     await waitFor(() => expect(lists[lists.length - 1]!.get('page')).toBe('2'));
 
     await userEvent.click(bar.getByRole('button', { name: 'Clear filters' }));
     await waitFor(() => expect(sent(lists)).toEqual({}));
     expect(lists[lists.length - 1]!.get('page')).toBe('1');
-    for (const label of ['District', 'Category', 'Technology', 'Centre', 'Stage of application', 'Documents', 'Final verification'])
+    for (const label of [
+      'District',
+      'Category',
+      'Technology',
+      'Centre',
+      'Stage of application',
+      'Documents',
+      'Final verification',
+      'Start date (account created)',
+      'End date (account created)',
+    ])
       expect(bar.getByLabelText(label)).toHaveValue('');
+    expect(bar.getByLabelText('Sort')).toHaveValue('NEWEST');
     expect(screen.getByRole('searchbox', { name: 'Search' })).toHaveValue('');
     expect(screen.getByRole('combobox', { name: 'Filter by follow-up' })).toHaveValue('');
   });

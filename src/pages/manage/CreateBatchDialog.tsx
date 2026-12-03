@@ -26,7 +26,7 @@ export function useActiveCentres() {
 }
 
 /*
- * The batch size setting (Settings → Batch size): the exact number of students of a new batch (null = not loaded), the
+ * The batch size setting (Settings → Batch size): the capacity of a new batch (null = not loaded), the
  * districts with a size of their own, and whether each student must have a district (the form requires it).
  */
 export function useBatchSize(wanted: boolean) {
@@ -50,8 +50,8 @@ export function useBatchSize(wanted: boolean) {
 }
 
 /*
- * "Create batch": the selected students (approved by the Auditor, waiting for a batch, all of one district, exactly its
- * batch size) become a named batch at an active Center Master centre, which goes to the Divisional Officer of that district
+ * "Create batch": the selected students (approved by the Auditor, waiting for a batch, all of one district, at most its
+ * batch size; fewer leaves free places) become a named batch at an active Center Master centre, which goes to the Divisional Officer of that district
  * at once — POST /manage/batches. Its dates, delivery mode and technology may be given now or later. The API checks the
  * number, the district and that each student still waits for a batch.
  */
@@ -118,8 +118,8 @@ export default function CreateBatchDialog({
       {centresError ? <Notice tone="error">{centresError}</Notice> : null}
       {centres && !centres.length ? <Notice tone="warn">No active centre yet: add one in Center Master first.</Notice> : null}
       <p>
-        When it is created, the batch is sent to the Divisional Officer of <b>{district ?? 'the district of its centre'}</b>. Its students cannot be
-        changed after that.
+        When it is created, the batch is sent to the Divisional Officer of <b>{district ?? 'the district of its centre'}</b>. Its capacity is saved
+        with it; until it starts, only a student sent back to the Auditor can be moved out, and free places filled with Add candidates.
       </p>
       <form onSubmit={(e) => void submit(e)} noValidate>
         <div className="grid one">
@@ -136,9 +136,14 @@ export default function CreateBatchDialog({
               ))}
             </select>
           </Field>
-          {wanted !== null && wanted !== n ? (
+          {wanted !== null && n > wanted ? (
             <p className="approve-why" role="alert">
-              A batch of {district ?? 'this district'} has exactly {wanted} student{wanted === 1 ? '' : 's'} (Settings → Batch size); {n} selected.
+              A batch of {district ?? 'this district'} can have at most {wanted} student{wanted === 1 ? '' : 's'} (Settings → Batch size); {n} selected.
+            </p>
+          ) : wanted !== null && n < wanted ? (
+            <p className="hint" role="status">
+              This batch will contain {n} out of {wanted} candidates. Add {wanted - n} more with Add candidates to complete it; it can start
+              only when it is complete.
             </p>
           ) : null}
           {otherCentre ? (
@@ -165,7 +170,7 @@ export default function CreateBatchDialog({
           <button type="button" className="btn ghost" onClick={() => onClose(refused)} disabled={busy}>
             Cancel
           </button>
-          <button type="submit" className="btn" disabled={busy || (centres !== null && !centres.length) || (wanted !== null && wanted !== n)}>
+          <button type="submit" className="btn" disabled={busy || (centres !== null && !centres.length) || (wanted !== null && n > wanted)}>
             {busy ? 'Creating…' : 'Create batch'}
           </button>
         </div>

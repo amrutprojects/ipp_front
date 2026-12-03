@@ -11,6 +11,10 @@ const KIND: Record<LinkItem['kind'], string> = {
   BATCH_UPDATE: 'Batch changed',
   RESUBMIT: 'Approved again',
   UPDATE: 'Form or documents corrected',
+  SUBMIT: 'Added to the batch',
+  TRANSFER: 'Moved to another batch',
+  CLEAR: 'Approval history cleared',
+  STUDENT: 'Student record changed',
 };
 
 function state(s: LinkStatus): { tone: string; text: string } {

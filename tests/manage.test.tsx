@@ -37,6 +37,16 @@ const student = (over: Partial<Applicant> = {}): Applicant => ({
   ...over,
 });
 
+/* GET /manage/follow-up-statuses: those switched on in Masters → Dropdown lists → Follow-up status. */
+const STATUSES = [
+  { code: 'PENDING', label: 'Pending follow-up' },
+  { code: 'CALLED', label: 'Follow-up call' },
+  { code: 'FU1', label: 'Not reachable' },
+  { code: 'SECOND_CALL', label: 'Second follow-up' },
+  { code: 'FORM_FILLED', label: 'Form filled' },
+];
+const optionTexts = (select: HTMLElement) => [...(select as HTMLSelectElement).options].map((o) => o.text);
+
 function mockApi() {
   let history: FollowUp[] = [];
   const calls: { method: string; url: string; body: unknown }[] = [];
@@ -57,6 +67,7 @@ function mockApi() {
       });
     if (url.endsWith('/manage/filters')) return json(200, { data: { districts: [], categories: [], centres: [], stages: [] } });
     if (url.endsWith('/manage/settings/batch')) return json(200, { data: { size: 2, updated_at: null, updated_by: null } });
+    if (url.endsWith('/manage/follow-up-statuses')) return json(200, { data: STATUSES });
     if (url.includes('/manage/applicants?') || url.endsWith('/manage/applicants'))
       return json(200, { data: [student({ follow_up: history[0] ?? null })], meta: { page: 1, limit: 25, total: 1, totalPages: 1 } });
     if (url.endsWith('/follow-ups') && method === 'GET') return json(200, { data: history });
@@ -98,12 +109,11 @@ describe('Tracking panel follow-ups', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Follow-up: Rohan Pawar' }));
     const dialog = screen.getByRole('dialog', { name: 'Follow-up – Rohan Pawar' });
     const select = within(dialog).getByLabelText(/Follow-up status/);
-    expect([...(select as HTMLSelectElement).options].map((o) => o.text)).toEqual([
-      'Pending follow-up',
-      'Follow-up call',
-      'Second follow-up',
-      'Form filled',
-    ]);
+    /* The statuses of the master, the first one chosen while the student has none. */
+    await waitFor(() =>
+      expect(optionTexts(select)).toEqual(['Pending follow-up', 'Follow-up call', 'Not reachable', 'Second follow-up', 'Form filled']),
+    );
+    expect(select).toHaveValue('PENDING');
     expect(await within(dialog).findByText('No follow-up recorded yet.')).toBeInTheDocument();
     expect(within(dialog).getByRole('link', { name: '9000000000' })).toHaveAttribute('href', 'tel:9000000000');
 
@@ -133,7 +143,12 @@ describe('Tracking panel follow-ups', () => {
 
 describe('Tracking panel follow-ups: review fixes', () => {
   /* A configurable API: `list(page)` answers the applicants request; `history` the follow-ups GET (undefined = fail). */
-  function api(opts: { list: (page: number) => { data: Applicant[]; meta: object }; history?: FollowUp[] }) {
+  function api(opts: {
+    list: (page: number) => { data: Applicant[]; meta: object };
+    history?: FollowUp[];
+    /* GET /manage/follow-up-statuses; undefined = it fails. */
+    statuses?: { code: string; label: string }[];
+  }) {
     const calls: string[] = [];
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = String(input);
@@ -143,6 +158,8 @@ describe('Tracking panel follow-ups: review fixes', () => {
         return json(200, { data: { total: 1, counts: {}, stages: [], follow_ups: { NONE: 0, PENDING: 0, CALLED: 1, SECOND_CALL: 0, FORM_FILLED: 0 } } });
       if (url.endsWith('/manage/filters')) return json(200, { data: { districts: [], categories: [], centres: [], stages: [] } });
       if (url.endsWith('/manage/settings/batch')) return json(200, { data: { size: 2, updated_at: null, updated_by: null } });
+      if (url.endsWith('/manage/follow-up-statuses'))
+        return opts.statuses ? json(200, { data: opts.statuses }) : json(500, { message: 'Server error' });
       if (url.includes('/manage/applicants?')) return json(200, opts.list(Number(new URL(url, 'http://x').searchParams.get('page'))));
       if (url.endsWith('/follow-ups')) return opts.history ? json(200, { data: opts.history }) : json(500, { message: 'Server error' });
       return json(404, { message: 'not mocked' });
@@ -154,11 +171,41 @@ describe('Tracking panel follow-ups: review fixes', () => {
   const one = { data: [student({ follow_up: called })], meta: { page: 1, limit: 25, total: 1, totalPages: 1 } };
 
   it('starts the dialog from the latest saved status, not from an out-of-date row', async () => {
-    api({ list: () => one, history: [filled, called] });
+    api({ list: () => one, history: [filled, called], statuses: STATUSES });
     renderPage();
     await userEvent.click(await screen.findByRole('button', { name: 'Follow-up: Rohan Pawar' }));
     const select = screen.getByLabelText(/Follow-up status/) as HTMLSelectElement;
     await waitFor(() => expect(select.value).toBe('FORM_FILLED'));
+  });
+
+  it('a status switched off since is not offered: the dialog starts from the first one that is', async () => {
+    api({ list: () => one, history: [called], statuses: STATUSES.filter((s) => s.code !== 'CALLED') });
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Follow-up: Rohan Pawar' }));
+    const select = screen.getByLabelText(/Follow-up status/);
+    await waitFor(() => expect(optionTexts(select)).toEqual(['Pending follow-up', 'Not reachable', 'Second follow-up', 'Form filled']));
+    expect(select).toHaveValue('PENDING');
+    /* Still shown in the history by its name. */
+    expect(within(screen.getByRole('dialog')).getByText('Follow-up call')).toBeInTheDocument();
+  });
+
+  it('says so when no status is switched on, or the statuses cannot be loaded; nothing can be saved then', async () => {
+    api({ list: () => one, history: [], statuses: [] });
+    const first = renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Follow-up: Rohan Pawar' }));
+    expect(
+      await screen.findByText('No follow-up status is switched on. Add one, or switch one on, in Masters → Dropdown lists → Follow-up status.'),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText(/Follow-up status/)).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save follow-up' })).toBeDisabled();
+    first.unmount();
+    vi.restoreAllMocks();
+
+    api({ list: () => one, history: [] });
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Follow-up: Rohan Pawar' }));
+    expect(await screen.findByText('Could not load the follow-up statuses. Close and open the follow-up again.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save follow-up' })).toBeDisabled();
   });
 
   it('says so when the history cannot be loaded', async () => {

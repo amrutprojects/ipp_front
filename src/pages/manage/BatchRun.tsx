@@ -1,12 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { api, ApiError } from '../../api';
 import { ddmmyyyy, Field, fmtDate, Modal, Notice, PasswordInput } from '../../components/ui';
 import type { Batch, BatchDetail, BatchRunEntry } from '../../types';
 
 /*
- * Where a batch is, and starting or ending it (POST /manage/batches/:id/start and /end). A batch starts once every student of
- * it is final approved; the Auditor confirms with Yes, then with their e-mail and password and the date and time it started
- * (or ended). Every start and end is kept (the batch's history).
+ * Where a batch is, and starting or ending it (POST /manage/batches/:id/start and /end). A batch starts once it is complete
+ * (as many students as its saved capacity) and every student of it is final approved (run.ready; run.ready_reason says why
+ * not, next to the disabled Start); the Auditor confirms with Yes, then with their e-mail and password and the date and time
+ * it started (or ended). Every start and end is kept (the batch's history).
  */
 
 type Action = 'START' | 'END';
@@ -32,6 +33,7 @@ export function runLabel(b: Batch): { label: string; tone: string } {
 /* The batch's flag with when it started or ended, and the button that starts or ends it (an admin's). */
 export function BatchRunCell({ batch, canEdit, onChanged }: { batch: Batch; canEdit: boolean; onChanged: (b: BatchDetail) => void }) {
   const [action, setAction] = useState<Action | null>(null);
+  const whyId = useId();
   const run = batch.run;
   if (!run) return <span className="muted">—</span>;
   const { label, tone } = runLabel(batch);
@@ -43,8 +45,9 @@ export function BatchRunCell({ batch, canEdit, onChanged }: { batch: Batch; canE
         run.ready ? (
           <div className="hint">{dates ? `Planned ${dates}` : 'No planned dates'}</div>
         ) : (
-          <div className="hint">
-            Starts once all {batch.students} student{batch.students === 1 ? ' is' : 's are'} final approved ({batch.stages.APPROVED} now)
+          <div className="hint" id={whyId}>
+            {run.ready_reason ||
+              `Starts once all ${batch.students} student${batch.students === 1 ? ' is' : 's are'} final approved (${batch.stages.APPROVED} now)`}
           </div>
         )
       ) : (
@@ -63,8 +66,16 @@ export function BatchRunCell({ batch, canEdit, onChanged }: { batch: Batch; canE
           ) : null}
         </>
       )}
-      {canEdit && run.status === 'NOT_STARTED' && run.ready ? (
-        <button type="button" className="btn sm" onClick={() => setAction('START')}>
+      {/* Not ready: disabled, with why (the hint above, also its tooltip). */}
+      {canEdit && run.status === 'NOT_STARTED' ? (
+        <button
+          type="button"
+          className="btn sm"
+          disabled={!run.ready}
+          title={run.ready ? undefined : (run.ready_reason ?? undefined)}
+          aria-describedby={run.ready ? undefined : whyId}
+          onClick={() => setAction('START')}
+        >
           Start batch
         </button>
       ) : null}

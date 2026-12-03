@@ -210,7 +210,7 @@ afterEach(() => {
 });
 
 describe('Create batch (tracking panel)', () => {
-  it('needs exactly the batch size of students, all of one district', async () => {
+  it('needs one student at least and the batch size at most, all of one district', async () => {
     mockApi();
     renderAt('/manage');
     expect(await screen.findByRole('button', { name: 'Create batch (0 of 3)' })).toBeDisabled();
@@ -220,9 +220,13 @@ describe('Create batch (tracking panel)', () => {
     expect(box('Omkar Shinde')).toBeDisabled();
 
     await userEvent.click(box('Asha Kulkarni'));
-    expect(createButton(1)).toBeDisabled();
+    /* Fewer than the size: it can be created, with free places. */
+    expect(createButton(1)).toBeEnabled();
+    expect(createButton(1)).toHaveAttribute('title', 'Select 1 to 3 students of one district who wait for a batch');
     const bar = screen.getByRole('group', { name: 'Selected for a batch' });
-    expect(bar).toHaveTextContent('1 of 3 selected – select 2 more.');
+    expect(bar).toHaveTextContent(
+      '1 of 3 selected – you can choose Create batch now: 2 places will stay free, to fill with Add candidates before it can start.',
+    );
     expect(bar).toHaveTextContent('A batch has one district: Pune');
     /* Another district's students are disabled, and say why. */
     expect(box('Meera Joshi')).toBeDisabled();
@@ -250,7 +254,7 @@ describe('Create batch (tracking panel)', () => {
     expect(screen.getByRole('group', { name: 'Selected for a batch' })).toHaveTextContent('A batch has one district: the one of its centre');
     await userEvent.click(createButton(1, 1));
     const dialog = screen.getByRole('dialog', { name: 'Create a batch of 1 student' });
-    expect(dialog).toHaveTextContent('the batch is sent to the Divisional Officer of the district of its centre. Its students cannot be changed after that.');
+    expect(dialog).toHaveTextContent('the batch is sent to the Divisional Officer of the district of its centre. Its capacity is saved with it');
     await userEvent.type(within(dialog).getByLabelText(/Batch name/), 'Open batch');
     await waitFor(() => expect(within(dialog).getByRole('option', { name: /Baramati Centre/ })).toBeInTheDocument());
     await userEvent.selectOptions(within(dialog).getByLabelText(/Centre/), 'c2');
@@ -290,7 +294,7 @@ describe('Create batch (tracking panel)', () => {
     expect(bar).toHaveTextContent('A batch has one district: Satara (its own batch size: 1)');
     await userEvent.click(box('Meera Joshi'));
     await userEvent.click(box('Asha Kulkarni'));
-    expect(createButton(1, 3)).toBeDisabled();
+    expect(createButton(1, 3)).toBeEnabled();
     expect(screen.getByRole('group', { name: 'Selected for a batch' })).not.toHaveTextContent('its own batch size');
   });
 
@@ -310,8 +314,12 @@ describe('Create batch (tracking panel)', () => {
     expect(within(dialog).getByRole('button', { name: 'Create batch' })).toBeEnabled();
     await waitFor(() => expect(within(dialog).getByRole('option', { name: /Baramati Centre/ })).toBeInTheDocument());
     await userEvent.selectOptions(within(dialog).getByLabelText(/Centre/), 'c2');
-    expect(within(dialog).getByRole('alert')).toHaveTextContent('A batch of Pune has exactly 2 students (Settings → Batch size); 1 selected.');
-    expect(within(dialog).getByRole('button', { name: 'Create batch' })).toBeDisabled();
+    /* Pune's size is 2: one is fewer, so the batch is made with a free place. */
+    expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
+    expect(dialog).toHaveTextContent(
+      'This batch will contain 1 out of 2 candidates. Add 1 more with Add candidates to complete it; it can start only when it is complete.',
+    );
+    expect(within(dialog).getByRole('button', { name: 'Create batch' })).toBeEnabled();
   });
 
   it('keeps the selection while paging and filtering, stops at the batch size, and can be cleared', async () => {
@@ -323,7 +331,7 @@ describe('Create batch (tracking panel)', () => {
     await userEvent.click(box('Nikhil Deshpande'));
     await userEvent.click(screen.getByRole('button', { name: 'Next →' }));
     await screen.findByText('Sneha Gaikwad');
-    expect(createButton(2)).toBeDisabled();
+    expect(createButton(2)).toBeEnabled();
     expect(box('Rohan Pawar')).toBeDisabled();
     await userEvent.click(box('Sneha Gaikwad'));
     expect(createButton(3)).toBeEnabled();
@@ -363,9 +371,10 @@ describe('Create batch (tracking panel)', () => {
     expect(createButton(3)).toBeEnabled();
     expect(box('Sneha Gaikwad')).toBeChecked();
     expect(box('Pooja Kale')).not.toBeChecked();
-    /* Again: takes out this page's students only. */
+    /* Again: takes out this page's students only (2 of 3 can still be created, with a free place). */
     await userEvent.click(all);
-    expect(createButton(2)).toBeDisabled();
+    expect(createButton(2)).toBeEnabled();
+    expect(box('Sneha Gaikwad')).not.toBeChecked();
   });
 
   it('creates the batch with a name and a centre; it is sent to the Divisional Officer of the district', async () => {
@@ -379,7 +388,7 @@ describe('Create batch (tracking panel)', () => {
     await userEvent.click(await screen.findByRole('checkbox', { name: 'Select Pooja Kale for a batch' }));
     await userEvent.click(createButton(3));
     const dialog = screen.getByRole('dialog', { name: 'Create a batch of 3 students' });
-    expect(dialog).toHaveTextContent('the batch is sent to the Divisional Officer of Pune. Its students cannot be changed after that.');
+    expect(dialog).toHaveTextContent('the batch is sent to the Divisional Officer of Pune. Its capacity is saved with it');
     /* Also the students of the other page. */
     expect(within(dialog).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
       'Asha Kulkarni · IPP-000001',
@@ -501,7 +510,10 @@ describe('Batches (tracking panel)', () => {
       'Batch',
       'District',
       'Centre',
+      'Capacity',
       'Students',
+      'Remaining',
+      'Status',
       'Where it is now',
       'Batch status',
       'Rejected',
@@ -510,11 +522,15 @@ describe('Batches (tracking panel)', () => {
       'Created',
       'Actions',
     ]);
-    expect(within(pune).getAllByRole('cell').slice(1, 8).map((c) => c.textContent)).toEqual([
+    expect(within(pune).getAllByRole('cell').slice(1, 11).map((c) => c.textContent)).toEqual([
       'Pune Batch 1',
       'Pune',
       'Pune CentrePUN',
+      /* Capacity and students; remaining and complete: absent from this (older) answer. */
       '30',
+      '30',
+      '—',
+      '—',
       'Divisional Officer 2 · COEP 27 · Sent back 1',
       /* Batch status: absent from this (older) answer. */
       '—',
@@ -523,7 +539,7 @@ describe('Batches (tracking panel)', () => {
     expect(within(pune).getByRole('link', { name: 'View Pune Batch 1' })).toHaveAttribute('href', '/manage/batches/b1');
     const other = screen.getByRole('row', { name: /Satara Batch 1/ });
     expect(other).toHaveTextContent('Admin 4 · Final approved 26');
-    expect(screen.getByText(/A batch has exactly 30 students of one district/)).toBeInTheDocument();
+    expect(screen.getByText(/A batch has up to 30 students of one district.*it starts only when it is complete\./)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Applicants (waiting for a batch)' })).toHaveAttribute('href', '/manage?application_stage=BATCH');
 
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search batches' }), 'pune');
@@ -538,7 +554,7 @@ describe('Batches (tracking panel)', () => {
     await waitFor(() => expect(calls.some((c) => c.url.includes('/manage/applicants?') && c.url.includes('application_stage=BATCH'))).toBe(true));
   });
 
-  it('shows each student of a batch with the stage, a rejection and the whole history; nobody can be added or removed', async () => {
+  it('shows each student of a batch with the stage, a rejection and the whole history; an older API offers no changes to the students', async () => {
     const calls = mockApi();
     renderAt('/manage/batches/b1');
     expect(await screen.findByRole('heading', { name: 'Pune Batch 1' })).toBeInTheDocument();

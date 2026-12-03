@@ -2,13 +2,7 @@
 import { Link, useSearchParams } from 'react-router-dom';
 import { api, type PageMeta } from '../../api';
 import { fmtDate, Footer, Notice } from '../../components/ui';
-import {
-  FOLLOW_UP_STATUS,
-  type Applicant,
-  type FollowUpStatus,
-  type ListFilterOptions,
-  type Summary,
-} from '../../types';
+import { type Applicant, type FollowUpStatus, type ListFilterOptions, type Summary } from '../../types';
 import { useCanEdit } from '../../session';
 import ApprovalStageCell from './ApprovalStageCell';
 import ApproveDialog, { type ApproveTarget } from './ApproveDialog';
@@ -18,9 +12,10 @@ import FollowUpDialog from './FollowUpDialog';
 import { ManageHeader, ManageNav } from './ManageLayout';
 import TrashSection from './TrashSection';
 import DeleteRecordDialog from './DeleteRecordDialog';
-import StudentFilters, { filtersFromAddress, NO_FILTERS, type ListFilters } from './StudentFilters';
+import StudentFilters, { dateRangeIssue, filtersFromAddress, NO_FILTERS, sortQuery, type ListFilters } from './StudentFilters';
 
 const LIMIT = 25;
+const places = (n: number) => `${n} place${n === 1 ? '' : 's'}`;
 /* What is typed into the search, as applied (once typing stops). */
 const NO_TEXT = { search: '' };
 
@@ -49,7 +44,8 @@ export default function ManagePage() {
   /* The choices of the filters; null = not loaded. */
   const [options, setOptions] = useState<ListFilterOptions | null>(null);
   const [optionsFailed, setOptionsFailed] = useState(false);
-  const [followUp, setFollowUp] = useState<FollowUpStatus | 'NONE' | ''>('');
+  /* A status of Masters → Dropdown lists → Follow-up status; NONE = not followed up yet; '' = all. */
+  const [followUp, setFollowUp] = useState<FollowUpStatus>('');
   const [following, setFollowing] = useState<Applicant | null>(null);
   /* The form(s) being approved (one row, or the ticked rows); null = no dialog. */
   const [approving, setApproving] = useState<ApproveTarget | null>(null);
@@ -69,12 +65,17 @@ export default function ManagePage() {
   const [page, setPage] = useState(1);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
-  const { stage, district_id, caste_id, technology_id, documents, centre_id, final } = filters;
+  const { stage, district_id, caste_id, technology_id, documents, centre_id, final, created_from, created_to, sort } = filters;
 
   /* Only the newest request's answer is shown (a quicker filter change can overtake an older request). */
   const latest = useRef(0);
   const load = useCallback(async () => {
     const id = ++latest.current;
+    /* An end date before the start date: the filters say so; the list stays as it is until it is fixed. */
+    if (dateRangeIssue({ created_from, created_to })) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError('');
     try {
@@ -94,8 +95,11 @@ export default function ManagePage() {
             documents: documents || undefined,
             centre_id: centre_id || undefined,
             final: final || undefined,
+            created_from: created_from || undefined,
+            created_to: created_to || undefined,
             follow_up: followUp || undefined,
             search: text.search || undefined,
+            ...sortQuery(sort),
           },
         }),
       ]);
@@ -117,7 +121,7 @@ export default function ManagePage() {
     } finally {
       if (id === latest.current) setLoading(false);
     }
-  }, [page, stage, district_id, caste_id, technology_id, documents, centre_id, final, followUp, text]);
+  }, [page, stage, district_id, caste_id, technology_id, documents, centre_id, final, created_from, created_to, sort, followUp, text]);
   /* A row has one checkbox: for a form the Auditor can approve, or for one that waits for a batch. */
   const approvable = rows.filter((r) => r.can_approve);
   const selectedRows = approvable.filter((r) => selected.has(r.id));
@@ -242,7 +246,9 @@ export default function ManagePage() {
                 title={
                   batchSize === null
                     ? 'The batch size is not loaded'
-                    : `Select exactly ${batchSize} student${batchSize === 1 ? '' : 's'} of one district who wait${batchSize === 1 ? 's' : ''} for a batch`
+                    : batchSize === 1
+                      ? 'Select 1 student who waits for a batch'
+                      : `Select 1 to ${batchSize} students of one district who wait for a batch`
                 }
               >
                 Create batch ({picks.length}
@@ -274,10 +280,10 @@ export default function ManagePage() {
               {batchSize === null
                 ? null
                 : batchReady
-                  ? '– ready: choose Create batch.'
-                  : picks.length < batchSize
-                    ? `– select ${batchSize - picks.length} more.`
-                    : `– unselect ${picks.length - batchSize}.`}
+                  ? picks.length < batchSize
+                    ? `– you can choose Create batch now: ${places(batchSize - picks.length)} will stay free, to fill with Add candidates before it can start.`
+                    : '– ready: choose Create batch.'
+                  : `– unselect ${picks.length - batchSize}.`}
             </span>
             <span className="hint">
               A batch has one district: {pickedDistrict(picks) ?? 'the one of its centre'}
@@ -343,16 +349,16 @@ export default function ManagePage() {
             aria-label="Filter by follow-up"
             value={followUp}
             onChange={(e) => {
-              setFollowUp(e.target.value as FollowUpStatus | 'NONE' | '');
+              setFollowUp(e.target.value);
               setPage(1);
             }}
           >
             <option value="">All follow-ups</option>
-            <option value="NONE">Not followed up yet{summary ? ` (${summary.follow_ups.NONE})` : ''}</option>
-            {Object.entries(FOLLOW_UP_STATUS).map(([code, label]) => (
-              <option key={code} value={code}>
-                {label}
-                {summary ? ` (${summary.follow_ups[code as FollowUpStatus]})` : ''}
+            <option value="NONE">Not followed up yet{summary ? ` (${summary.follow_ups.NONE ?? 0})` : ''}</option>
+            {(options?.follow_ups ?? []).map((s) => (
+              <option key={s.code} value={s.code}>
+                {s.label}
+                {summary ? ` (${summary.follow_ups[s.code] ?? 0})` : ''}
               </option>
             ))}
           </select>

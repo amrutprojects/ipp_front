@@ -10,6 +10,7 @@ const KINDS: MasterKind[] = [
   { kind: 'CASTE', name: 'Caste', count: 3, active: 2, can_add: true, can_delete: true, stored_as: 'master' },
   { kind: 'GRADING_TYPE', name: 'Grading type', count: 2, active: 2, can_add: false, can_delete: false, stored_as: 'code' },
   { kind: 'TECHNOLOGY', name: 'Technology', count: 2, active: 1, can_add: true, can_delete: true, stored_as: 'code' },
+  { kind: 'FOLLOW_UP_STATUS', name: 'Follow-up status', count: 2, active: 2, can_add: true, can_delete: true, stored_as: 'code' },
 ];
 const option = (over: Partial<MasterOption>): MasterOption => ({
   id: 'o1',
@@ -32,6 +33,10 @@ const OPTIONS: Record<string, MasterOption[]> = {
     option({ id: 't9', value: 'T09', code: 'T09', name_en: 'Old Track', name_mr: null, order: 3, is_active: false }),
   ],
   'FIELD:x_shift': [option({ id: 's1', value: 'M', code: 'M', name_en: 'Morning', name_mr: 'सकाळ' })],
+  FOLLOW_UP_STATUS: [
+    option({ id: 'fu1', value: 'PENDING', code: 'PENDING', name_en: 'Pending follow-up', name_mr: null, in_use: true }),
+    option({ id: 'fu2', value: 'FU1', code: 'FU1', name_en: 'Not reachable', name_mr: null, order: 2 }),
+  ],
 };
 const DOCUMENTS: MasterDocument[] = [
   { id: 'd2', code: 'VIDEO', name_en: 'Introduction video', name_mr: null, required: false, is_active: true, is_system: false, kind: 'VIDEO', order: 2, in_use: 3 },
@@ -166,7 +171,11 @@ describe('Masters: dropdown lists', () => {
     const calls = mockApi();
     renderAt('/manage/masters/lists');
     const kinds = await screen.findByRole('navigation', { name: 'Dropdown lists' });
-    expect(within(kinds).getAllByRole('link').map((a) => a.textContent)).toEqual(['Caste2 of 3 active', 'Grading type2 of 2 active']);
+    expect(within(kinds).getAllByRole('link').map((a) => a.textContent)).toEqual([
+      'Caste2 of 3 active',
+      'Grading type2 of 2 active',
+      'Follow-up status2 of 2 active',
+    ]);
     await screen.findByText('Maratha');
     expect(cells(row(/Maratha/)).slice(0, 5)).toEqual(['1', 'Maratha', 'मराठा', 'Active', 'In use']);
     expect(cells(row(/Kunbi/)).slice(0, 5)).toEqual(['2', 'Kunbi', '—', 'Inactive', '—']);
@@ -233,6 +242,36 @@ describe('Masters: dropdown lists', () => {
       ['PATCH', '/manage/masters/CASTE/o1', { name_mr: null, order: 5 }],
       ['PATCH', '/manage/masters/CASTE/o2', { is_active: true }],
       ['DELETE', '/manage/masters/CASTE/o2', undefined],
+    ]);
+  });
+
+  it('the follow-up statuses are a list too: added, renamed and deleted like the others, used by follow-ups', async () => {
+    const calls = mockApi();
+    renderAt('/manage/masters/lists/FOLLOW_UP_STATUS');
+    expect(await screen.findByRole('heading', { name: 'Follow-up status' })).toBeInTheDocument();
+    await screen.findByText('Not reachable');
+    expect(cells(row(/Pending follow-up/)).slice(0, 5)).toEqual(['1', 'Pending follow-up', '—', 'Active', 'In use']);
+
+    await userEvent.click(screen.getByRole('button', { name: '+ Add' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add to Follow-up status' });
+    await userEvent.type(within(dialog).getByLabelText(/Name \(English\)/), 'Call back later');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add' }));
+    expect(await screen.findByText('Call back later added.')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'View Pending follow-up' }));
+    const details = screen.getByRole('dialog', { name: 'Pending follow-up' });
+    expect(details).toHaveTextContent('Used in follow-ups');
+    expect(details).not.toHaveTextContent('Used on forms');
+    await userEvent.click(within(details).getByRole('button', { name: 'Close' }));
+
+    await userEvent.click(screen.getByRole('button', { name: 'Delete Not reachable' }));
+    const ask = screen.getByRole('alertdialog', { name: 'Delete Not reachable?' });
+    expect(ask).toHaveTextContent('It is no longer offered when a follow-up is recorded. Follow-ups that already have it keep showing its name.');
+    await userEvent.click(within(ask).getByRole('button', { name: 'Yes, delete' }));
+    expect(await screen.findByText('Not reachable deleted.')).toBeInTheDocument();
+    expect(writes(calls)).toEqual([
+      ['POST', '/manage/masters/FOLLOW_UP_STATUS', { name_en: 'Call back later' }],
+      ['DELETE', '/manage/masters/FOLLOW_UP_STATUS/fu2', undefined],
     ]);
   });
 

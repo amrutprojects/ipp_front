@@ -64,7 +64,7 @@ afterEach(() => {
 });
 
 describe('batch status (Batches, a batch page)', () => {
-  it('is Not started while some students are not final approved, with no button', () => {
+  it('is Not started while some students are not final approved: Start is disabled, with why', () => {
     render(
       <BatchRunCell
         batch={batchOf(
@@ -77,6 +77,24 @@ describe('batch status (Batches, a batch page)', () => {
     );
     expect(screen.getByText('Not started')).toBeInTheDocument();
     expect(screen.getByText('Starts once all 2 students are final approved (1 now)')).toBeInTheDocument();
+    const start = screen.getByRole('button', { name: 'Start batch' });
+    expect(start).toBeDisabled();
+    expect(start).toHaveAccessibleDescription('Starts once all 2 students are final approved (1 now)');
+  });
+
+  it('says why it cannot start (run.ready_reason) beside the disabled Start; a viewer sees why without a button', () => {
+    const why = 'This batch contains 29 out of 30 candidates. Add 1 more candidate before starting it.';
+    const batch = batchOf({ ...NOT_STARTED, ready: false, ready_reason: why });
+    const { rerender } = render(<BatchRunCell batch={batch} canEdit onChanged={() => {}} />);
+    expect(screen.getByText('Not started')).toBeInTheDocument();
+    expect(screen.getByText(why)).toBeInTheDocument();
+    expect(screen.queryByText(/Starts once all/)).toBeNull();
+    const start = screen.getByRole('button', { name: 'Start batch' });
+    expect(start).toBeDisabled();
+    expect(start).toHaveAttribute('title', why);
+    expect(start).toHaveAccessibleDescription(why);
+    rerender(<BatchRunCell batch={batch} canEdit={false} onChanged={() => {}} />);
+    expect(screen.getByText(why)).toBeInTheDocument();
     expect(screen.queryByRole('button')).toBeNull();
   });
 
@@ -84,7 +102,7 @@ describe('batch status (Batches, a batch page)', () => {
     const { rerender } = render(<BatchRunCell batch={batchOf(NOT_STARTED)} canEdit onChanged={() => {}} />);
     expect(screen.getByText('Ready to start')).toBeInTheDocument();
     expect(screen.getByText('Planned 01/12/2026 – 28/02/2027')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Start batch' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Start batch' })).toBeEnabled();
     rerender(<BatchRunCell batch={batchOf(NOT_STARTED)} canEdit={false} onChanged={() => {}} />);
     expect(screen.queryByRole('button')).toBeNull();
   });

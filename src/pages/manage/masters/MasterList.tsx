@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, type PageMeta } from '../../../api';
 import { Field, Notice } from '../../../components/ui';
 import { useCanEdit } from '../../../session';
-import type { MasterOption } from '../../../types';
+import { FOLLOW_UP_KIND, type MasterOption } from '../../../types';
 import { ConfirmDelete, DetailsDialog, FormDialog, InUse, messageOf, orderIssue, RowActions, StatusBadge } from './shared';
 
 const LIMIT = 25;
@@ -94,6 +94,8 @@ export default function MasterList({
 }) {
   const canEdit = useCanEdit();
   const path = `/manage/masters/${encodeURIComponent(kind)}`;
+  /* The follow-up statuses are chosen in a student's follow-up, not on the form. */
+  const followUps = kind === FOLLOW_UP_KIND;
   const [rows, setRows] = useState<MasterOption[]>([]);
   const [meta, setMeta] = useState<PageMeta | null>(null);
   const [search, setSearch] = useState('');
@@ -288,7 +290,10 @@ export default function MasterList({
             ['Order', viewing.order],
             ['Status', viewing.is_active ? 'Active' : 'Inactive'],
             ['Comes with the program', viewing.is_system ? 'Yes: can be renamed and switched off, not deleted' : 'No'],
-            ['Used on forms', typeof viewing.in_use === 'number' ? `${viewing.in_use} forms` : viewing.in_use ? 'Yes' : 'No'],
+            [
+              followUps ? 'Used in follow-ups' : 'Used on forms',
+              typeof viewing.in_use === 'number' ? `${viewing.in_use} forms` : viewing.in_use ? 'Yes' : 'No',
+            ],
           ]}
           onClose={() => setViewing(null)}
         />
@@ -305,7 +310,11 @@ export default function MasterList({
       {deleting && canEdit ? (
         <ConfirmDelete
           name={deleting.name_en}
-          note="It is no longer offered to students. Forms that already use it keep showing its name."
+          note={
+            followUps
+              ? 'It is no longer offered when a follow-up is recorded. Follow-ups that already have it keep showing its name.'
+              : 'It is no longer offered to students. Forms that already use it keep showing its name.'
+          }
           remove={async () => {
             await api(`${path}/${encodeURIComponent(deleting.id)}`, { method: 'DELETE', realm: 'manage' });
             changed(`${deleting.name_en} deleted.`);

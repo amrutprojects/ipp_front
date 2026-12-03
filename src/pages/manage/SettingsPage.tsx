@@ -573,7 +573,7 @@ function BatchSection() {
     <SettingsCard
       id="batch"
       title="Batch size"
-      sub="Every new batch has exactly this many students, all of one district. A district can have a size of its own. Existing batches are not changed."
+      sub="The capacity of every new batch, all of one district: it can be created with fewer students and starts only when it has this many. A district can have a size of its own. Existing batches are not changed."
       state={state}
       unsaved="Not saved yet: batches use the default size."
     >

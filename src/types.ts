@@ -328,14 +328,18 @@ export interface Submitted {
 
 export type Stage = 'OTP_PENDING' | 'VERIFIED' | 'BASIC_DONE' | 'MAIN_DONE' | 'SUBMITTED';
 
-/* Follow-up statuses of the tracking panel (sarthi-api EDP_FOLLOW_UP_STATUS). */
-export const FOLLOW_UP_STATUS = {
-  PENDING: 'Pending follow-up',
-  CALLED: 'Follow-up call',
-  SECOND_CALL: 'Second follow-up',
-  FORM_FILLED: 'Form filled',
-} as const;
-export type FollowUpStatus = keyof typeof FOLLOW_UP_STATUS;
+/*
+ * A follow-up status: the code of a choice of Masters → Dropdown lists → Follow-up status (PENDING, CALLED, SECOND_CALL and
+ * FORM_FILLED come with the program; one added there is FU1, FU2, …).
+ */
+export type FollowUpStatus = string;
+/* The list of Masters → Dropdown lists that holds the follow-up statuses. */
+export const FOLLOW_UP_KIND = 'FOLLOW_UP_STATUS';
+/* A status to choose: GET /manage/follow-up-statuses (those offered now), or the list filter's (GET /manage/filters). */
+export interface FollowUpChoice {
+  code: FollowUpStatus;
+  label: string;
+}
 export const FOLLOW_UP_NOTE_MAX = 1000;
 export interface FollowUp {
   status: FollowUpStatus;
@@ -433,6 +437,8 @@ export interface ListFilterOptions {
   technologies?: FilterChoice[];
   centres: FilterChoice[];
   stages: { code: ApplicationStage; label: string }[];
+  /* Every follow-up status that is not deleted, in order (also switched-off ones: students may hold them). Absent from an older API. */
+  follow_ups?: FollowUpChoice[];
 }
 export interface ApprovalEvent {
   /* MOVE = the final decision changed hands (Head Office approval switched on or off in Sarthi). */
@@ -458,18 +464,48 @@ export interface Approval {
   last_event: ApprovalEvent | null;
   /* Finally approved: the student's record in the student register (REG-000123). */
   register_id: string | null;
-  /* The batch the student is in (it stays the same when the student is sent back). */
-  batch: { id: string; name: string } | null;
+  /*
+   * The batch the student is in (it stays the same when the student is sent back), with the batch's district (absent from
+   * an older API): the Divisional Officer of that district gets the form.
+   */
+  batch: { id: string; name: string; district_id?: string | null; district?: string | null } | null;
   /*
    * With the Auditor after a rejection or a return to the candidate: approving it again is a second approval, which needs
    * a reason (a first approval does not). Absent from an older API.
    */
   reason_required?: boolean;
+  /* What the Auditor may do with the form now (decided by the API). Absent from an older API: the buttons are not shown. */
+  actions?: ApprovalActions;
+}
+/* One action on a form: allowed, else why not (shown as the button's tooltip). */
+export interface ActionState {
+  allowed: boolean;
+  /* Why not; null when allowed. */
+  reason: string | null;
+}
+/* Clear history and Change batch of a student (ADMIN only): on in IPP only while the form is back with the Auditor. */
+export interface ApprovalActions {
+  clear_history: ActionState;
+  change_batch: ActionState;
+}
+/* The rejection that brought the form back to the Auditor: the reason for correction (kept after a clear). */
+export interface ActiveRejection {
+  reason: string;
+  from: { stage: string; name: string };
+  by: string | null;
+  role: string | null;
+  at: string;
+}
+/* A clear of a student's approval history (ADMIN only). */
+export interface HistoryClear {
+  at: string;
+  by: string;
 }
 
 /*
- * Batches (/manage/batches): exactly the batch size of students of one district, at a Center Master centre. Making one
- * sends it to the Divisional Officer; from then on its students are fixed, and every stage approves it batch by batch.
+ * Batches (/manage/batches): up to the batch size of students of one district (its capacity, saved with it), at a Center
+ * Master centre. Making one sends it to the Divisional Officer, and every stage approves it batch by batch. Free places are
+ * filled with Add candidates; it starts only when complete.
  */
 export type BatchPlace = Exclude<StagePoint, 'BATCH'>;
 export type DeliveryMode = 'OFFLINE' | 'ONLINE' | 'BLENDED';
@@ -508,15 +544,29 @@ export interface Batch {
   updated_at: string;
   updated_by: string | null;
   /*
-   * Where the batch is: NOT_STARTED (ready = every student final approved, so it may start), ONGOING or ENDED, when and by
-   * whom. Absent from an older API.
+   * Where the batch is: NOT_STARTED (ready = complete and every student final approved, so it may start), ONGOING or ENDED,
+   * when and by whom. Absent from an older API.
    */
   run?: BatchRun;
+  /*
+   * The batch's saved capacity (the size it was made with, never the current setting) and how many students it holds now.
+   * Absent from an older API.
+   */
+  capacity?: BatchCapacity;
+}
+export interface BatchCapacity {
+  size: number;
+  students: number;
+  remaining: number;
+  complete: boolean;
 }
 export type BatchRunStatus = 'NOT_STARTED' | 'ONGOING' | 'ENDED';
 export interface BatchRun {
   status: BatchRunStatus;
+  /* Complete (students = capacity) and every student final approved. */
   ready: boolean;
+  /* Why it cannot start yet; null when ready (absent from an older API). */
+  ready_reason?: string | null;
   started_at: string | null;
   started_by: string | null;
   ended_at: string | null;
@@ -551,6 +601,42 @@ export interface BatchDetail extends Batch {
   /* Every start and end, oldest first (absent from an older API). */
   runs?: BatchRunEntry[];
 }
+/*
+ * A batch a student can be moved to (GET /manage/applicants/:id/batch-options): not started, of the student's district, with
+ * a free place. Also the student's current batch.
+ */
+export interface BatchOption {
+  id: string;
+  code: string;
+  name: string;
+  district: { id: string; name: string } | null;
+  centre: { id: string; name: string; code: string | null };
+  size: number;
+  students: number;
+  remaining: number;
+  final_approved: number;
+  status: BatchRunStatus;
+}
+export interface BatchOptions {
+  /* The student's district (of the form now, else of the batch): the options are its batches. */
+  district?: { id: string; name: string };
+  current: BatchOption;
+  options: BatchOption[];
+}
+export interface BatchRef {
+  id: string;
+  code: string;
+  name: string;
+}
+/* One move of a student to another batch (GET /manage/applicants/:id/batch-transfers, oldest first; ADMIN only). */
+export interface BatchTransfer {
+  id: string;
+  original_batch: BatchRef;
+  from_batch: BatchRef;
+  to_batch: BatchRef;
+  by: string | null;
+  at: string;
+}
 /* A district with a batch size of its own. */
 export interface DistrictBatchSize {
   district_id: string;
@@ -568,7 +654,9 @@ export interface BatchSettings extends SavedMeta {
 /* GET /manage/link: the connection to Sarthi, where the officers decide, and the messages that are not sent. */
 export interface LinkItem {
   id: string;
-  kind: 'BATCH' | 'BATCH_UPDATE' | 'RESUBMIT' | 'UPDATE';
+  /* SUBMIT = added to a batch (Add candidates), TRANSFER = moved to another batch, CLEAR = approval history cleared. */
+  /* CLEAR and TRANSFER are an admin's to see: a viewer gets STUDENT for them. */
+  kind: 'BATCH' | 'BATCH_UPDATE' | 'RESUBMIT' | 'UPDATE' | 'SUBMIT' | 'TRANSFER' | 'CLEAR' | 'STUDENT';
   batch: { id: string; code: string; name: string };
   student: { id: string; name: string; registration_id: string | null } | null;
   status: 'PENDING' | 'FAILED';
@@ -647,15 +735,22 @@ export interface ApplicantDetail {
   locked_fields: string[];
   /* As in the list; null before submission. */
   approval: Approval | null;
-  /* Every approval and rejection, newest first. */
+  /* Every approval and rejection, newest first (not those cleared). */
   history: ApprovalEvent[];
+  /*
+   * The rejection that brought the form back to the Auditor, as the reason for correction; kept after a clear. null = none
+   * (absent from an older API).
+   */
+  active_rejection?: ActiveRejection | null;
+  /* Every clear of the approval history: ADMIN only, left out for a VIEWER. */
+  history_clears?: HistoryClear[];
 }
 export interface Summary {
   total: number;
   counts: Record<Stage, number>;
   stages: { code: Stage; label: string; count: number }[];
   /* Students per current follow-up status; NONE = not followed up yet. */
-  follow_ups: Record<FollowUpStatus | 'NONE', number>;
+  follow_ups: Record<FollowUpStatus, number>;
   /* Students per approval status (see ApprovalFilter). Absent from an older API. */
   approvals?: Partial<Record<ApprovalFilter, number>>;
 }

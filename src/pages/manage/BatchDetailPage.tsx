@@ -9,10 +9,12 @@ import ApprovalStageCell from './ApprovalStageCell';
 import { batchPlaces } from './BatchesPage';
 import { batchDates, deliveryLabel, NO_PLAN, otherCentreText, planChanges, planOf, technologyLabel } from './batchPlan';
 import BatchPlanFields, { checkPlan, useTechnologies } from './BatchPlanFields';
+import { CapacityBlock } from './BatchCapacity';
 import { BatchRunCell, BatchRunHistory } from './BatchRun';
 import BatchSync from './BatchSync';
 import { BATCH_FIELDS, useActiveCentres } from './CreateBatchDialog';
 import { ManageShell } from './ManageLayout';
+import { StudentActions } from './StudentBatchActions';
 
 /* A student's whole approval history, loaded when it is opened (GET /manage/applicants/:id). */
 function MemberHistory({ id }: { id: string }) {
@@ -33,8 +35,9 @@ function MemberHistory({ id }: { id: string }) {
 
 /*
  * One batch (/manage/batches/:id): where its students are now, each with the approval stage, a rejection's reason and the
- * whole history; an ADMIN account can change the name, the centre, the dates, the delivery mode and the technology. The
- * students of a batch, and its code, are fixed.
+ * whole history; an ADMIN account can change the name, the centre, the dates, the delivery mode and the technology. Its code
+ * is fixed. Its capacity is the size saved on it; an ADMIN adds candidates while it is not started and not full, and clears a
+ * student's history or moves the student to another batch while the API allows it (approval.actions).
  */
 export default function BatchDetailPage() {
   const { id = '' } = useParams();
@@ -54,6 +57,8 @@ export default function BatchDetailPage() {
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState('');
+  /* Goes up after a student's history is cleared or the student moved: open histories are loaded again. */
+  const [changes, setChanges] = useState(0);
 
   /* The batch as the API has it, also in the form. */
   const show = useCallback((b: BatchDetail) => {
@@ -168,6 +173,15 @@ export default function BatchDetailPage() {
         {otherCentre ? ` · ${otherCentre}` : ''}
       </p>
       <BatchSync batch={batch} onRetried={() => void load()} />
+      <CapacityBlock
+        batch={batch}
+        canEdit={canEdit}
+        onAdded={(b, message) => {
+          show(b);
+          setError('');
+          setDone(message);
+        }}
+      />
       <div className="run-block">
         <b>Batch status</b>
         <BatchRunCell
@@ -300,13 +314,26 @@ export default function BatchDetailPage() {
                       >
                         {open.has(m.id) ? 'Hide history' : 'History'}
                       </button>
+                      {canEdit && m.approval?.actions ? (
+                        <StudentActions
+                          id={m.id}
+                          name={m.name}
+                          actions={m.approval.actions}
+                          onDone={(message) => {
+                            setError('');
+                            setDone(message);
+                            setChanges((n) => n + 1);
+                            void load();
+                          }}
+                        />
+                      ) : null}
                     </div>
                   </td>
                 </tr>
                 {open.has(m.id) ? (
                   <tr>
                     <td colSpan={7} className="history-cell">
-                      <MemberHistory id={m.id} />
+                      <MemberHistory key={changes} id={m.id} />
                     </td>
                   </tr>
                 ) : null}
@@ -316,9 +343,10 @@ export default function BatchDetailPage() {
         </table>
       </div>
       <p className="hint mt16">
-        The students of a batch are fixed. One student can be rejected without stopping the rest: a student sent back to the Auditor is
-        approved again in <Link to="/manage?application_stage=RETURNED">Applicants (sent back)</Link> and goes straight back to the Divisional
-        Officer in this batch.
+        One student can be rejected without stopping the rest: a student sent back to the Auditor is approved again in{' '}
+        <Link to="/manage?application_stage=RETURNED">Applicants (sent back)</Link> and goes straight back to the Divisional Officer in this
+        batch. While a student is back with the Auditor, an admin can clear the student&apos;s approval history or move the student to another
+        batch of the district with a free place.
       </p>
       <BatchRunHistory runs={batch.runs} />
     </ManageShell>
