@@ -1,6 +1,6 @@
 ﻿import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { api, type PageMeta } from '../../api';
+import { api, ApiError, downloadFile, type PageMeta } from '../../api';
 import { fmtDate, Footer, Notice } from '../../components/ui';
 import { type Applicant, type FollowUpStatus, type ListFilterOptions, type Summary } from '../../types';
 import { useCanEdit } from '../../session';
@@ -18,6 +18,32 @@ const LIMIT = 25;
 const places = (n: number) => `${n} place${n === 1 ? '' : 's'}`;
 /* What is typed into the search, as applied (once typing stops). */
 const NO_TEXT = { search: '' };
+
+/*
+ * The list's search, filters and order, without its page: what the list shows a page at a time, and what Export to Excel
+ * downloads whole. The Submitted tile covers every approval stage; all other stages are stages of application.
+ */
+function listQuery(f: ListFilters, followUp: FollowUpStatus, search: string) {
+  return {
+    stage: f.stage === 'SUBMITTED' ? f.stage : undefined,
+    application_stage: f.stage === 'SUBMITTED' ? undefined : f.stage || undefined,
+    district_id: f.district_id || undefined,
+    caste_id: f.caste_id || undefined,
+    technology_id: f.technology_id || undefined,
+    documents: f.documents || undefined,
+    centre_id: f.centre_id || undefined,
+    final: f.final || undefined,
+    created_from: f.created_from || undefined,
+    created_to: f.created_to || undefined,
+    follow_up: followUp || undefined,
+    search: search || undefined,
+    ...sortQuery(f.sort),
+  };
+}
+
+/* The name of the export when the server gives none: IPP_All_Applicants_YYYY-MM-DD.xlsx, today here. */
+const exportName = (d = new Date()) =>
+  `IPP_All_Applicants_${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.xlsx`;
 
 /* A phone with an arrow: "follow up this student". */
 function FollowUpIcon() {
@@ -65,6 +91,10 @@ export default function ManagePage() {
   const [page, setPage] = useState(1);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  /* Export to Excel: one at a time (the ref stops a second click before the button shows it is busy), and why it failed. */
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState('');
+  const exportBusy = useRef(false);
   const { stage, district_id, caste_id, technology_id, documents, centre_id, final, created_from, created_to, sort } = filters;
 
   /* Only the newest request's answer is shown (a quicker filter change can overtake an older request). */
@@ -86,20 +116,7 @@ export default function ManagePage() {
           query: {
             page,
             limit: LIMIT,
-            /* The Submitted tile covers every approval stage; all other stages are stages of application. */
-            stage: stage === 'SUBMITTED' ? stage : undefined,
-            application_stage: stage === 'SUBMITTED' ? undefined : stage || undefined,
-            district_id: district_id || undefined,
-            caste_id: caste_id || undefined,
-            technology_id: technology_id || undefined,
-            documents: documents || undefined,
-            centre_id: centre_id || undefined,
-            final: final || undefined,
-            created_from: created_from || undefined,
-            created_to: created_to || undefined,
-            follow_up: followUp || undefined,
-            search: text.search || undefined,
-            ...sortQuery(sort),
+            ...listQuery({ stage, district_id, caste_id, technology_id, documents, centre_id, final, created_from, created_to, sort }, followUp, text.search),
           },
         }),
       ]);
@@ -122,6 +139,28 @@ export default function ManagePage() {
       if (id === latest.current) setLoading(false);
     }
   }, [page, stage, district_id, caste_id, technology_id, documents, centre_id, final, created_from, created_to, sort, followUp, text]);
+
+  /* Every student of the list, over all its pages, with its search, filters and order: one Excel workbook (the server checks the login). */
+  const exportList = () => {
+    if (exportBusy.current) return;
+    const issue = dateRangeIssue(filters);
+    if (issue) {
+      setExportError(issue);
+      return;
+    }
+    exportBusy.current = true;
+    setExporting(true);
+    setExportError('');
+    void downloadFile('/manage/applicants/export.xlsx', 'manage', exportName(), listQuery(filters, followUp, text.search))
+      .catch((e: unknown) =>
+        /* The server's own reason (too many rows, a filter refused, the session ended, no connection); never its internals. */
+        setExportError(e instanceof ApiError && e.status < 500 ? e.message : 'Could not export the students to Excel. Please try again.'),
+      )
+      .finally(() => {
+        exportBusy.current = false;
+        setExporting(false);
+      });
+  };
   /* A row has one checkbox: for a form the Auditor can approve, or for one that waits for a batch. */
   const approvable = rows.filter((r) => r.can_approve);
   const selectedRows = approvable.filter((r) => selected.has(r.id));
@@ -363,7 +402,12 @@ export default function ManagePage() {
             ))}
           </select>
           <span className="muted">{meta ? `${meta.total} student${meta.total === 1 ? '' : 's'}` : ''}</span>
+          {/* Every student of the list (all pages, as filtered, searched and sorted), for any panel login. */}
+          <button type="button" className="btn sm" disabled={exporting} aria-busy={exporting} onClick={exportList}>
+            {exporting ? 'Preparing Excel…' : 'Export to Excel'}
+          </button>
         </div>
+        {exportError ? <Notice tone="error">{exportError}</Notice> : null}
         <div className="tbl-wrap">
           <table className="tbl">
             <thead>

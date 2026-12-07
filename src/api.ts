@@ -68,6 +68,17 @@ interface Options {
   query?: Record<string, string | number | undefined>;
 }
 
+/* ?a=1&b=2 of a query, without its empty values; '' without a query. */
+const queryString = (query: Options['query']) =>
+  query
+    ? '?' +
+      new URLSearchParams(
+        Object.entries(query)
+          .filter(([, v]) => v !== undefined && v !== '')
+          .map(([k, v]) => [k, String(v)]),
+      ).toString()
+    : '';
+
 export async function api<T>(path: string, opts: Options = {}): Promise<{ data: T; meta?: PageMeta; message: string }> {
   const headers: Record<string, string> = { Accept: 'application/json' };
   const token = opts.realm ? tokens.get(opts.realm) : null;
@@ -78,14 +89,7 @@ export async function api<T>(path: string, opts: Options = {}): Promise<{ data: 
     headers['Content-Type'] = 'application/json';
     body = JSON.stringify(opts.body);
   }
-  const qs = opts.query
-    ? '?' +
-      new URLSearchParams(
-        Object.entries(opts.query)
-          .filter(([, v]) => v !== undefined && v !== '')
-          .map(([k, v]) => [k, String(v)]),
-      ).toString()
-    : '';
+  const qs = queryString(opts.query);
   let res: Response;
   try {
     res = await fetch(`${BASE}/edp${path}${qs}`, { method: opts.method ?? 'GET', headers, body });
@@ -169,10 +173,25 @@ export function downloadName(disposition: string | null, fallback: string): stri
   return /filename="([^"]+)"/i.exec(disposition ?? '')?.[1] ?? fallback;
 }
 
-/* Downloads a file with the realm's token and saves it under the name the server gives. */
-export async function downloadFile(path: string, realm: Realm, fallbackName: string): Promise<void> {
-  const res = await fetch(`${BASE}/edp${path}`, { headers: { Authorization: `Bearer ${tokens.get(realm) ?? ''}` } });
-  if (!res.ok) throw new Error('Could not download the file');
+/*
+ * Downloads a file with the realm's token and saves it under the name the server gives. `query` as api()'s (empty values
+ * left out). A refusal is an ApiError with the server's message; a 401 ends the session as api() does.
+ */
+export async function downloadFile(path: string, realm: Realm, fallbackName: string, query?: Options['query']): Promise<void> {
+  let res: Response;
+  try {
+    res = await fetch(`${BASE}/edp${path}${queryString(query).replace(/^\?$/, '')}`, { headers: { Authorization: `Bearer ${tokens.get(realm) ?? ''}` } });
+  } catch {
+    throw new ApiError('Could not reach the server. Check your internet connection and try again.', 0, 'NETWORK');
+  }
+  if (!res.ok) {
+    const json = (await res.json().catch(() => null)) as { message?: string; error?: { code?: string } } | null;
+    if (res.status === 401) {
+      tokens.clear(realm);
+      unauthorizedHandlers[realm]?.();
+    }
+    throw new ApiError(json?.message ?? 'Could not download the file', res.status, json?.error?.code);
+  }
   const url = URL.createObjectURL(await res.blob());
   const a = document.createElement('a');
   a.href = url;
