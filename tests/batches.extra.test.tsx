@@ -4,7 +4,8 @@ import { MemoryRouter } from 'react-router-dom';
 import App from '../src/App';
 import { addPicks, choseOther, toPick } from '../src/pages/manage/batchPicks';
 import { batchDates, NO_PLAN, planBody, planChanges, planIssues, plusMonths } from '../src/pages/manage/batchPlan';
-import type { Applicant, Batch, BatchDetail, BatchMember, ManageRole, MasterOption } from '../src/types';
+import type { Applicant, Batch, BatchDetail, BatchMember, MasterOption } from '../src/types';
+import { access, type TestRole } from './admins';
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 const PUNE = 'd1111111-1111-4111-8111-111111111111';
@@ -29,6 +30,7 @@ const student = (id: string, name: string, over: Partial<Applicant> = {}): Appli
   district: 'Pune',
   category: 'Maratha',
   centre: 'Pune Centre',
+  centre_id: 'c1',
   documents: { uploaded: 10, verified: 10 },
   documents_verified: true,
   final_verified: false,
@@ -113,7 +115,7 @@ const DETAIL: BatchDetail = {
 };
 
 interface Opts {
-  role?: ManageRole;
+  role?: TestRole;
   students?: Applicant[];
   centres?: CentreRow[];
   technologies?: (page: number) => Response;
@@ -127,6 +129,8 @@ function mockApi(opts: Opts = {}) {
   const students = opts.students ?? STUDENTS;
   const centres = opts.centres ?? CENTRES;
   const detail = opts.detail ?? DETAIL;
+  /* GET /manage/centres?isActive=true gives the active ones only. */
+  const active = (url: URL) => (url.searchParams.get('isActive') === 'true' ? centres.filter((x) => x.isActive) : centres);
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const url = new URL(String(input), 'http://x');
     const path = url.pathname.replace(/^.*\/edp/, '');
@@ -134,15 +138,16 @@ function mockApi(opts: Opts = {}) {
     const body: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
     const page = Number(url.searchParams.get('page') ?? 1);
     calls.push({ method, path, query: url.searchParams, body });
-    if (path === '/manage/me') return json(200, { data: { id: 'm1', name: 'Program Auditor', email: 'a@example.com', role: opts.role ?? 'ADMIN' } });
+    if (path === '/manage/me') return json(200, { data: { id: 'm1', name: 'Program Auditor', email: 'a@example.com', ...access(opts.role ?? 'ADMIN') } });
     if (path === '/manage/summary')
       return json(200, { data: { total: 3, counts: {}, stages: [], follow_ups: { NONE: 3, PENDING: 0, CALLED: 0, SECOND_CALL: 0, FORM_FILLED: 0 }, approvals: { BATCH: 3 } } });
     if (path === '/manage/filters') return json(200, { data: { districts: [], categories: [], centres: [], stages: [] } });
-    if (path === '/manage/settings/batch') return json(200, { data: { size: students.length, updated_at: null, updated_by: null } });
+    if (path === '/manage/settings/batch-sizes')
+      return json(200, { data: { centres: centres.map((c) => ({ centre_id: c.id, name: c.name, size: students.length })) } });
     if (path === '/manage/centres')
       return json(200, {
-        data: centres.slice((page - 1) * 100, page * 100),
-        meta: { page, limit: 100, total: centres.length, totalPages: Math.max(1, Math.ceil(centres.length / 100)) },
+        data: active(url).slice((page - 1) * 100, page * 100),
+        meta: { page, limit: 100, total: active(url).length, totalPages: Math.max(1, Math.ceil(active(url).length / 100)) },
       });
     if (path === '/manage/masters/TECHNOLOGY')
       return opts.technologies?.(page) ?? json(200, { data: TECHNOLOGIES, meta: { page, limit: 100, total: TECHNOLOGIES.length, totalPages: 1 } });
@@ -182,11 +187,10 @@ async function openDialog() {
   return screen.getByRole('dialog');
 }
 const setDate = (input: HTMLElement, value: string) => fireEvent.change(input, { target: { value } });
-/* Name and centre, as every batch needs them. */
+/* The name, as every batch needs one; the centre is the students' own (fixed). */
 async function nameAndCentre(dialog: HTMLElement, centre = 'c1') {
   await userEvent.type(within(dialog).getByLabelText(/Batch name/), 'Pune Batch 1');
-  await waitFor(() => expect(within(dialog).getByRole('option', { name: /Pune Centre \(PUN\)/ })).toBeInTheDocument());
-  await userEvent.selectOptions(within(dialog).getByLabelText(/Centre/), centre);
+  await waitFor(() => expect(within(dialog).getByLabelText(/^Centre/)).toHaveValue(centre));
 }
 
 beforeEach(() => {
@@ -243,8 +247,11 @@ describe('Batch dates, delivery mode and technology (rules)', () => {
 
   it('counts the students who chose another center: by its id, else by its name', () => {
     const centre = { id: 'c1', name: 'Pune Centre' };
-    const picks = addPicks(STUDENTS, [], { size: 3, sizes: {}, districtRequired: true });
+    /* Of an older API: no centre ids. */
+    const picks = STUDENTS.map((s) => toPick({ ...s, centre_id: undefined }));
     expect(choseOther(picks, centre)).toBe(1);
+    /* By id when there is one. */
+    expect(choseOther(addPicks(STUDENTS, [], { size: 3, sizes: { c1: 3 }, districtRequired: true }), centre)).toBe(0);
     expect(choseOther(picks, { id: 'c2', name: 'Baramati Centre' })).toBe(2);
     /* The same name in another district is another center; a student without a center chose none. */
     expect(choseOther([toPick(student('s1', 'A', { centre_id: 'c9' })), toPick(student('s2', 'B', { centre_id: 'c1', centre: 'Renamed' }))], centre)).toBe(1);
@@ -373,41 +380,31 @@ describe('Create batch: dates, delivery mode and technology', () => {
     expect(within(dialog).getByLabelText('Start date')).not.toHaveAccessibleDescription();
   });
 
-  it('says how many students chose another center', async () => {
+  it('makes the batch at the students’ own centre, which cannot be changed', async () => {
     mockApi();
     const dialog = await openDialog();
-    await waitFor(() => expect(within(dialog).getByRole('option', { name: /Pune Centre/ })).toBeInTheDocument());
-    const centre = within(dialog).getByLabelText(/Centre/);
-    expect(within(dialog).queryByText(/chose another center/)).not.toBeInTheDocument();
-    await userEvent.selectOptions(centre, 'c2');
-    expect(within(dialog).getByText('2 of 3 students chose another center')).toBeInTheDocument();
-    await userEvent.selectOptions(centre, 'c1');
-    expect(within(dialog).getByText('1 of 3 students chose another center')).toBeInTheDocument();
-    await userEvent.selectOptions(centre, '');
+    const centre = within(dialog).getByLabelText(/^Centre/);
+    await waitFor(() => expect(centre).toHaveValue('c1'));
+    expect(centre).toBeDisabled();
+    expect(optionsOf(centre)).toEqual(['', 'Pune Centre (PUN) – Pune']);
+    expect(centre).toHaveAccessibleDescription('The centre of the selected students.');
+    /* Every student is of this centre. */
     expect(within(dialog).queryByText(/chose another center/)).not.toBeInTheDocument();
   });
 
-  it('compares the centers by their ids when the API gives them', async () => {
-    mockApi({ students: STUDENTS.map((s) => ({ ...s, centre: 'Pune Centre', centre_id: s.id === 's3' ? 'c9' : 'c1' })) });
+  it('says so when the students’ centre is not active', async () => {
+    mockApi({ centres: [{ ...CENTRES[0]!, isActive: false }, CENTRES[1]!] });
     const dialog = await openDialog();
-    await nameAndCentre(dialog);
-    expect(within(dialog).getByText('1 of 3 students chose another center')).toBeInTheDocument();
+    const centre = within(dialog).getByLabelText(/^Centre/);
+    await waitFor(() => expect(optionsOf(centre)).toEqual(['The centre is inactive or unknown']));
   });
 
-  it('says nothing when every student chose this center', async () => {
-    mockApi({ students: STUDENTS.map((s) => ({ ...s, centre: 'Pune Centre' })) });
-    const dialog = await openDialog();
-    await nameAndCentre(dialog);
-    expect(within(dialog).queryByText(/chose another center/)).not.toBeInTheDocument();
-  });
-
-  it('offers every active center, however many there are', async () => {
+  it('finds the students’ centre among every active center, however many there are', async () => {
     const centres = Array.from({ length: 205 }, (_x, i) => ({ ...CENTRES[0]!, id: `c${i + 1}`, name: `Centre ${i + 1}`, code: `C${i + 1}`, isActive: i !== 203 }));
-    const calls = mockApi({ centres });
+    const calls = mockApi({ centres, students: STUDENTS.map((s) => ({ ...s, centre_id: 'c205', centre: 'Centre 205' })) });
     const dialog = await openDialog();
-    await waitFor(() => expect(within(dialog).getByRole('option', { name: /Centre 205/ })).toBeInTheDocument());
-    /* 204 active ones and "Choose a centre". */
-    expect(optionsOf(within(dialog).getByLabelText(/Centre/))).toHaveLength(205);
+    await waitFor(() => expect(within(dialog).getByLabelText(/^Centre/)).toHaveValue('c205'));
+    expect(optionsOf(within(dialog).getByLabelText(/^Centre/))).toEqual(['', 'Centre 205 (C205) – Pune']);
     expect(calls.filter((c) => c.path === '/manage/centres').map((c) => Object.fromEntries(c.query))).toEqual(
       ['1', '2', '3'].map((page) => ({ page, limit: '100', isActive: 'true', sortBy: 'name', sortOrder: 'ASC' })),
     );

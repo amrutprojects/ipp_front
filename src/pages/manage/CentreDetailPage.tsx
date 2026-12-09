@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../api';
 import { fmtDate, Notice } from '../../components/ui';
-import { useCanEdit } from '../../session';
+import { useCan } from '../../session';
 import type { Centre } from '../../types';
 import { CENTRE_DELETE_NOTE } from './CentresPage';
 import CentreStatusDialog from './CentreStatusDialog';
@@ -14,7 +14,7 @@ export default function CentreDetailPage() {
   const { id = '' } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
-  const canEdit = useCanEdit();
+  const canEdit = useCan('centres.edit');
   const [flash, setFlash] = useState<string>(() => (location.state as { flash?: string } | null)?.flash ?? '');
   const [centre, setCentre] = useState<Centre | null>(null);
   const [error, setError] = useState('');

@@ -22,7 +22,7 @@ import { Field, Notice } from './ui';
 
 /*
  * What changes together with a field: the permanent address while it is "the same", the disability details and the CGPA
- * scale when they are no longer asked, and a technology the (new) district does not offer. `set` stores one value.
+ * scale when they are no longer asked, and a technology the (new) center does not offer. `set` stores one value.
  */
 export function useFormRules({
   form,
@@ -62,17 +62,18 @@ export function useFormRules({
         if (value !== 'CGPA') clear('cgpa_scale');
         break;
       case 'technology':
-      case 'centre_id':
         setWarning('');
         break;
-      case 'district_id': {
-        const offered = model.choices('technology', { ...form, district_id: value });
+      /* The technologies offered are the centre's. */
+      case 'centre_id': {
+        setWarning('');
+        const offered = model.choices('technology', { ...form, centre_id: value });
         if (form.technology && offered && !offered.some((t) => t.value === form.technology)) {
           clear('technology');
           setWarning(
             T(
-              'आपण निवडलेले तंत्रज्ञान या जिल्ह्यात उपलब्ध नाही. कृपया तंत्रज्ञान पुन्हा निवडा.',
-              'The technology you chose is not offered in this district. Please choose a technology again.',
+              'आपण निवडलेले तंत्रज्ञान या केंद्रात उपलब्ध नाही. कृपया तंत्रज्ञान पुन्हा निवडा.',
+              'The technology you chose is not offered at this center. Please choose a technology again.',
             ),
           );
         }
@@ -397,7 +398,7 @@ export function StepFields({
           <>
             {f.type === 'RADIO'
               ? radios(f)
-              : field(f, select(f, none ? T('या जिल्ह्यात तंत्रज्ञान उपलब्ध नाही', 'No technologies in this district') : undefined))}
+              : field(f, select(f, none ? T('या केंद्रात तंत्रज्ञान उपलब्ध नाही', 'No technologies at this center') : undefined))}
             {rules.warning ? (
               <div className="wide">
                 <Notice tone="warn">{rules.warning}</Notice>
@@ -407,8 +408,8 @@ export function StepFields({
               <div className="wide">
                 <Notice tone="warn">
                   {T(
-                    'आपल्या जिल्ह्यात सध्या कोणतेही तंत्रज्ञान उपलब्ध नाही.',
-                    'No technologies are currently offered in the chosen district.',
+                    'आपल्या केंद्रात सध्या कोणतेही तंत्रज्ञान उपलब्ध नाही.',
+                    'No technologies are currently offered at the chosen center.',
                   )}
                 </Notice>
               </div>

@@ -2,7 +2,8 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import App from '../src/App';
-import type { GeoRef, ManageRole, MasterDistrict, MasterOption } from '../src/types';
+import type { GeoRef, MasterDistrict, MasterOption } from '../src/types';
+import { access, type TestRole } from './admins';
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 const VIEW_ONLY = 'View only: your account can see the masters but not change them.';
@@ -29,7 +30,7 @@ const MH: GeoRef = { id: 's1', code: 'MH', name: 'Maharashtra' };
 const GOA: GeoRef = { id: 's2', code: 'GA', name: 'Goa' };
 
 interface Opts {
-  role?: ManageRole;
+  role?: TestRole;
   districts?: unknown[];
   states?: GeoRef[];
   /* Answers a write; undefined = done. */
@@ -42,7 +43,7 @@ function mockApi(opts: Opts = {}) {
     const method = init?.method ?? 'GET';
     const body: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
     calls.push({ method, path, body });
-    if (path === '/manage/me') return json(200, { data: { id: 'm1', name: 'Program Auditor', email: 'a@example.com', role: opts.role ?? 'ADMIN' } });
+    if (path === '/manage/me') return json(200, { data: { id: 'm1', name: 'Program Auditor', email: 'a@example.com', ...access(opts.role ?? 'ADMIN') } });
     if (method !== 'GET') return opts.write?.(method, path, body) ?? json(method === 'POST' ? 201 : 200, { data: {} });
     if (path === '/manage/masters')
       return json(200, { data: [{ kind: 'CASTE', name: 'Caste', count: 1, active: 1, can_add: true, can_delete: true, stored_as: 'master' }] });

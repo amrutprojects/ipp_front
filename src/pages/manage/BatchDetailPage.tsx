@@ -2,7 +2,7 @@ import { Fragment, useCallback, useEffect, useState, type FormEvent } from 'reac
 import { Link, useParams } from 'react-router-dom';
 import { api, ApiError, downloadFile } from '../../api';
 import { Field, fmtDate, Notice } from '../../components/ui';
-import { useCanEdit } from '../../session';
+import { useCan } from '../../session';
 import type { ApplicantDetail, ApprovalEvent, BatchDetail } from '../../types';
 import ApprovalHistory from './ApprovalHistory';
 import ApprovalStageCell from './ApprovalStageCell';
@@ -41,7 +41,9 @@ function MemberHistory({ id }: { id: string }) {
  */
 export default function BatchDetailPage() {
   const { id = '' } = useParams();
-  const canEdit = useCanEdit();
+  const canEdit = useCan('batches.edit');
+  const canRun = useCan('batches.run');
+  const canManageChanges = useCan('batch_changes.manage');
   const { centres } = useActiveCentres();
   const { technologies, failed: technologiesFailed } = useTechnologies(canEdit);
   const [batch, setBatch] = useState<BatchDetail | null>(null);
@@ -186,7 +188,7 @@ export default function BatchDetailPage() {
         <b>Batch status</b>
         <BatchRunCell
           batch={batch}
-          canEdit={canEdit}
+          canEdit={canRun}
           onChanged={(b) => {
             show(b);
             setError('');
@@ -314,7 +316,7 @@ export default function BatchDetailPage() {
                       >
                         {open.has(m.id) ? 'Hide history' : 'History'}
                       </button>
-                      {canEdit && m.approval?.actions ? (
+                      {canManageChanges && m.approval?.actions ? (
                         <StudentActions
                           id={m.id}
                           name={m.name}

@@ -1,57 +1,39 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../../api';
-import { Field, fmtDate, Modal, Notice } from '../../components/ui';
+import { Field, fmtDate, Modal, Notice, PasswordInput } from '../../components/ui';
 import { useManage } from '../../session';
-import { MANAGE_ROLE_LABEL, type ManageRole, type ManageUser } from '../../types';
-import { EMAIL_RE } from '../../validation';
+import type { ManageUser, Role } from '../../types';
+import { passwordIssue } from '../../validation';
 import { ManageShell } from './ManageLayout';
 import { ConfirmDelete, DetailsDialog, FormDialog, RowActions, whenText } from './masters/shared';
 
-/* Edit a user: name, email and role (not one's own role). PATCH /manage/users/:id. */
-function EditUserDialog({ user, self, onClose, onSaved }: { user: ManageUser; self: boolean; onClose: () => void; onSaved: (u: ManageUser) => void }) {
-  const [name, setName] = useState(user.name);
-  const [email, setEmail] = useState(user.email);
-  const [role, setRole] = useState<ManageRole>(user.role);
-  const save = async () => {
-    const body: Record<string, string> = {};
-    if (name.trim() !== user.name) body.name = name.trim();
-    if (email.trim().toLowerCase() !== user.email) body.email = email.trim();
-    if (role !== user.role) body.role = role;
-    if (!Object.keys(body).length) return onSaved(user);
-    const res = await api<ManageUser>(`/manage/users/${encodeURIComponent(user.id)}`, { method: 'PATCH', realm: 'manage', body });
-    onSaved(res.data);
-  };
+/* Reset password: the Super Admin sets a new one; the user is signed out everywhere. PUT /manage/users/:id/password. */
+function ResetPasswordDialog({ user, onClose, onSaved }: { user: ManageUser; onClose: () => void; onSaved: () => void }) {
+  const [password, setPassword] = useState('');
   return (
     <FormDialog
-      title={`Edit ${user.name}`}
-      submit="Save"
-      check={() => ({
-        name: !name.trim() ? 'Name is required' : name.trim().length < 2 || name.trim().length > 150 ? 'Name must be 2–150 characters' : '',
-        email: !email.trim() ? 'Email is required' : email.trim().length > 254 || !EMAIL_RE.test(email.trim()) ? 'Enter a valid email address' : '',
-      })}
-      save={save}
+      title={`Reset the password of ${user.name}`}
+      submit="Set password"
+      check={() => ({ password: passwordIssue(password) ?? '' })}
+      save={async () => {
+        await api(`/manage/users/${encodeURIComponent(user.id)}/password`, { method: 'PUT', realm: 'manage', body: { password } });
+        onSaved();
+      }}
       onClose={onClose}
     >
       {(errors) => (
         <div className="grid one">
-          <Field id="u-name" label="Name" error={errors.name}>
-            <input id="u-name" className="inp" maxLength={150} value={name} onChange={(e) => setName(e.target.value)} data-autofocus />
-          </Field>
-          <Field id="u-email" label="Email" error={errors.email} hint="The user signs in with it.">
-            <input id="u-email" className="inp" type="email" maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} />
-          </Field>
-          <Field id="u-role" label="Role" error={errors.role} hint={self ? 'You cannot change your own role.' : undefined}>
-            <select id="u-role" className="inp" value={role} onChange={(e) => setRole(e.target.value as ManageRole)} disabled={self}>
-              <option value="ADMIN">{MANAGE_ROLE_LABEL.ADMIN}: full access</option>
-              <option value="VIEWER">{MANAGE_ROLE_LABEL.VIEWER}: view and download only</option>
-            </select>
+          <Field id="u-new-password" label="New password" error={errors.password} hint="8–72 characters, with at least one letter and one digit. The user is signed out everywhere.">
+            <PasswordInput id="u-new-password" value={password} onChange={setPassword} invalid={!!errors.password} autoComplete="new-password" />
           </Field>
         </div>
       )}
     </FormDialog>
   );
 }
+
+const centresText = (u: ManageUser) => (u.role.is_super || u.all_centres ? 'All centres' : u.centres.map((c) => c.code ?? c.name).join(', ') || '—');
 
 /* "Activate / Deactivate this user?" — PATCH /manage/users/:id/status on Yes. */
 function UserStatusDialog({ user, onClose, onDone }: { user: ManageUser; onClose: () => void; onDone: (updated: ManageUser) => void }) {
@@ -96,9 +78,15 @@ function UserStatusDialog({ user, onClose, onDone }: { user: ManageUser; onClose
   );
 }
 
-/* Users of the tracking panel (admins only): who can log in, as Admin (full access) or Viewer (view and download). */
+/* Users of the tracking panel (the Super Admin's): who can log in, with which role and at which centres. */
 export default function UsersPage() {
   const location = useLocation();
+  const navigate = useNavigate();
+  const [search, setSearch] = useState('');
+  const [roleFilter, setRoleFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [roles, setRoles] = useState<Role[]>([]);
+  const [resetting, setResetting] = useState<ManageUser | null>(null);
   const { user: me } = useManage();
   const [flash, setFlash] = useState<string>(() => (location.state as { flash?: string } | null)?.flash ?? '');
   const [rows, setRows] = useState<ManageUser[]>([]);
@@ -106,7 +94,6 @@ export default function UsersPage() {
   const [loading, setLoading] = useState(true);
   const [toggling, setToggling] = useState<ManageUser | null>(null);
   const [viewing, setViewing] = useState<ManageUser | null>(null);
-  const [editing, setEditing] = useState<ManageUser | null>(null);
   const [deleting, setDeleting] = useState<ManageUser | null>(null);
 
   const latest = useRef(0);
@@ -115,17 +102,26 @@ export default function UsersPage() {
     setLoading(true);
     setError('');
     try {
-      const res = await api<ManageUser[]>('/manage/users', { realm: 'manage' });
+      const res = await api<ManageUser[]>('/manage/users', {
+        realm: 'manage',
+        query: { search: search.trim() || undefined, role_id: roleFilter || undefined, status: statusFilter || undefined },
+      });
       if (id === latest.current) setRows(res.data ?? []);
     } catch (e) {
       if (id === latest.current) setError(e instanceof Error ? e.message : 'Could not load the users');
     } finally {
       if (id === latest.current) setLoading(false);
     }
-  }, []);
+  }, [search, roleFilter, statusFilter]);
   useEffect(() => {
-    void load();
+    const t = setTimeout(() => void load(), 250);
+    return () => clearTimeout(t);
   }, [load]);
+  useEffect(() => {
+    api<Role[]>('/manage/roles', { realm: 'manage' })
+      .then((r) => setRoles(r.data))
+      .catch(() => undefined);
+  }, []);
 
   return (
     <ManageShell wide>
@@ -141,14 +137,33 @@ export default function UsersPage() {
       </div>
       {flash ? <Notice tone="ok">{flash}</Notice> : null}
       {error ? <Notice tone="error">{error}</Notice> : null}
+      <div className="toolbar">
+        <input className="inp" placeholder="Search name, username, email, mobile" aria-label="Search users" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <select className="inp" aria-label="Role" value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)}>
+          <option value="">All roles</option>
+          {roles.map((r) => (
+            <option key={r.id} value={r.id}>
+              {r.name}
+            </option>
+          ))}
+        </select>
+        <select className="inp" aria-label="Status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+          <option value="">Active and inactive</option>
+          <option value="ACTIVE">Active</option>
+          <option value="INACTIVE">Inactive</option>
+        </select>
+      </div>
       <div className="tbl-wrap">
         <table className="tbl">
           <thead>
             <tr>
               <th>#</th>
               <th>Name</th>
+              <th>Username</th>
               <th>Email</th>
+              <th>Mobile</th>
               <th>Role</th>
+              <th>Centres</th>
               <th>Status</th>
               <th>Last login</th>
               <th>Created</th>
@@ -158,7 +173,7 @@ export default function UsersPage() {
           <tbody>
             {rows.length === 0 ? (
               <tr>
-                <td colSpan={8} className="center muted" style={{ padding: 28 }}>
+                <td colSpan={11} className="center muted" style={{ padding: 28 }}>
                   {loading ? 'Loading…' : 'No users yet.'}
                 </td>
               </tr>
@@ -172,10 +187,13 @@ export default function UsersPage() {
                       <b>{u.name}</b>
                       {self ? <span className="muted fs13"> (you)</span> : null}
                     </td>
+                    <td className="mono">{u.username}</td>
                     <td>{u.email}</td>
+                    <td className="nowrap">{u.mobile ?? '—'}</td>
                     <td>
-                      <span className={`badge role-${u.role}`}>{MANAGE_ROLE_LABEL[u.role] ?? u.role}</span>
+                      <span className={`badge ${u.role.is_super ? 'role-ADMIN' : 'role-VIEWER'}`}>{u.role.name}</span>
                     </td>
+                    <td>{centresText(u)}</td>
                     <td>
                       <span className={`badge ${u.is_active ? 'active' : 'inactive'}`}>{u.is_active ? 'Active' : 'Inactive'}</span>
                     </td>
@@ -187,10 +205,7 @@ export default function UsersPage() {
                         name={u.name}
                         canEdit
                         onView={() => setViewing(u)}
-                        onEdit={() => {
-                          setFlash('');
-                          setEditing(u);
-                        }}
+                        onEdit={() => navigate(`/manage/users/${encodeURIComponent(u.id)}/edit`)}
                         onDelete={
                           self
                             ? undefined
@@ -200,6 +215,17 @@ export default function UsersPage() {
                               }
                         }
                       >
+                        <button
+                          type="button"
+                          className="btn ghost sm"
+                          onClick={() => {
+                            setFlash('');
+                            setResetting(u);
+                          }}
+                          aria-label={`Reset the password of ${u.name}`}
+                        >
+                          Reset password
+                        </button>
                         {self ? null : (
                           <button
                             type="button"
@@ -223,16 +249,23 @@ export default function UsersPage() {
         </table>
       </div>
       <p className="hint mt16">
-        An Admin has full access. A Viewer can see the applicants, their documents and follow-ups and the Center Master, and can
-        download files, but cannot change anything.
+        A user has one role (Roles) and works at their centres only; the Super Admin has every permission and every centre. At least one
+        active Super Admin always remains.
       </p>
       {viewing ? (
         <DetailsDialog
           title={viewing.name}
           rows={[
             ['Name', viewing.name],
+            ['Username', viewing.username],
             ['Email', viewing.email],
-            ['Role', `${MANAGE_ROLE_LABEL[viewing.role] ?? viewing.role}: ${viewing.role === 'ADMIN' ? 'full access' : 'view and download only'}`],
+            ['Mobile', viewing.mobile ?? ''],
+            ['Role', viewing.role.name],
+            ['Centres', centresText(viewing)],
+            [
+              'Own permissions',
+              viewing.permissions.map((p) => `${p.allowed ? '+' : '−'} ${p.permission}`).join(', ') || 'As the role',
+            ],
             ['Status', viewing.is_active ? 'Active: can sign in' : 'Inactive: cannot sign in'],
             ['Last login', whenText(viewing.last_login_at)],
             ['Created', whenText(viewing.created_at)],
@@ -241,15 +274,13 @@ export default function UsersPage() {
           onClose={() => setViewing(null)}
         />
       ) : null}
-      {editing ? (
-        <EditUserDialog
-          user={editing}
-          self={editing.id === me?.id}
-          onClose={() => setEditing(null)}
-          onSaved={(updated) => {
-            setEditing(null);
-            setRows((list) => list.map((r) => (r.id === updated.id ? updated : r)));
-            setFlash(`${updated.name} saved.`);
+      {resetting ? (
+        <ResetPasswordDialog
+          user={resetting}
+          onClose={() => setResetting(null)}
+          onSaved={() => {
+            setFlash(`The password of ${resetting.name} was changed.`);
+            setResetting(null);
           }}
         />
       ) : null}

@@ -6,7 +6,7 @@ import type { Application, FieldConfig, Form, Options, ViewField } from '../src/
 import { DEFAULT_CHECKS } from './defaultChecks';
 
 /*
- * The form as the masters define it (GET /edp/options → fields, lists, document_types, district_technologies): labels,
+ * The form as the masters define it (GET /edp/options → fields, lists, document_types, centre_technologies): labels,
  * required marks, on / off, order, own fields and choices, in the student's language.
  */
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -71,7 +71,10 @@ const OPTIONS: Options = {
     { id: 'satara', code: 'SAT', name: 'Satara' },
     { id: 'nashik', code: 'NSK', name: 'Nashik' },
   ],
-  centres: [{ id: 'cen1', code: 'PUN-01', name: 'Pune Centre', district_name: 'Pune' }],
+  centres: [
+    { id: 'cen1', code: 'PUN-01', name: 'Pune Centre', district_name: 'Pune' },
+    { id: 'cen2', code: 'SAT-01', name: 'Satara Centre', district_name: 'Satara' },
+  ],
   grading_types: [],
   cgpa_scales: [],
   qualification_classes: [],
@@ -94,8 +97,8 @@ const OPTIONS: Options = {
     { code: 'T03', name: 'Web Design' },
     { code: 'T05', name: 'Cyber Security' },
   ],
-  /* Satara offers two; Pune and Nashik everything. */
-  district_technologies: { satara: ['T03', 'T05'] },
+  /* The Satara centre offers two; the Pune centre everything. */
+  centre_technologies: { cen2: ['T03', 'T05'] },
 };
 const FORM = {
   first_name: 'Kavya',
@@ -396,17 +399,17 @@ describe('No field is fixed', () => {
     expect(saved.body).toMatchObject({ data: { father_name: '42', landmark: 'Park' } });
   });
 
-  it('a list as radio buttons: the same choices; the technology still follows the district', async () => {
+  it('a list as radio buttons: the same choices; the technology still follows the centre', async () => {
     const options = withFields((f) => (['religion', 'technology', 'centre_id'].includes(f.key) ? { ...f, type: 'RADIO', by_type: false, step: 1 } : f));
     mockApi(draft(), options);
     await renderFresh();
     expect(await screen.findByRole('radio', { name: 'हिंदू' })).toBeChecked();
     expect(screen.getByRole('radio', { name: 'Pune Centre (Pune)' })).toBeChecked();
     expect(screen.getByRole('radio', { name: 'Data Analytics' })).toBeChecked();
-    await userEvent.selectOptions(screen.getByLabelText(/^District/), 'satara');
+    await userEvent.click(screen.getByRole('radio', { name: 'Satara Centre (Satara)' }));
     expect(screen.queryByRole('radio', { name: 'Data Analytics' })).not.toBeInTheDocument();
     expect(screen.getByRole('radio', { name: 'Web Design' })).not.toBeChecked();
-    expect(screen.getByText(/not offered in this district/)).toBeInTheDocument();
+    expect(screen.getByText(/not offered at this center/)).toBeInTheDocument();
   });
 
   it('the checks of a known field are the ones set up for it', async () => {
@@ -464,47 +467,58 @@ describe('No field is fixed', () => {
   });
 });
 
-describe('Technologies of the district', () => {
-  it('a district with a selection offers only that, any other every technology', () => {
+describe('Technologies of the centre', () => {
+  it('a centre with a selection offers only that, any other every technology', () => {
     const model = buildModel(OPTIONS, 'en');
-    const names = (district: string) => model.choices('technology', { district_id: district } as Form)!.map((c) => c.label);
-    expect(names('satara')).toEqual(['Web Design', 'Cyber Security']);
-    expect(names('pune')).toEqual(['Data Analytics', 'Web Design', 'Cyber Security']);
+    const names = (centre: string) => model.choices('technology', { centre_id: centre } as Form)!.map((c) => c.label);
+    expect(names('cen2')).toEqual(['Web Design', 'Cyber Security']);
+    expect(names('cen1')).toEqual(['Data Analytics', 'Web Design', 'Cyber Security']);
     expect(names('')).toEqual(['Data Analytics', 'Web Design', 'Cyber Security']);
-    expect(buildModel(OPTIONS, 'mr').choices('technology', { district_id: 'satara' } as Form)!.map((c) => c.label)).toEqual(['Web Design', 'सायबर सुरक्षा']);
+    /* The district no longer decides. */
+    expect(model.choices('technology', { district_id: 'satara', centre_id: 'cen1' } as Form)!.map((c) => c.label)).toEqual([
+      'Data Analytics',
+      'Web Design',
+      'Cyber Security',
+    ]);
+    expect(buildModel(OPTIONS, 'mr').choices('technology', { centre_id: 'cen2' } as Form)!.map((c) => c.label)).toEqual(['Web Design', 'सायबर सुरक्षा']);
   });
 
-  it('changing the district clears a technology it does not offer, and keeps one it does', async () => {
+  it('changing the centre clears a technology it does not offer, and keeps one it does', async () => {
     const calls = mockApi(draft({ current_step: 2 }));
     await renderFresh();
-    await userEvent.click(await screen.findByRole('button', { name: /Basic Details/ }));
+    expect(await screen.findByLabelText(/^Technology/)).toHaveValue('T01');
+    /* Another district changes nothing. */
+    await userEvent.click(screen.getByRole('button', { name: /Basic Details/ }));
     await userEvent.selectOptions(screen.getByLabelText(/^District/), 'satara');
     await userEvent.click(screen.getByRole('button', { name: /Main Form/ }));
+    expect(screen.getByLabelText(/^Technology/)).toHaveValue('T01');
+
+    await userEvent.selectOptions(screen.getByLabelText(/^Center Name/), 'cen2');
     expect(screen.getByLabelText(/^Technology/)).toHaveValue('');
-    expect(screen.getByText(/not offered in this district/)).toBeInTheDocument();
+    expect(screen.getByText('The technology you chose is not offered at this center. Please choose a technology again.')).toBeInTheDocument();
     expect(choices(/^Technology/)).toEqual(['Select Technology', 'Web Design', 'Cyber Security']);
     await userEvent.selectOptions(screen.getByLabelText(/^Technology/), 'T05');
-    expect(screen.queryByText(/not offered in this district/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/not offered at this center/)).not.toBeInTheDocument();
     await waitFor(
       () => {
         const sent = calls.filter((c) => c.method === 'PUT').map((c) => (c.body as { data: Record<string, string> }).data);
-        expect(sent).toContainEqual({ district_id: 'satara' });
+        expect(sent.some((d) => d.centre_id === 'cen2')).toBe(true);
         expect(sent.some((d) => d.technology === 'T05')).toBe(true);
       },
       { timeout: 3000 },
     );
 
-    /* T05 is offered everywhere else too: it stays. */
-    await userEvent.click(screen.getByRole('button', { name: /Basic Details/ }));
-    await userEvent.selectOptions(screen.getByLabelText(/^District/), 'nashik');
-    await userEvent.click(screen.getByRole('button', { name: /Main Form/ }));
+    /* T05 is offered at the other centre too: it stays. */
+    await userEvent.selectOptions(screen.getByLabelText(/^Center Name/), 'cen1');
     expect(screen.getByLabelText(/^Technology/)).toHaveValue('T05');
+    expect(choices(/^Technology/)).toEqual(['Select Technology', 'Data Analytics', 'Web Design', 'Cyber Security']);
   });
 
-  it('says so when the district offers none', async () => {
-    mockApi(draft({ current_step: 2, form: { ...FORM, technology: '' } as Form }), { ...OPTIONS, district_technologies: { pune: ['T99'] } });
+  it('says so when the centre offers none', async () => {
+    mockApi(draft({ current_step: 2, form: { ...FORM, technology: '' } as Form }), { ...OPTIONS, centre_technologies: { cen1: ['T99'] } });
     await renderFresh();
-    expect(await screen.findByText(/No technologies are currently offered in the chosen district/)).toBeInTheDocument();
+    expect(await screen.findByText(/No technologies are currently offered at the chosen center/)).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'No technologies at this center' })).toBeInTheDocument();
   });
 });
 
@@ -629,7 +643,7 @@ describe('An API that does not send the fields', () => {
     fields: undefined,
     lists: undefined,
     technologies: undefined,
-    district_technologies: undefined,
+    centre_technologies: undefined,
     religions: ['हिंदू'],
     castes: [{ id: 'c1', code: 'C1', name: 'Maratha' }],
     tracks: [{ code: 'T01', name: 'Data Analytics' }],

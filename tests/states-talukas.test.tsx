@@ -2,7 +2,8 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import App from '../src/App';
-import type { ManageRole, MasterDistrict, MasterState, MasterTaluka } from '../src/types';
+import type { MasterDistrict, MasterState, MasterTaluka } from '../src/types';
+import { access, type TestRole } from './admins';
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 const VIEW_ONLY = 'View only: your account can see the masters but not change them.';
@@ -23,7 +24,7 @@ const TALUKAS: MasterTaluka[] = [
 ];
 
 interface Opts {
-  role?: ManageRole;
+  role?: TestRole;
   states?: () => Response;
   districts?: () => Response;
   talukas?: (query: URLSearchParams) => Response;
@@ -38,7 +39,7 @@ function mockApi(opts: Opts = {}) {
     const method = init?.method ?? 'GET';
     const body: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
     calls.push({ method, path, query: url.searchParams, body, auth: (init?.headers as Record<string, string> | undefined)?.Authorization ?? null });
-    if (path === '/manage/me') return json(200, { data: { id: 'm1', name: 'Program Auditor', email: 'a@example.com', role: opts.role ?? 'ADMIN' } });
+    if (path === '/manage/me') return json(200, { data: { id: 'm1', name: 'Program Auditor', email: 'a@example.com', ...access(opts.role ?? 'ADMIN') } });
     if (method !== 'GET') return opts.write?.(method, path, body) ?? json(method === 'POST' ? 201 : 200, { data: {} });
     if (path === '/manage/states') return opts.states?.() ?? json(200, { data: STATES });
     if (path === '/manage/districts') return opts.districts?.() ?? json(200, { data: DISTRICTS });

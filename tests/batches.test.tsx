@@ -2,7 +2,8 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import App from '../src/App';
-import type { Applicant, ApplicantDetail, Approval, ApprovalEvent, Batch, BatchDetail, BatchMember, ManageRole } from '../src/types';
+import type { Applicant, ApplicantDetail, Approval, ApprovalEvent, Batch, BatchDetail, BatchMember } from '../src/types';
+import { access, type TestRole } from './admins';
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 const PUNE = 'd1111111-1111-4111-8111-111111111111';
@@ -39,6 +40,7 @@ const student = (id: string, name: string, over: Partial<Applicant> = {}): Appli
   district: 'Pune',
   category: 'Maratha',
   centre: 'Pune Centre',
+  centre_id: 'c1',
   documents: { uploaded: 10, verified: 10 },
   documents_verified: true,
   final_verified: false,
@@ -115,7 +117,7 @@ const DETAIL: BatchDetail = {
 };
 
 interface Opts {
-  role?: ManageRole;
+  role?: TestRole;
   size?: () => Response;
   create?: (body: unknown) => Response;
   patch?: (body: unknown) => Response;
@@ -131,7 +133,7 @@ function mockApi(opts: Opts = {}) {
     const method = init?.method ?? 'GET';
     const body: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
     calls.push({ method, url, body });
-    if (url.endsWith('/manage/me')) return json(200, { data: { id: 'm1', name: 'Program Auditor', email: 'a@example.com', role: opts.role ?? 'ADMIN' } });
+    if (url.endsWith('/manage/me')) return json(200, { data: { id: 'm1', name: 'Program Auditor', email: 'a@example.com', ...access(opts.role ?? 'ADMIN') } });
     if (url.endsWith('/manage/summary'))
       return json(200, {
         data: {
@@ -146,7 +148,17 @@ function mockApi(opts: Opts = {}) {
       return json(200, {
         data: { districts: [], categories: [], centres: [], stages: [{ code: 'BATCH', label: 'Approved: waiting for a batch' }] },
       });
-    if (url.endsWith('/manage/settings/batch')) return opts.size ? opts.size() : json(200, { data: { size: 3, updated_at: null, updated_by: null } });
+    if (url.endsWith('/manage/settings/batch-sizes'))
+      return opts.size
+        ? opts.size()
+        : json(200, {
+            data: {
+              centres: [
+                { centre_id: 'c1', name: 'Pune Centre', size: 3 },
+                { centre_id: 'c2', name: 'Baramati Centre', size: 2 },
+              ],
+            },
+          });
     if (url.includes('/manage/centres?'))
       return json(200, {
         data: [
@@ -210,24 +222,28 @@ afterEach(() => {
 });
 
 describe('Create batch (tracking panel)', () => {
-  it('needs one student at least and the batch size at most, all of one district', async () => {
+  it('needs one student at least and the batch size of the centre at most, all of one centre and one district', async () => {
     mockApi();
     renderAt('/manage');
-    expect(await screen.findByRole('button', { name: 'Create batch (0 of 3)' })).toBeDisabled();
+    /* Before a pick the centre (and so the size) is not known. */
+    expect(await screen.findByRole('button', { name: 'Create batch (0)' })).toBeDisabled();
     expect(screen.queryByRole('group', { name: 'Selected for a batch' })).not.toBeInTheDocument();
+    await screen.findByText('Asha Kulkarni');
     expect(within(row('Asha Kulkarni')).getByText('Approved: waiting for a batch')).toHaveClass('do-BATCH');
     /* A form without a district cannot go into a batch. */
+    await waitFor(() => expect(box('Asha Kulkarni')).toBeEnabled());
     expect(box('Omkar Shinde')).toBeDisabled();
+    expect(box('Omkar Shinde')).toHaveAttribute('title', 'The form has no district');
 
     await userEvent.click(box('Asha Kulkarni'));
     /* Fewer than the size: it can be created, with free places. */
     expect(createButton(1)).toBeEnabled();
-    expect(createButton(1)).toHaveAttribute('title', 'Select 1 to 3 students of one district who wait for a batch');
+    expect(createButton(1)).toHaveAttribute('title', 'Select 1 to 3 students of one centre and one district who wait for a batch');
     const bar = screen.getByRole('group', { name: 'Selected for a batch' });
     expect(bar).toHaveTextContent(
       '1 of 3 selected – you can choose Create batch now: 2 places will stay free, to fill with Add candidates before it can start.',
     );
-    expect(bar).toHaveTextContent('A batch has one district: Pune');
+    expect(bar).toHaveTextContent('A batch has one centre: Pune Centre; one district: Pune');
     /* Another district's students are disabled, and say why. */
     expect(box('Meera Joshi')).toBeDisabled();
     expect(box('Meera Joshi')).toHaveAttribute('title', 'A batch has one district: Pune');
@@ -242,82 +258,91 @@ describe('Create batch (tracking panel)', () => {
     expect(within(row('Asha Kulkarni')).getByText('A batch has one district: Satara')).toBeInTheDocument();
   });
 
+  it('a batch has one centre, of the user’s, and the size of that centre', async () => {
+    const baramati = { centre_id: 'c2', centre: 'Baramati Centre' };
+    mockApi({
+      pages: [
+        [
+          student('s1', 'Asha Kulkarni'),
+          student('s2', 'Nikhil Deshpande', baramati),
+          student('s3', 'Meera Joshi', baramati),
+          student('s4', 'Omkar Shinde', { centre_id: null, centre: null }),
+          student('s5', 'Sneha Gaikwad', { centre_id: 'c9', centre: 'Nashik Centre' }),
+        ],
+      ],
+    });
+    renderAt('/manage');
+    await screen.findByText('Asha Kulkarni');
+    await waitFor(() => expect(box('Asha Kulkarni')).toBeEnabled());
+    /* Without a centre, or at a centre that is not the user's: never. */
+    expect(box('Omkar Shinde')).toBeDisabled();
+    expect(within(row('Omkar Shinde')).getByText('The student has no centre')).toBeInTheDocument();
+    expect(box('Sneha Gaikwad')).toBeDisabled();
+    expect(within(row('Sneha Gaikwad')).getByText('Not a centre of yours')).toBeInTheDocument();
+
+    await userEvent.click(box('Nikhil Deshpande'));
+    /* Baramati makes batches of 2. */
+    expect(createButton(1, 2)).toBeEnabled();
+    expect(screen.getByRole('group', { name: 'Selected for a batch' })).toHaveTextContent('A batch has one centre: Baramati Centre; one district: Pune');
+    expect(box('Asha Kulkarni')).toBeDisabled();
+    expect(box('Asha Kulkarni')).toHaveAttribute('title', 'A batch has one centre: Baramati Centre');
+    expect(within(row('Asha Kulkarni')).getByText('A batch has one centre: Baramati Centre')).toBeInTheDocument();
+    await userEvent.click(box('Meera Joshi'));
+    expect(createButton(2, 2)).toBeEnabled();
+    expect(screen.getByRole('group', { name: 'Selected for a batch' })).toHaveTextContent('2 of 2 selected – ready: choose Create batch.');
+  });
+
   it('takes students without a district while the form does not require one; alone they are of the centre\'s district', async () => {
     const calls = mockApi({
-      size: () => json(200, { data: { size: 1, updated_at: null, updated_by: null, district_required: false } }),
+      size: () => json(200, { data: { centres: [{ centre_id: 'c1', name: 'Pune Centre', size: 1 }], district_required: false } }),
       create: (body) => json(201, { data: { ...DETAIL, name: (body as { name: string }).name, students: 1, district: { id: PUNE, name: 'Pune' } } }),
     });
     renderAt('/manage');
     await screen.findByText('Omkar Shinde');
     await waitFor(() => expect(box('Omkar Shinde')).toBeEnabled());
     await userEvent.click(box('Omkar Shinde'));
-    expect(screen.getByRole('group', { name: 'Selected for a batch' })).toHaveTextContent('A batch has one district: the one of its centre');
+    expect(screen.getByRole('group', { name: 'Selected for a batch' })).toHaveTextContent('one district: the one of its centre');
     await userEvent.click(createButton(1, 1));
     const dialog = screen.getByRole('dialog', { name: 'Create a batch of 1 student' });
-    expect(dialog).toHaveTextContent('the batch is sent to the Divisional Officer of the district of its centre. Its capacity is saved with it');
     await userEvent.type(within(dialog).getByLabelText(/Batch name/), 'Open batch');
-    await waitFor(() => expect(within(dialog).getByRole('option', { name: /Baramati Centre/ })).toBeInTheDocument());
-    await userEvent.selectOptions(within(dialog).getByLabelText(/Centre/), 'c2');
-    expect(dialog).toHaveTextContent('the Divisional Officer of Pune.');
+    /* The centre is the students' own, and cannot be changed. */
+    const centre = within(dialog).getByLabelText(/^Centre/);
+    await waitFor(() => expect(centre).toHaveValue('c1'));
+    expect(centre).toBeDisabled();
+    expect(within(dialog).getByRole('option', { name: 'Pune Centre (PUN) – Pune' })).toBeInTheDocument();
+    expect(within(dialog).queryByRole('option', { name: /Baramati Centre/ })).not.toBeInTheDocument();
+    expect(dialog).toHaveTextContent('the batch is sent to the Divisional Officer of Pune. Its capacity is saved with it');
     await waitFor(() => expect(within(dialog).getByRole('option', { name: 'Data Analytics (T01)' })).toBeInTheDocument());
     await userEvent.selectOptions(within(dialog).getByLabelText(/^Technology/), 'tech1');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Create batch' }));
     expect(await screen.findByText('Batch "Open batch" created with 1 student and sent to the Divisional Officer of Pune.')).toBeInTheDocument();
-    expect(calls.find((c) => c.method === 'POST')).toMatchObject({ body: { name: 'Open batch', centre_id: 'c2', ids: ['s4'] } });
+    expect(calls.find((c) => c.method === 'POST')).toMatchObject({ body: { name: 'Open batch', centre_id: 'c1', ids: ['s4'] } });
   });
 
   it('students without a district go with those of one, never with two districts', async () => {
-    mockApi({ size: () => json(200, { data: { size: 3, updated_at: null, updated_by: null, district_required: false } }) });
+    mockApi({ size: () => json(200, { data: { centres: [{ centre_id: 'c1', name: 'Pune Centre', size: 3 }], district_required: false } }) });
     renderAt('/manage');
     await screen.findByText('Omkar Shinde');
     await waitFor(() => expect(box('Omkar Shinde')).toBeEnabled());
     await userEvent.click(box('Omkar Shinde'));
     expect(box('Meera Joshi')).toBeEnabled();
     await userEvent.click(box('Asha Kulkarni'));
-    expect(screen.getByRole('group', { name: 'Selected for a batch' })).toHaveTextContent('A batch has one district: Pune');
+    expect(screen.getByRole('group', { name: 'Selected for a batch' })).toHaveTextContent('one district: Pune');
     expect(box('Meera Joshi')).toHaveAttribute('title', 'A batch has one district: Pune');
     expect(box('Nikhil Deshpande')).toBeEnabled();
   });
 
-  it('a district with a size of its own: as many students as that', async () => {
-    const own = (districts: object[], over: object = {}) => ({
-      size: () => json(200, { data: { size: 3, districts, updated_at: null, updated_by: null, ...over } }),
-    });
-    mockApi(own([{ district_id: SATARA, name: 'Satara', size: 1 }]));
+  it('fewer students than the centre’s size: the batch is made with free places', async () => {
+    mockApi();
     renderAt('/manage');
-    expect(await screen.findByRole('button', { name: 'Create batch (0 of 3)' })).toBeDisabled();
-    await waitFor(() => expect(box('Meera Joshi')).toBeEnabled());
-    await userEvent.click(box('Meera Joshi'));
-    expect(createButton(1, 1)).toBeEnabled();
-    const bar = screen.getByRole('group', { name: 'Selected for a batch' });
-    expect(bar).toHaveTextContent('1 of 1 selected – ready: choose Create batch.');
-    expect(bar).toHaveTextContent('A batch has one district: Satara (its own batch size: 1)');
-    await userEvent.click(box('Meera Joshi'));
+    await screen.findByText('Asha Kulkarni');
+    await waitFor(() => expect(box('Asha Kulkarni')).toBeEnabled());
     await userEvent.click(box('Asha Kulkarni'));
-    expect(createButton(1, 3)).toBeEnabled();
-    expect(screen.getByRole('group', { name: 'Selected for a batch' })).not.toHaveTextContent('its own batch size');
-  });
-
-  it('students without a district: the size of the district of the chosen centre', async () => {
-    mockApi({
-      size: () =>
-        json(200, {
-          data: { size: 1, districts: [{ district_id: PUNE, name: 'Pune', size: 2 }], district_required: false, updated_at: null, updated_by: null },
-        }),
-    });
-    renderAt('/manage');
-    await screen.findByText('Omkar Shinde');
-    await waitFor(() => expect(box('Omkar Shinde')).toBeEnabled());
-    await userEvent.click(box('Omkar Shinde'));
-    await userEvent.click(createButton(1, 1));
+    await userEvent.click(createButton(1));
     const dialog = screen.getByRole('dialog', { name: 'Create a batch of 1 student' });
-    expect(within(dialog).getByRole('button', { name: 'Create batch' })).toBeEnabled();
-    await waitFor(() => expect(within(dialog).getByRole('option', { name: /Baramati Centre/ })).toBeInTheDocument());
-    await userEvent.selectOptions(within(dialog).getByLabelText(/Centre/), 'c2');
-    /* Pune's size is 2: one is fewer, so the batch is made with a free place. */
     expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
     expect(dialog).toHaveTextContent(
-      'This batch will contain 1 out of 2 candidates. Add 1 more with Add candidates to complete it; it can start only when it is complete.',
+      'This batch will contain 1 out of 3 candidates. Add 2 more with Add candidates to complete it; it can start only when it is complete.',
     );
     expect(within(dialog).getByRole('button', { name: 'Create batch' })).toBeEnabled();
   });
@@ -348,7 +373,7 @@ describe('Create batch (tracking panel)', () => {
     expect(createButton(3)).toBeEnabled();
 
     await userEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
-    expect(createButton(0)).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Create batch (0)' })).toBeDisabled();
     expect(box('Asha Kulkarni')).not.toBeChecked();
     expect(screen.queryByRole('group', { name: 'Selected for a batch' })).not.toBeInTheDocument();
   });
@@ -377,7 +402,7 @@ describe('Create batch (tracking panel)', () => {
     expect(box('Sneha Gaikwad')).not.toBeChecked();
   });
 
-  it('creates the batch with a name and a centre; it is sent to the Divisional Officer of the district', async () => {
+  it('creates the batch with a name at the students’ centre; it is sent to the Divisional Officer of the district', async () => {
     const calls = mockApi();
     renderAt('/manage');
     await screen.findByText('Asha Kulkarni');
@@ -397,21 +422,19 @@ describe('Create batch (tracking panel)', () => {
     ]);
     await userEvent.click(within(dialog).getByRole('button', { name: 'Create batch' }));
     expect(within(dialog).getByText('Enter a batch name (at least 2 characters)')).toBeInTheDocument();
-    expect(within(dialog).getByText('Choose a centre', { selector: '.err' })).toBeInTheDocument();
     expect(calls.some((c) => c.method === 'POST')).toBe(false);
 
     await userEvent.type(within(dialog).getByLabelText(/Batch name/), ' Pune Batch 1 ');
-    await waitFor(() => expect(within(dialog).getByRole('option', { name: /Baramati Centre/ })).toBeInTheDocument());
-    await userEvent.selectOptions(within(dialog).getByLabelText(/Centre/), 'c2');
+    await waitFor(() => expect(within(dialog).getByLabelText(/^Centre/)).toHaveValue('c1'));
     await waitFor(() => expect(within(dialog).getByRole('option', { name: 'Data Analytics (T01)' })).toBeInTheDocument());
     await userEvent.selectOptions(within(dialog).getByLabelText(/^Technology/), 'tech1');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Create batch' }));
     expect(await screen.findByText('Batch "Pune Batch 1" created with 3 students and sent to the Divisional Officer of Pune.')).toBeInTheDocument();
     expect(calls.find((c) => c.method === 'POST')).toMatchObject({
       url: expect.stringMatching(/\/manage\/batches$/),
-      body: { name: 'Pune Batch 1', centre_id: 'c2', ids: ['s1', 's2', 's6'], technology: 'tech1' },
+      body: { name: 'Pune Batch 1', centre_id: 'c1', ids: ['s1', 's2', 's6'], technology: 'tech1' },
     });
-    expect(createButton(0)).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Create batch (0)' })).toBeDisabled();
   });
 
   it('shows why the API refused the batch, and keeps the selection', async () => {
@@ -430,8 +453,6 @@ describe('Create batch (tracking panel)', () => {
     await userEvent.click(createButton(3));
     const dialog = screen.getByRole('dialog', { name: 'Create a batch of 3 students' });
     await userEvent.type(within(dialog).getByLabelText(/Batch name/), 'Pune Batch 1');
-    await waitFor(() => expect(within(dialog).getByRole('option', { name: /Pune Centre/ })).toBeInTheDocument());
-    await userEvent.selectOptions(within(dialog).getByLabelText(/Centre/), 'c1');
     await waitFor(() => expect(within(dialog).getByRole('option', { name: 'Data Analytics (T01)' })).toBeInTheDocument());
     await userEvent.selectOptions(within(dialog).getByLabelText(/^Technology/), 'tech1');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Create batch' }));
@@ -466,7 +487,7 @@ describe('Create batch (tracking panel)', () => {
     expect(box('Nikhil Deshpande')).toBeChecked();
   });
 
-  it('creates nothing while the batch size is not known; Refresh loads it', async () => {
+  it('creates nothing while the batch sizes are not known; Refresh loads them', async () => {
     let answer = json(500, { message: 'Server error' });
     mockApi({ size: () => answer });
     renderAt('/manage');
@@ -474,19 +495,30 @@ describe('Create batch (tracking panel)', () => {
     await screen.findByText('Asha Kulkarni');
     expect(box('Asha Kulkarni')).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Create batch (0)' })).toBeDisabled();
-    answer = json(200, { data: { size: 3, updated_at: null, updated_by: null } });
+    expect(screen.getByRole('button', { name: 'Create batch (0)' })).toHaveAttribute('title', 'The batch size is not loaded');
+    answer = json(200, { data: { centres: [{ centre_id: 'c1', name: 'Pune Centre', size: 3 }] } });
     await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
     await waitFor(() => expect(box('Asha Kulkarni')).toBeEnabled());
     expect(screen.queryByText(/Could not load the batch size/)).not.toBeInTheDocument();
   });
 
-  it('a view-only account gets no batch button, checkboxes or batch size request', async () => {
+  it('an account without batches.create gets no batch button, checkboxes or batch size request', async () => {
     const calls = mockApi({ role: 'VIEWER' });
     renderAt('/manage');
     await screen.findByText('Asha Kulkarni');
     expect(screen.queryByRole('button', { name: /batch/i })).not.toBeInTheDocument();
     expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
     expect(calls.some((c) => c.url.includes('/settings/batch'))).toBe(false);
+  });
+
+  it('batches.create alone: batch checkboxes, but no Approve selected', async () => {
+    const calls = mockApi({ role: ['students.view', 'batches.view', 'batches.create'] });
+    renderAt('/manage');
+    await screen.findByText('Asha Kulkarni');
+    await waitFor(() => expect(box('Asha Kulkarni')).toBeEnabled());
+    expect(screen.queryByRole('button', { name: /^Approve selected/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Trash' })).not.toBeInTheDocument();
+    expect(calls.some((c) => c.url.endsWith('/manage/settings/batch-sizes'))).toBe(true);
   });
 });
 
@@ -539,7 +571,9 @@ describe('Batches (tracking panel)', () => {
     expect(within(pune).getByRole('link', { name: 'View Pune Batch 1' })).toHaveAttribute('href', '/manage/batches/b1');
     const other = screen.getByRole('row', { name: /Satara Batch 1/ });
     expect(other).toHaveTextContent('Admin 4 · Final approved 26');
-    expect(screen.getByText(/A batch has up to 30 students of one district.*it starts only when it is complete\./)).toBeInTheDocument();
+    expect(
+      screen.getByText(/A batch has the students of one centre and one district, up to the centre's batch size.*it starts only when it is complete\./),
+    ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Applicants (waiting for a batch)' })).toHaveAttribute('href', '/manage?application_stage=BATCH');
 
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search batches' }), 'pune');

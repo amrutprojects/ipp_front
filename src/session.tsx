@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { api, onUnauthorized, tokens, type Realm } from './api';
-import type { Account, Admin } from './types';
+import type { Account, Admin, Permission } from './types';
 
 interface SessionState<T> {
   user: T | null;
@@ -76,14 +76,31 @@ export function RequireManage({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
-/* Only an ADMIN of the tracking panel may change things (centres, follow-ups, users); a VIEWER only views and downloads. */
-export const useCanEdit = () => useManage().user?.role === 'ADMIN';
+/* Whether the signed-in panel user has any of these permissions (the Super Admin has every one). */
+export function useCan(...permissions: [Permission, ...Permission[]]): boolean {
+  const user = useManage().user;
+  return !!user && (user.is_super || permissions.some((p) => user.permissions.includes(p)));
+}
 
-/* A page only an ADMIN may open (Add / Edit center, Users): a signed-in VIEWER is sent to `viewerTo`. */
-export function RequireManageAdmin({ children, viewerTo }: { children: ReactNode; viewerTo: string }) {
+/* Whether the signed-in panel user is the Super Admin (users, roles, the overview). */
+export const useIsSuper = () => !!useManage().user?.is_super;
+
+/* A page that needs one of these permissions (or the Super Admin, with `superOnly`): anyone else is sent to `elsewhere`. */
+export function RequirePermission({
+  children,
+  can,
+  superOnly,
+  elsewhere = '/manage/home',
+}: {
+  children: ReactNode;
+  can?: Permission[];
+  superOnly?: boolean;
+  elsewhere?: string;
+}) {
   const { user, loading } = useManage();
   if (loading) return <div className="loading">Loading…</div>;
   if (!user) return <Navigate to="/manage/login" replace />;
-  if (user.role !== 'ADMIN') return <Navigate to={viewerTo} replace />;
+  const allowed = user.is_super || (!superOnly && (!can || can.some((p) => user.permissions.includes(p))));
+  if (!allowed) return <Navigate to={elsewhere} replace />;
   return <>{children}</>;
 }

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, ApiError } from '../../api';
 import { fmtDate, Notice } from '../../components/ui';
-import { useCanEdit } from '../../session';
+import { useCan } from '../../session';
 import type { LinkItem, LinkStatus } from '../../types';
 
 /* What a message tells Sarthi. */
@@ -29,7 +29,7 @@ function state(s: LinkStatus): { tone: string; text: string } {
  * account can have it tried again and test the connection. An older API has no such thing: nothing is shown.
  */
 export default function LinkSection() {
-  const canEdit = useCanEdit();
+  const canEdit = useCan('link.manage');
   const [status, setStatus] = useState<LinkStatus | null>(null);
   const [missing, setMissing] = useState(false);
   const [error, setError] = useState('');

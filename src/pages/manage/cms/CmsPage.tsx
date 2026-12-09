@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { NavLink, useParams } from 'react-router-dom';
 import { api, ApiError } from '../../../api';
 import { fmtDate, Notice } from '../../../components/ui';
-import { useCanEdit } from '../../../session';
+import { useCan } from '../../../session';
 import { ManageShell } from '../ManageLayout';
 import { messageOf } from '../masters/shared';
 import type { Doc, LandingDoc } from './cmsTypes';
@@ -23,7 +23,7 @@ const formKey = (k: string) => k.replace(/^content\./, '');
 const touches = (tab: CmsTab, key: string) => partsOf(tab).some((p) => key === p || key.startsWith(`${p}.`));
 
 export default function CmsPage() {
-  const canEdit = useCanEdit();
+  const canEdit = useCan('cms.edit');
   const { tab: tabKey } = useParams();
   const tab = CMS_TABS.find((t) => t.key === tabKey) ?? CMS_TABS[0]!;
   const [saved, setSaved] = useState<LandingDoc | null>(null);

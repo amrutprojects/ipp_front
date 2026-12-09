@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import ManagePage from '../src/pages/manage/ManagePage';
 import { SessionProvider } from '../src/session';
 import type { ListFilterOptions, Summary } from '../src/types';
+import { access } from './admins';
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
@@ -67,10 +68,10 @@ function mockApi(filters: () => Response = () => json(200, { data: OPTIONS })) {
   const lists: URLSearchParams[] = [];
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const url = String(input);
-    if (url.endsWith('/manage/me')) return json(200, { data: { id: 'm1', name: 'Program Auditor', email: 'a@example.com', role: 'ADMIN' } });
+    if (url.endsWith('/manage/me')) return json(200, { data: { id: 'm1', name: 'Program Auditor', email: 'a@example.com', ...access('ADMIN') } });
     if (url.endsWith('/manage/summary')) return json(200, { data: SUMMARY });
     if (url.endsWith('/manage/filters')) return filters();
-    if (url.endsWith('/manage/settings/batch')) return json(200, { data: { size: 2, updated_at: null, updated_by: null } });
+    if (url.endsWith('/manage/settings/batch-sizes')) return json(200, { data: { centres: [{ centre_id: 'c1', name: 'Pune Centre', size: 2 }] } });
     if (url.includes('/manage/applicants?')) {
       const query = new URL(url, 'http://x').searchParams;
       lists.push(query);

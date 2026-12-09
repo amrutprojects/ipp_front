@@ -13,6 +13,7 @@ import { useStudent } from '../session';
 import type { Application, DocumentType, Form, Options, Submitted } from '../types';
 import { checkFields, fileIssue } from '../validation';
 import { settleWelcome, welcomeOwed } from '../welcome';
+import { textsOf } from '../centreTexts';
 import CorrectionView, { type ReturnedApplication } from './CorrectionView';
 
 const STEPS = ['Basic Details', 'Main Form', 'Upload Documents'] as const;
@@ -74,6 +75,8 @@ export default function ApplicationPage() {
    * remount while the dialog is open keeps it open; closing it settles the marker, so it does not come back.
    */
   const [showWelcome, setShowWelcome] = useState(welcomeOwed);
+  /* The student's centre (the form's Center Name, else the one chosen at registration): its Welcome, Support and Help. */
+  const centreId = app?.form?.centre_id || user?.centre_id || null;
   const closeWelcome = useCallback(() => {
     settleWelcome();
     setShowWelcome(false);
@@ -139,14 +142,14 @@ export default function ApplicationPage() {
             }}
           />
         ) : (
-          <SubmittedView app={app} options={options} />
+          <SubmittedView app={app} options={options} centreId={centreId} />
         )}
         <DocumentsReady />
       </main>
       <Footer />
       {/* Waits for the options, so the dialog opens with the admins' wording rather than the portal's and then changing. */}
-      {showWelcome && options ? <WelcomeDialog welcome={options.welcome} onClose={closeWelcome} /> : null}
-      <HelpButton />
+      {showWelcome && options ? <WelcomeDialog welcome={textsOf(options, centreId).welcome} onClose={closeWelcome} /> : null}
+      <HelpButton centreId={centreId} />
     </>
   );
 }
@@ -282,8 +285,8 @@ function FormWizard({
       setField('technology', '');
       rules.setWarning(
         T(
-          'आपण निवडलेले तंत्रज्ञान आता आपल्या जिल्ह्यात उपलब्ध नाही. कृपया तंत्रज्ञान पुन्हा निवडा.',
-          'The technology you chose earlier is no longer offered in your district. Please choose a technology again.',
+          'आपण निवडलेले तंत्रज्ञान आता आपल्या केंद्रात उपलब्ध नाही. कृपया तंत्रज्ञान पुन्हा निवडा.',
+          'The technology you chose earlier is no longer offered at your center. Please choose a technology again.',
         ),
       );
     }
@@ -731,7 +734,7 @@ function SupportContact({ support }: { support?: Options['support'] }) {
 }
 
 /* The submitted form, read-only: a submission is final (no edit, no resubmission). */
-function SubmittedView({ app, options }: { app: Application; options: Options }) {
+function SubmittedView({ app, options, centreId }: { app: Application; options: Options; centreId: string | null }) {
   const [error, setError] = useState('');
   const { lang } = useLang();
   const reg = app.registration;
@@ -745,7 +748,7 @@ function SubmittedView({ app, options }: { app: Application; options: Options })
   return (
     <>
       {error ? <Notice tone="error">{error}</Notice> : null}
-      <SupportContact support={options.support} />
+      <SupportContact support={textsOf(options, centreId).support} />
       <section className="card">
         <div>
           <h2>Your registration</h2>

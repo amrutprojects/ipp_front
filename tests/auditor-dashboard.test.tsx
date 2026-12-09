@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import DashboardPage from '../src/pages/manage/DashboardPage';
 import { filtersFromAddress, NO_FILTERS } from '../src/pages/manage/StudentFilters';
 import { SessionProvider } from '../src/session';
+import { access } from './admins';
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -60,7 +61,7 @@ function mockApi(dashboard: () => Response = () => json(200, { data: FIGURES }))
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const url = String(input);
     if (url.endsWith('/manage/me'))
-      return json(200, { data: { id: 'm1', name: 'Program Auditor', email: 'auditor@example.com', role: 'ADMIN' } });
+      return json(200, { data: { id: 'm1', name: 'Program Auditor', email: 'auditor@example.com', ...access('ADMIN') } });
     if (url.endsWith('/manage/dashboard')) return dashboard();
     if (url.endsWith('/manage/summary')) return json(200, { data: SUMMARY });
     if (url.endsWith('/manage/filters')) return json(200, { data: OPTIONS });
@@ -170,11 +171,11 @@ describe('Auditor dashboard (/manage/dashboard)', () => {
     expect(await screen.findByRole('region', { name: 'District' })).toBeInTheDocument();
   });
 
-  it('is the first section of the panel', async () => {
+  it('is the first section of the panel, after the Super Admin’s Overview', async () => {
     mockApi();
     renderPage();
     const nav = await screen.findByRole('navigation', { name: 'Tracking panel sections' });
-    expect(within(nav).getAllByRole('link')[0]).toHaveTextContent('Dashboard');
+    expect(within(nav).getAllByRole('link').map((l) => l.textContent).slice(0, 2)).toEqual(['Overview', 'Dashboard']);
     expect(within(nav).getByRole('link', { name: 'Dashboard' })).toHaveAttribute('href', '/manage/dashboard');
   });
 });

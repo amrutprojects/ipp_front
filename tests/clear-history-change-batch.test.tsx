@@ -16,8 +16,8 @@ import type {
   BatchOptions,
   BatchTransfer,
   Form,
-  ManageRole,
 } from '../src/types';
+import { access, type TestRole } from './admins';
 
 /*
  * Clear history, Change batch, the batch transfer history, a batch's saved capacity and Add candidates (plan: Clear History,
@@ -242,7 +242,7 @@ const TRANSFERS: BatchTransfer[] = [
 ];
 
 interface Opts {
-  role?: ManageRole;
+  role?: TestRole;
   /* GET /manage/batches/b1 (called again after each change). */
   batch?: () => BatchDetail;
   batches?: Batch[];
@@ -261,7 +261,7 @@ function mockApi(opts: Opts = {}) {
     const method = init?.method ?? 'GET';
     const body: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
     calls.push({ method, url, body });
-    if (url.endsWith('/manage/me')) return json(200, { data: { id: 'm1', name: 'Program Auditor', email: 'a@example.com', role: opts.role ?? 'ADMIN' } });
+    if (url.endsWith('/manage/me')) return json(200, { data: { id: 'm1', name: 'Program Auditor', email: 'a@example.com', ...access(opts.role ?? 'ADMIN') } });
     if (url.includes('/manage/centres?'))
       return json(200, {
         data: [{ id: 'c1', name: 'Pune Centre', code: 'PUN', districtId: PUNE, districtName: 'Pune', isActive: true }],

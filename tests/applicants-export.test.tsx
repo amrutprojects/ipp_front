@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import ManagePage from '../src/pages/manage/ManagePage';
 import { SessionProvider } from '../src/session';
 import type { ListFilterOptions, Summary } from '../src/types';
+import { access, type TestRole } from './admins';
 
 /* Export to Excel on the tracking panel: every student of the list, over all its pages, with its search, filters and order. */
 
@@ -43,16 +44,16 @@ interface Call {
 }
 
 /* The panel's answers; `exportXlsx` answers the export. Every list and export request is recorded. */
-function mockApi({ role = 'ADMIN', exportXlsx = xlsx }: { role?: string; exportXlsx?: () => Response | Promise<Response> } = {}) {
+function mockApi({ role = 'ADMIN', exportXlsx = xlsx }: { role?: TestRole; exportXlsx?: () => Response | Promise<Response> } = {}) {
   const lists: URLSearchParams[] = [];
   const exports: Call[] = [];
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const url = String(input);
     const query = new URL(url, 'http://x').searchParams;
-    if (url.endsWith('/manage/me')) return json(200, { data: { id: 'm1', name: 'Program Auditor', email: 'a@example.com', role } });
+    if (url.endsWith('/manage/me')) return json(200, { data: { id: 'm1', name: 'Program Auditor', email: 'a@example.com', ...access(role) } });
     if (url.endsWith('/manage/summary')) return json(200, { data: SUMMARY });
     if (url.endsWith('/manage/filters')) return json(200, { data: OPTIONS });
-    if (url.endsWith('/manage/settings/batch')) return json(200, { data: { size: 2, updated_at: null, updated_by: null } });
+    if (url.endsWith('/manage/settings/batch-sizes')) return json(200, { data: { centres: [{ centre_id: 'c1', name: 'Pune Centre', size: 2 }] } });
     if (url.includes('/manage/applicants/export.xlsx')) {
       exports.push({ url, query, auth: new Headers(init?.headers).get('Authorization') });
       return exportXlsx();

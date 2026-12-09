@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../../../api';
 import { Field, Notice, useRemoteList } from '../../../components/ui';
-import { useCanEdit } from '../../../session';
+import { useCan } from '../../../session';
 import type { GeoRef, MasterDistrict } from '../../../types';
 import { MastersShell } from '../ManageLayout';
 import { ConfirmDelete, DetailsDialog, FormDialog, InUse, messageOf, RowActions, StatusBadge, ViewOnlyNotice } from './shared';
@@ -76,7 +76,7 @@ function DistrictDialog({ row, onClose, onSaved }: { row: MasterDistrict | null;
 
 /* Masters → Districts: the districts the form offers. */
 export default function DistrictsPage() {
-  const canEdit = useCanEdit();
+  const canEdit = useCan('masters.edit');
   const [rows, setRows] = useState<MasterDistrict[] | null>(null);
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<'' | 'ACTIVE' | 'INACTIVE'>('');

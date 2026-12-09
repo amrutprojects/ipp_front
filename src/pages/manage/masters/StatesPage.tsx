@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../../../api';
 import { Field, Notice } from '../../../components/ui';
-import { useCanEdit } from '../../../session';
+import { useCan } from '../../../session';
 import type { MasterState } from '../../../types';
 import { MastersShell } from '../ManageLayout';
 import { ConfirmDelete, DetailsDialog, FormDialog, InUse, messageOf, RowActions, StatusBadge, ViewOnlyNotice } from './shared';
@@ -55,7 +55,7 @@ function StateDialog({ row, onClose, onSaved }: { row: MasterState | null; onClo
 
 /* Masters → States: the states the districts belong to. */
 export default function StatesPage() {
-  const canEdit = useCanEdit();
+  const canEdit = useCan('masters.edit');
   const [rows, setRows] = useState<MasterState[] | null>(null);
   const [search, setSearch] = useState('');
   const [error, setError] = useState('');

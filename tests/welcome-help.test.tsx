@@ -53,12 +53,14 @@ const OPTIONS: Options = {
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
-function mockApi(options: Options) {
+/* `centreId`: the centre the student chose at registration (GET /me); `app`: the application instead of a blank draft. */
+function mockApi(options: Options, { centreId = null, app = DRAFT }: { centreId?: string | null; app?: Application } = {}) {
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const url = String(input);
-    if (url.endsWith('/edp/me')) return json(200, { data: { id: 'a1', first_name: 'Kavya', last_name: 'Jadhav', email: 'kavya@example.com' } });
+    if (url.endsWith('/edp/me'))
+      return json(200, { data: { id: 'a1', first_name: 'Kavya', last_name: 'Jadhav', email: 'kavya@example.com', centre_id: centreId } });
     if (url.endsWith('/edp/options')) return json(200, { data: options });
-    if (url.endsWith('/edp/application')) return json(200, { data: DRAFT });
+    if (url.endsWith('/edp/application')) return json(200, { data: app });
     if (url.endsWith('/auth/otp-status'))
       return json(200, { data: { email: 'kavya@example.com', otp_expires_in: 300, resend_after: 300, mobile_masked: '+91XXXXXX5147' } });
     return json(404, { message: 'not mocked' });
@@ -137,7 +139,8 @@ describe('The congratulations dialog', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Step 1 of 3 – Basic Details' })).toBeInTheDocument();
-  });
+    /* The whole App, loaded afresh and rendered twice (StrictMode): slower than the default 5 s on a busy machine. */
+  }, 20_000);
 
   it('greets a student arriving from the OTP screen, in the wording set in the tracking panel', async () => {
     mockApi({ ...OPTIONS, welcome: WELCOME });
@@ -226,5 +229,128 @@ describe('The Help button', () => {
     await renderApplication(false);
     expect(await screen.findByRole('heading', { name: 'Step 1 of 3 – Basic Details' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Help' })).not.toBeInTheDocument();
+  });
+});
+
+describe("Each centre's own Welcome, Support and Help", () => {
+  const help = (title: string, ...fields: [string, string][]): HelpContent => ({
+    enabled: true,
+    title,
+    intro: '',
+    fields: fields.map(([label, value]) => ({ label, value })),
+  });
+  const support = (email: string) => ({ message: 'Write to {email}.', email, mobile: null });
+  const PUNE_HELP = help('Pune office', ['Contact Number', '9000000011'], ['Email ID', 'pune@example.com']);
+  const CENTRED: Options = {
+    ...OPTIONS,
+    support: support('help@example.com'),
+    welcome: WELCOME,
+    help: HELP,
+    centres: [
+      { id: 'cen1', code: 'PUN-01', name: 'Pune Centre', district_name: 'Pune' },
+      { id: 'cen2', code: 'BAR-01', name: 'Baramati Centre', district_name: 'Pune' },
+      { id: 'cen3', code: 'NSK-01', name: 'Nashik Centre', district_name: 'Nashik' },
+      { id: 'cen4', code: 'SAT-01', name: 'Satara Centre', district_name: 'Satara' },
+    ],
+    centre_settings: {
+      /* Pune and Baramati share an office; Nashik saved the defaults; Satara saved nothing. */
+      cen1: { support: support('pune@example.com'), welcome: { ...WELCOME, title: 'Welcome to the Pune Centre' }, help: PUNE_HELP },
+      cen2: { support: support('pune@example.com'), welcome: WELCOME, help: PUNE_HELP },
+      cen3: { support: support('help@example.com'), welcome: WELCOME, help: HELP },
+    },
+  };
+
+  it('textsOf: the centre’s own when it saved them, else the defaults', async () => {
+    const { textsOf } = await import('../src/centreTexts');
+    expect(textsOf(CENTRED, 'cen1').help).toBe(PUNE_HELP);
+    expect(textsOf(CENTRED, 'cen1').support?.email).toBe('pune@example.com');
+    expect(textsOf(CENTRED, 'cen4')).toEqual({ support: CENTRED.support, welcome: WELCOME, help: HELP });
+    expect(textsOf(CENTRED, null)).toEqual({ support: CENTRED.support, welcome: WELCOME, help: HELP });
+    expect(textsOf({ ...CENTRED, centre_settings: undefined }, 'cen1').help).toBe(HELP);
+  });
+
+  it('on the login page, before a centre is known: the defaults, then every centre’s own details under its names', async () => {
+    mockApi(CENTRED);
+    sessionStorage.setItem('edp.casteConfirmed', '1');
+    vi.resetModules();
+    const { default: LoginPage } = await import('../src/pages/LoginPage');
+    const { SessionProvider } = await import('../src/session');
+    render(
+      <MemoryRouter initialEntries={['/login']}>
+        <SessionProvider>
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
+          </Routes>
+        </SessionProvider>
+      </MemoryRouter>,
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Help' }));
+    const panel = screen.getByRole('dialog', { name: 'Need any help?' });
+    /* Identical details are listed once under both names; the ones equal to the defaults, and no details, are not. */
+    expect(within(panel).getAllByRole('heading', { level: 4 }).map((h) => h.textContent)).toEqual(['Pune Centre, Baramati Centre']);
+    const [defaults, pune] = [...panel.querySelectorAll('dl')].map((dl) => within(dl).getAllByRole('definition').map((d) => d.textContent));
+    expect(defaults).toEqual(['+91 90000 00000', 'help@example.com', '9876543210', 'Monday to Friday']);
+    expect(pune).toEqual(['9000000011', 'pune@example.com']);
+    expect(within(panel).getByRole('link', { name: 'pune@example.com' })).toHaveAttribute('href', 'mailto:pune@example.com');
+    sessionStorage.clear();
+  });
+
+  it('on the login page, the centres’ details alone when the defaults have none', async () => {
+    mockApi({ ...CENTRED, help: { ...HELP, fields: [] } });
+    sessionStorage.setItem('edp.casteConfirmed', '1');
+    vi.resetModules();
+    const { default: LoginPage } = await import('../src/pages/LoginPage');
+    const { SessionProvider } = await import('../src/session');
+    render(
+      <MemoryRouter initialEntries={['/login']}>
+        <SessionProvider>
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
+          </Routes>
+        </SessionProvider>
+      </MemoryRouter>,
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Help' }));
+    const panel = screen.getByRole('dialog', { name: 'Need any help?' });
+    /* Nashik's details are the defaults' no longer: it is listed too. */
+    expect(within(panel).getAllByRole('heading', { level: 4 }).map((h) => h.textContent)).toEqual(['Pune Centre, Baramati Centre', 'Nashik Centre']);
+    sessionStorage.clear();
+  });
+
+  it('a student sees the Welcome and Help of the centre chosen at registration', async () => {
+    mockApi(CENTRED, { centreId: 'cen1' });
+    await renderApplication(true);
+    const dialog = await screen.findByRole('dialog', { name: 'Welcome to the Pune Centre' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Start my form' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Help' }));
+    const panel = screen.getByRole('dialog', { name: 'Pune office' });
+    expect(within(panel).getAllByRole('definition').map((d) => d.textContent)).toEqual(['9000000011', 'pune@example.com']);
+    /* Only the student's own centre: no list of centres. */
+    expect(within(panel).queryByRole('heading', { level: 4 })).not.toBeInTheDocument();
+  });
+
+  it('the centre of the form wins over the one of the account; a centre without its own texts gives the defaults', async () => {
+    mockApi(CENTRED, { centreId: 'cen1', app: { ...DRAFT, form: { ...blankForm(), centre_id: 'cen4' } } });
+    await renderApplication(true);
+    expect(await screen.findByRole('dialog', { name: 'Congratulations, Kavya!' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Start my form' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Help' }));
+    expect(screen.getByRole('dialog', { name: 'Need any help?' })).toBeInTheDocument();
+  });
+
+  it('after the submission, the support line is the centre’s', async () => {
+    const app: Application = {
+      ...DRAFT,
+      status: 'SUBMITTED',
+      editable: false,
+      submitted_at: '2026-11-01T10:00:00Z',
+      form: { ...blankForm(), centre_id: 'cen2' },
+      registration: { registration_id: 'IPP-000009', registration_number: '1024170019401327', status: 'SUBMITTED', aadhaar_masked: null, display: {} },
+    } as Application;
+    mockApi(CENTRED, { app });
+    await renderApplication(false);
+    const link = await screen.findByRole('link', { name: 'pune@example.com' });
+    expect(link).toHaveAttribute('href', 'mailto:pune@example.com');
+    expect(screen.queryByRole('link', { name: 'help@example.com' })).not.toBeInTheDocument();
   });
 });

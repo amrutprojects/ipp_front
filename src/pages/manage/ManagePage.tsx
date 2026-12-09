@@ -3,10 +3,10 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { api, ApiError, downloadFile, type PageMeta } from '../../api';
 import { fmtDate, Footer, Notice } from '../../components/ui';
 import { type Applicant, type FollowUpStatus, type ListFilterOptions, type Summary } from '../../types';
-import { useCanEdit } from '../../session';
+import { useCan } from '../../session';
 import ApprovalStageCell from './ApprovalStageCell';
 import ApproveDialog, { type ApproveTarget } from './ApproveDialog';
-import { addPicks, isBatch, pickBlocked, pickedDistrict, sizeFor, toPick, type BatchPick } from './batchPicks';
+import { addPicks, isBatch, pickBlocked, pickedCentre, pickedDistrict, sizeFor, toPick, type BatchPick } from './batchPicks';
 import CreateBatchDialog, { useBatchSize } from './CreateBatchDialog';
 import FollowUpDialog from './FollowUpDialog';
 import { ManageHeader, ManageNav } from './ManageLayout';
@@ -58,7 +58,11 @@ function FollowUpIcon() {
 
 /* The EDP tracking panel: every portal account and how far it got (account → OTP → step 1 → step 2 → submitted). */
 export default function ManagePage() {
-  const canEdit = useCanEdit();
+  const canApprove = useCan('approval.approve');
+  const canCreateBatch = useCan('batches.create');
+  const canDelete = useCan('students.delete');
+  const canFollowUp = useCan('followups.create');
+  const canSelect = canApprove || canCreateBatch;
   const [trash, setTrash] = useState(false);
   const [deleting, setDeleting] = useState<Applicant | null>(null);
   const [summary, setSummary] = useState<Summary | null>(null);
@@ -80,7 +84,7 @@ export default function ManagePage() {
   /* Students ticked for a new batch (approved, waiting for one): kept while the list is paged or filtered. */
   const [picks, setPicks] = useState<BatchPick[]>([]);
   const [batching, setBatching] = useState(false);
-  const { size: defaultSize, sizes, districtRequired, failed: batchSizeFailed, reload: reloadBatchSize } = useBatchSize(canEdit);
+  const { size: defaultSize, sizes, districtRequired, failed: batchSizeFailed, reload: reloadBatchSize } = useBatchSize(canCreateBatch);
   const batchRules = { size: defaultSize, sizes, districtRequired };
   /* Of the district of the picks; the default before the first one. */
   const batchSize = sizeFor(picks, batchRules);
@@ -174,7 +178,7 @@ export default function ManagePage() {
     });
   const togglePick = (r: Applicant) => setPicks((prev) => (prev.some((p) => p.id === r.id) ? prev.filter((p) => p.id !== r.id) : [...prev, toPick(r)]));
   /* Why a student who waits for a batch cannot be ticked now. */
-  const blocked = (r: Applicant) => (canEdit && r.can_batch ? pickBlocked(r, picks, batchRules) : null);
+  const blocked = (r: Applicant) => (canCreateBatch && r.can_batch ? pickBlocked(r, picks, batchRules) : null);
   /* The checkbox in the heading: the forms to approve; on a page without any, the students waiting for a batch. */
   const headFor = approvable.length ? 'approve' : 'batch';
   const withPage = addPicks(rows, picks, batchRules);
@@ -246,13 +250,13 @@ export default function ManagePage() {
         <ManageNav />
         <div className="row" style={{ marginBottom: 12 }}>
           <button type="button" className={trash ? 'btn ghost sm' : 'btn sm'} aria-pressed={!trash} onClick={() => setTrash(false)}>Active records</button>
-          <button type="button" className={trash ? 'btn sm' : 'btn ghost sm'} aria-pressed={trash} onClick={() => setTrash(true)}>Trash</button>
+          {canDelete ? (<button type="button" className={trash ? 'btn sm' : 'btn ghost sm'} aria-pressed={trash} onClick={() => setTrash(true)}>Trash</button>) : null}
         </div>
-        {trash ? <TrashSection canEdit={canEdit} onRestored={() => void load()} /> : <>
+        {trash ? <TrashSection canEdit={canDelete} onRestored={() => void load()} /> : <>
         <div className="row" style={{ marginBottom: 12 }}>
           <h2 style={{ margin: 0 }}>Student tracking</h2>
           <span className="spacer" />
-          {canEdit ? (
+          {canApprove ? (
             <button
               className="btn sm"
               onClick={() => {
@@ -265,7 +269,7 @@ export default function ManagePage() {
               Approve selected ({selectedRows.length})
             </button>
           ) : null}
-          {canEdit ? (
+          {canCreateBatch ? (
             <>
               <button
                 className="btn ghost sm"
@@ -283,11 +287,13 @@ export default function ManagePage() {
                 }}
                 disabled={!batchReady}
                 title={
-                  batchSize === null
+                  defaultSize === null
                     ? 'The batch size is not loaded'
-                    : batchSize === 1
-                      ? 'Select 1 student who waits for a batch'
-                      : `Select 1 to ${batchSize} students of one district who wait for a batch`
+                    : batchSize === null
+                      ? 'Select students of one centre and one district who wait for a batch'
+                      : batchSize === 1
+                        ? 'Select 1 student who waits for a batch'
+                        : `Select 1 to ${batchSize} students of one centre and one district who wait for a batch`
                 }
               >
                 Create batch ({picks.length}
@@ -307,10 +313,10 @@ export default function ManagePage() {
             {loading ? 'Refreshing…' : 'Refresh'}
           </button>
         </div>
-        {canEdit && batchSizeFailed ? (
+        {canCreateBatch && batchSizeFailed ? (
           <Notice tone="warn">Could not load the batch size, so no batch can be created. Choose Refresh to try again.</Notice>
         ) : null}
-        {canEdit && picks.length ? (
+        {canCreateBatch && picks.length ? (
           <div className="batch-bar" role="group" aria-label="Selected for a batch">
             <span aria-live="polite">
               <b>
@@ -325,8 +331,7 @@ export default function ManagePage() {
                   : `– unselect ${picks.length - batchSize}.`}
             </span>
             <span className="hint">
-              A batch has one district: {pickedDistrict(picks) ?? 'the one of its centre'}
-              {pickedDistrict(picks) && batchSize !== defaultSize ? ` (its own batch size: ${batchSize})` : ''}
+              A batch has one centre: {pickedCentre(picks) ?? '—'}; one district: {pickedDistrict(picks) ?? 'the one of its centre'}
             </span>
             <span className="spacer" />
             <button type="button" className="link-btn" onClick={() => setPicks([])}>
@@ -412,7 +417,7 @@ export default function ManagePage() {
           <table className="tbl">
             <thead>
               <tr>
-                {canEdit ? (
+                {canSelect ? (
                   <th className="sel-cell">
                     <input
                       type="checkbox"
@@ -443,14 +448,14 @@ export default function ManagePage() {
             <tbody>
               {rows.length === 0 ? (
                 <tr>
-                  <td colSpan={canEdit ? 15 : 14} className="center muted" style={{ padding: 28 }}>
+                  <td colSpan={canSelect ? 15 : 14} className="center muted" style={{ padding: 28 }}>
                     {loading ? 'Loading…' : 'No students match.'}
                   </td>
                 </tr>
               ) : (
                 rows.map((r, i) => (
                   <tr key={r.id} className={selected.has(r.id) || picked.has(r.id) ? 'row-selected' : undefined}>
-                    {canEdit ? (
+                    {canSelect ? (
                       <td className="sel-cell">
                         {r.can_approve ? (
                           <input
@@ -525,7 +530,7 @@ export default function ManagePage() {
                         <Link className="btn ghost sm" to={`/manage/applicants/${encodeURIComponent(r.id)}`} aria-label={`View ${r.name}`}>
                           View
                         </Link>
-                        {canEdit ? (
+                        {canDelete ? (
                           /* Not once the Auditor has approved the form, at any later stage too (the API refuses it as well). */
                           (r as typeof r & { can_delete?: boolean }).can_delete === false ? (
                             <button
@@ -543,7 +548,7 @@ export default function ManagePage() {
                             </button>
                           )
                         ) : null}
-                        {canEdit && r.can_approve ? (
+                        {canApprove && r.can_approve ? (
                           <button
                             type="button"
                             className="btn sm"
@@ -555,7 +560,7 @@ export default function ManagePage() {
                           >
                             Approve
                           </button>
-                        ) : canEdit && r.stage === 'SUBMITTED' && !r.approval?.stage ? (
+                        ) : canApprove && r.stage === 'SUBMITTED' && !r.approval?.stage ? (
                           /* With the Auditor, but not every uploaded document is verified: Approve is there, and locked. */
                           <div className="approve-locked">
                             <button
@@ -582,7 +587,7 @@ export default function ManagePage() {
                           className="icon-btn"
                           onClick={() => setFollowing(r)}
                           aria-label={`Follow-up: ${r.name}`}
-                          title={canEdit ? 'Add a follow-up' : 'Follow-up history'}
+                          title={canFollowUp ? 'Add a follow-up' : 'Follow-up history'}
                         >
                           <FollowUpIcon />
                         </button>
@@ -628,7 +633,7 @@ export default function ManagePage() {
       </main>
       {deleting ? <DeleteRecordDialog applicant={deleting} onClose={() => setDeleting(null)} onDone={() => { setPicks((prev) => prev.filter((p) => p.id !== deleting.id)); setSelected((prev) => { const next = new Set(prev); next.delete(deleting.id); return next; }); setDeleting(null); setDone('Record moved to trash.'); void load(); }} /> : null}
       {following ? (
-        <FollowUpDialog applicant={following} onClose={closeFollowUp} onSaved={() => void load()} readOnly={!canEdit} />
+        <FollowUpDialog applicant={following} onClose={closeFollowUp} onSaved={() => void load()} readOnly={!canFollowUp} />
       ) : null}
       {batching && picks.length ? (
         <CreateBatchDialog

@@ -6,17 +6,16 @@ import ApprovalHistory from '../src/pages/manage/ApprovalHistory';
 import ApprovalStageCell from '../src/pages/manage/ApprovalStageCell';
 import { addPicks, isBatch, pickBlocked, sizeFor, toPick, type BatchRules } from '../src/pages/manage/batchPicks';
 import { batchPlaces } from '../src/pages/manage/BatchesPage';
-import type { Applicant, ApprovalEvent, Batch, BatchDetail, BatchSettings, LinkStatus, ManageRole } from '../src/types';
+import type { Applicant, ApprovalEvent, Batch, BatchDetail, BatchSettings, LinkStatus } from '../src/types';
+import { access, type TestRole } from './admins';
 
 /* The officers decide in Sarthi: the batch size of a district, what is sent there, and what comes back. */
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
 const PUNE = '11111111-1111-4111-8111-111111111111';
 const SATARA = '22222222-2222-4222-8222-222222222222';
-const NASHIK = '33333333-3333-4333-8333-333333333333';
 const SIZES: BatchSettings = {
   size: 30,
-  districts: [{ district_id: SATARA, name: 'Satara', size: 5 }],
   district_required: true,
   updated_at: '2026-11-25T09:00:00Z',
   updated_by: 'Program Admin',
@@ -72,12 +71,9 @@ const BATCH: Batch = {
 };
 
 interface Opts {
-  role?: ManageRole;
-  settings?: BatchSettings;
-  put?: (body: unknown) => Response;
+  role?: TestRole;
   link?: () => Response;
   batches?: Batch[];
-  filters?: () => Response;
 }
 function mockApi(opts: Opts = {}) {
   const calls: { method: string; path: string; body: unknown }[] = [];
@@ -86,32 +82,11 @@ function mockApi(opts: Opts = {}) {
     const method = init?.method ?? 'GET';
     const body: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
     calls.push({ method, path, body });
-    if (path === '/manage/me') return json(200, { data: { id: 'm1', name: 'Program Auditor', email: 'a@example.com', role: opts.role ?? 'ADMIN' } });
-    if (path === '/manage/settings/batch' && method === 'PUT') {
-      if (opts.put) return opts.put(body);
-      const sent = body as { size: number; districts?: { district_id: string; size: number }[] };
-      const names: Record<string, string> = { [PUNE]: 'Pune', [SATARA]: 'Satara', [NASHIK]: 'Nashik' };
-      return json(200, {
-        data: { ...SIZES, size: sent.size, districts: sent.districts?.map((d) => ({ ...d, name: names[d.district_id] })) },
-      });
-    }
-    if (path === '/manage/settings/batch') return json(200, { data: opts.settings ?? SIZES });
-    if (path === '/manage/filters')
-      return (
-        opts.filters?.() ??
-        json(200, {
-          data: {
-            districts: [
-              { id: NASHIK, name: 'Nashik' },
-              { id: PUNE, name: 'Pune' },
-              { id: SATARA, name: 'Satara' },
-            ],
-            categories: [],
-            centres: [],
-            stages: [],
-          },
-        })
-      );
+    if (path === '/manage/me') return json(200, { data: { id: 'm1', name: 'Program Auditor', email: 'a@example.com', ...access(opts.role ?? 'ADMIN') } });
+    if (path === '/manage/settings/batch-sizes') return json(200, { data: { centres: [{ centre_id: 'c1', name: 'Pune Centre', size: 30 }] } });
+    if (path === '/manage/centres/c1/settings/batch' && method === 'PUT')
+      return json(200, { data: { ...SIZES, size: (body as { size: number }).size } });
+    if (path === '/manage/centres/c1/settings/batch') return json(200, { data: SIZES });
     if (path === '/manage/link') return opts.link?.() ?? json(200, { data: LINK });
     if (path === '/manage/link/retry') return json(200, { message: '1 message(s) will be sent again', data: { retried: 1 } });
     if (path === '/manage/link/test') return json(200, { data: { ok: false, message: 'Sarthi could not be reached' } });
@@ -144,108 +119,56 @@ afterEach(() => {
   localStorage.clear();
 });
 
-describe('Settings: the batch size of a district', () => {
-  it('adds, changes and removes a district’s size, and saves them with the default', async () => {
+describe('Settings: the batch size of a centre', () => {
+  it('is one number per centre, without district rows, saved at the centre', async () => {
     const calls = mockApi();
     renderAt('/manage/settings');
     const card = await section('Batch size');
-    const satara = within(card).getByLabelText('Batch size of Satara');
-    expect(satara).toHaveValue(5);
-    const add = within(card).getByLabelText('District to add');
-    await waitFor(() => expect(add).toBeEnabled());
-    /* Satara has one already. */
-    expect([...(add as HTMLSelectElement).options].map((o) => o.text)).toEqual(['Choose a district', 'Nashik', 'Pune']);
-    await userEvent.selectOptions(add, 'Pune');
-    await userEvent.click(within(card).getByRole('button', { name: '+ Add district' }));
-    /* Starts with the default; in the order of the names. */
-    expect(within(card).getByLabelText('Batch size of Pune')).toHaveValue(30);
-    expect(within(card).getAllByRole('row').slice(1).map((r) => within(r).getAllByRole('cell')[0]!.textContent)).toEqual(['Pune', 'Satara']);
-    await userEvent.clear(within(card).getByLabelText('Batch size of Pune'));
-    await userEvent.click(within(card).getByRole('button', { name: 'Save' }));
-    expect(within(card).getByText('Enter a whole number from 1 to 100')).toBeInTheDocument();
-    expect(writes(calls)).toEqual([]);
-    await userEvent.type(within(card).getByLabelText('Batch size of Pune'), '10');
+    expect(within(card).getByLabelText(/^Number of students in one batch/)).toHaveValue(30);
+    expect(within(card).queryByText('Districts with another batch size')).not.toBeInTheDocument();
+    expect(within(card).queryByLabelText('District to add')).not.toBeInTheDocument();
+    await userEvent.clear(within(card).getByLabelText(/^Number of students in one batch/));
+    await userEvent.type(within(card).getByLabelText(/^Number of students in one batch/), '12');
     await userEvent.click(within(card).getByRole('button', { name: 'Save' }));
     expect(await within(card).findByText('Batch size saved.')).toBeInTheDocument();
-    await userEvent.click(within(card).getByRole('button', { name: 'Remove the batch size of Satara' }));
-    await userEvent.click(within(card).getByRole('button', { name: 'Remove the batch size of Pune' }));
-    expect(within(card).getByText('None: every district uses the number above.')).toBeInTheDocument();
-    await userEvent.click(within(card).getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(writes(calls)).toHaveLength(2));
-    expect(writes(calls)).toEqual([
-      [
-        'PUT',
-        '/manage/settings/batch',
-        {
-          size: 30,
-          districts: [
-            { district_id: PUNE, size: 10 },
-            { district_id: SATARA, size: 5 },
-          ],
-        },
-      ],
-      ['PUT', '/manage/settings/batch', { size: 30, districts: [] }],
-    ]);
+    expect(writes(calls)).toEqual([['PUT', '/manage/centres/c1/settings/batch', { size: 12 }]]);
   });
 
-  it('shows what the API refuses at its district', async () => {
-    mockApi({
-      put: () =>
-        json(422, {
-          message: 'Validation failed',
-          error: { code: 'VALIDATION_ERROR', details: [{ field: 'body.districts.0.district_id', message: 'District not found' }] },
-        }),
-    });
-    renderAt('/manage/settings');
-    const card = await section('Batch size');
-    await userEvent.click(within(card).getByRole('button', { name: 'Save' }));
-    expect(await within(card).findByText('District not found')).toBeInTheDocument();
-    expect(within(card).getByLabelText('Batch size of Satara')).toHaveAccessibleDescription('District not found');
-  });
-
-  it('a viewer sees them and changes nothing', async () => {
+  it('a viewer sees it and changes nothing', async () => {
     mockApi({ role: 'VIEWER' });
     renderAt('/manage/settings');
     const card = await section('Batch size');
-    expect(within(card).getByLabelText('Batch size of Satara')).toBeDisabled();
+    expect(within(card).getByLabelText(/^Number of students in one batch/)).toBeDisabled();
     expect(within(card).queryByRole('button')).not.toBeInTheDocument();
-    expect(within(card).queryByLabelText('District to add')).not.toBeInTheDocument();
-  });
-
-  it('says when the districts cannot be loaded; the rest works', async () => {
-    const calls = mockApi({ filters: () => json(500, { message: 'no' }) });
-    renderAt('/manage/settings');
-    const card = await section('Batch size');
-    expect(await within(card).findByText('Could not load the districts')).toBeInTheDocument();
-    await userEvent.click(within(card).getByRole('button', { name: 'Save' }));
-    expect(await within(card).findByText('Batch size saved.')).toBeInTheDocument();
-    expect(writes(calls)).toHaveLength(1);
-  });
-
-  it('an older API: one size only', async () => {
-    const calls = mockApi({ settings: { size: 30, updated_at: null, updated_by: null } });
-    renderAt('/manage/settings');
-    const card = await section('Batch size');
-    expect(within(card).queryByText('Districts with another batch size')).not.toBeInTheDocument();
-    await userEvent.click(within(card).getByRole('button', { name: 'Save' }));
-    await within(card).findByText('Batch size saved.');
-    expect(writes(calls)).toEqual([['PUT', '/manage/settings/batch', { size: 30 }]]);
   });
 });
 
 describe('the students of a batch', () => {
-  const student = (id: string, district_id: string | null) =>
-    ({ id, name: id, registration_id: null, district_id, district: district_id === SATARA ? 'Satara' : district_id ? 'Pune' : null, centre: null, can_batch: true }) as Applicant;
-  const rules: BatchRules = { size: 3, sizes: { [SATARA]: 2 }, districtRequired: true };
+  const PUNE_C = 'c1';
+  const SATARA_C = 'c2';
+  const student = (id: string, district_id: string | null, centre_id: string | null = district_id === SATARA ? SATARA_C : PUNE_C) =>
+    ({
+      id,
+      name: id,
+      registration_id: null,
+      district_id,
+      district: district_id === SATARA ? 'Satara' : district_id ? 'Pune' : null,
+      centre_id,
+      centre: centre_id === SATARA_C ? 'Satara Centre' : centre_id ? 'Pune Centre' : null,
+      can_batch: true,
+    }) as Applicant;
+  /* The user's centres: Pune with 3 students a batch, Satara with 2. */
+  const rules: BatchRules = { size: 3, sizes: { [PUNE_C]: 3, [SATARA_C]: 2 }, districtRequired: true };
   const satara = [1, 2, 3].map((i) => student(`s${i}`, SATARA));
   const pune = [1, 2, 3, 4].map((i) => student(`p${i}`, PUNE));
   const none = [1, 2, 3, 4].map((i) => student(`n${i}`, null));
 
-  it('are as many as the district’s own size, else the default', () => {
-    expect(sizeFor([], rules)).toBe(3);
-    expect(sizeFor([satara[0]!], rules)).toBe(2);
-    expect(sizeFor([pune[0]!], rules)).toBe(3);
-    expect(sizeFor([], { size: null, sizes: {} })).toBeNull();
+  it('are as many as their centre’s size; nothing without a centre or with one that is not the user’s', () => {
+    expect(sizeFor([], rules)).toBeNull();
+    expect(sizeFor([toPick(satara[0]!)], rules)).toBe(2);
+    expect(sizeFor([toPick(pune[0]!)], rules)).toBe(3);
+    expect(sizeFor([{ centre_id: 'c9' }], rules)).toBeNull();
+    expect(sizeFor([toPick(pune[0]!)], { size: null, sizes: {} })).toBeNull();
     const two = addPicks(satara, [], rules);
     expect(two.map((p) => p.id)).toEqual(['s1', 's2']);
     expect(isBatch(two, rules)).toBe(true);
@@ -257,16 +180,26 @@ describe('the students of a batch', () => {
     expect(isBatch(three, { ...rules, size: null })).toBe(false);
   });
 
-  it('without a district: any size there is, as the centre’s district decides; with one, that district’s', () => {
+  it('a batch has one centre, and only a centre of the user’s', () => {
+    const picks = addPicks(pune.slice(0, 1), [], rules);
+    expect(pickBlocked(satara[0]!, picks, rules)).toEqual({ reason: 'A batch has one centre: Pune Centre', show: true });
+    expect(pickBlocked(student('x', PUNE, null), [], rules)).toEqual({ reason: 'The student has no centre', show: true });
+    expect(pickBlocked(student('y', PUNE, 'c9'), [], rules)).toEqual({ reason: 'Not a centre of yours', show: true });
+    expect(pickBlocked(pune[1]!, picks, { ...rules, size: null })).toEqual({ reason: 'The batch size is not loaded', show: false });
+    /* Mixed rows: only those of the first one's centre are added. */
+    expect(addPicks([pune[0]!, satara[0]!, pune[1]!], [], rules).map((p) => p.id)).toEqual(['p1', 'p2']);
+  });
+
+  it('a district is needed while the form requires one; never two districts', () => {
+    expect(pickBlocked(none[0]!, [], rules)).toEqual({ reason: 'The form has no district', show: true });
     const open = { ...rules, districtRequired: false };
     const all = addPicks(none, [], open);
     expect(all).toHaveLength(3);
     expect([1, 2, 3].map((n) => isBatch(all.slice(0, n), open))).toEqual([true, true, true]);
     expect(isBatch([...all, toPick(none[3]!)], open)).toBe(false);
-    /* Two of Satara are full, whoever they are. */
-    expect(pickBlocked(satara[0]!, all.slice(0, 2), open)).toEqual({ reason: '2 of 2 are selected', show: false });
-    expect(pickBlocked(satara[0]!, all.slice(0, 1), open)).toBeNull();
-    expect(isBatch([all[0]!, toPick(satara[0]!)], open)).toBe(true);
+    const other = student('q', SATARA, PUNE_C);
+    expect(pickBlocked(other, addPicks(pune.slice(0, 1), [], open), open)).toEqual({ reason: 'A batch has one district: Pune', show: true });
+    expect(pickBlocked(other, all.slice(0, 1), open)).toBeNull();
   });
 });
 

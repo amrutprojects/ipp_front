@@ -1,14 +1,13 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, Fragment, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { api, ApiError } from '../../api';
 import { DEFAULT_SUPPORT_MESSAGE, SupportMessage } from '../../components/SupportMessage';
 import { Field, fmtDate, Notice } from '../../components/ui';
-import { useCanEdit } from '../../session';
+import { useCan } from '../../session';
 import {
   HELP_FIELDS,
   type BatchSettings,
-  type FilterChoice,
+  type BatchSizes,
   type HelpSettings,
-  type ListFilterOptions,
   type SupportSettings,
   type WelcomeSettings,
 } from '../../types';
@@ -25,14 +24,18 @@ import LinkSection from './LinkSection';
 import { ManageShell } from './ManageLayout';
 
 /*
- * Settings (/manage/settings): the content the student portal shows — the support contact line after a submission, the
- * congratulations dialog once an account is created, and the Help button's contact details. Each is its own
- * /manage/settings row: everyone can read it, only an admin can save it (a viewer sees the values read-only).
+ * Settings (/manage/settings), one centre at a time: its batch size and the content its students see — the support contact
+ * line after a submission, the congratulations dialog once an account is created, the Help button's contact details — and
+ * whether its forms can be sent back. Each is its own row of that centre (GET/PUT /manage/centres/:id/settings/<key>):
+ * settings.view reads them, settings.edit saves them.
  */
 
+/* The centre whose settings are shown. */
+const SettingsCentre = createContext('');
+
 interface Options<T, F> {
-  /* The endpoint under /manage/settings, the same path for GET and PUT. */
-  path: string;
+  /* The setting: /manage/centres/:id/settings/<key>, the same path for GET and PUT. */
+  key: 'batch' | 'support' | 'welcome' | 'help' | 'rejection';
   blank: F;
   toForm: (saved: T) => F;
   toBody: (form: F) => unknown;
@@ -55,10 +58,12 @@ function useSettingsForm<T extends { updated_at: string | null; updated_by: stri
   /* The conversions change identity on every render; a ref keeps them out of the effect's dependencies. */
   const opts = useRef(o);
   opts.current = o;
+  const centreId = useContext(SettingsCentre);
+  const path = `/manage/centres/${encodeURIComponent(centreId)}/settings/${o.key}`;
 
   useEffect(() => {
     let live = true;
-    api<T>(o.path, { realm: 'manage' })
+    api<T>(path, { realm: 'manage' })
       .then((r) => {
         if (!live) return;
         setSaved(r.data);
@@ -68,7 +73,7 @@ function useSettingsForm<T extends { updated_at: string | null; updated_by: stri
     return () => {
       live = false;
     };
-  }, [o.path]);
+  }, [path]);
 
   /* Edits the form, drops the "Saved" flash and clears the errors of the boxes being edited. */
   const edit = (next: (f: F) => F, ...clear: string[]) => {
@@ -89,7 +94,7 @@ function useSettingsForm<T extends { updated_at: string | null; updated_by: stri
     setBusy(true);
     setFailure('');
     try {
-      const res = await api<T>(o.path, { method: 'PUT', realm: 'manage', body: opts.current.toBody(form) });
+      const res = await api<T>(path, { method: 'PUT', realm: 'manage', body: opts.current.toBody(form) });
       setSaved(res.data);
       setForm(opts.current.toForm(res.data));
       setFlash(opts.current.saved);
@@ -127,7 +132,7 @@ function SettingsCard<T extends { updated_at: string | null; updated_by: string 
   unsaved?: string;
   children: ReactNode;
 }) {
-  const canEdit = useCanEdit();
+  const canEdit = useCan('settings.edit');
   const { saved, loadError, failure, flash } = state;
   return (
     <section className="card" aria-labelledby={`${id}-title`}>
@@ -166,7 +171,7 @@ function SettingsCard<T extends { updated_at: string | null; updated_by: string 
 
 /* Save (and any section-specific button beside it); nothing for a viewer, who cannot change these settings. */
 function SaveRow({ busy, children }: { busy: boolean; children?: ReactNode }) {
-  const canEdit = useCanEdit();
+  const canEdit = useCan('settings.edit');
   if (!canEdit) return null;
   return (
     <div className="actions">
@@ -180,7 +185,7 @@ function SaveRow({ busy, children }: { busy: boolean; children?: ReactNode }) {
 
 /* "Show this to students": the content is kept, it just stops being shown. */
 function ShownToggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
-  const canEdit = useCanEdit();
+  const canEdit = useCan('settings.edit');
   return (
     <label className="check">
       <input type="checkbox" checked={on} disabled={!canEdit} onChange={(e) => onChange(e.target.checked)} />
@@ -192,9 +197,9 @@ function ShownToggle({ on, onChange, label }: { on: boolean; onChange: (v: boole
 /* ---------- The support contact line (shown after a submission and in the portal's emails) ---------- */
 
 function SupportSection() {
-  const canEdit = useCanEdit();
+  const canEdit = useCan('settings.edit');
   const state = useSettingsForm<SupportSettings, SupportForm>({
-    path: '/manage/settings/support',
+    key: 'support',
     blank: { message: '', email: '', mobile: '' },
     toForm: (s) => ({ message: s.message ?? '', email: s.email ?? '', mobile: s.mobile ?? '' }),
     toBody: (f) => ({ message: f.message.trim(), email: f.email.trim() || null, mobile: f.mobile.trim() || null }),
@@ -272,9 +277,9 @@ function SupportSection() {
 /* ---------- The congratulations dialog (shown once the mobile OTP is verified and the account exists) ---------- */
 
 function WelcomeSection() {
-  const canEdit = useCanEdit();
+  const canEdit = useCan('settings.edit');
   const state = useSettingsForm<WelcomeSettings, WelcomeForm>({
-    path: '/manage/settings/welcome',
+    key: 'welcome',
     blank: { enabled: true, title: '', message: '', button_label: '' },
     toForm: (s) => ({
       enabled: s.enabled !== false,
@@ -357,7 +362,7 @@ function WelcomeSection() {
 
 function RejectionSection() {
   const state = useSettingsForm<RejectionSettings, { enabled: boolean }>({
-    path: '/manage/settings/rejection',
+    key: 'rejection',
     blank: { enabled: false },
     toForm: (s) => ({ enabled: s.enabled === true }),
     toBody: (f) => ({ enabled: f.enabled }),
@@ -388,9 +393,9 @@ function RejectionSection() {
 const blankHelpRows = () => Array.from({ length: HELP_FIELDS }, () => ({ label: '', value: '' }));
 
 function HelpSection() {
-  const canEdit = useCanEdit();
+  const canEdit = useCan('settings.edit');
   const state = useSettingsForm<HelpSettings, HelpForm>({
-    path: '/manage/settings/help',
+    key: 'help',
     blank: { enabled: true, title: '', intro: '', fields: blankHelpRows() },
     toForm: (s) => ({
       enabled: s.enabled !== false,
@@ -516,64 +521,28 @@ function HelpSection() {
 
 interface SizeForm {
   size: string;
-  /* null = an older API: there is one size only. */
-  districts: { district_id: string; name: string; size: string }[] | null;
 }
 const sizeIssue = (text: string) => {
   const n = Number(text);
   return text.trim() && Number.isInteger(n) && n >= 1 && n <= 100 ? '' : 'Enter a whole number from 1 to 100';
 };
 
-/* The active districts, to give one a size of its own; null = not loaded. */
-function useDistricts(wanted: boolean) {
-  const [districts, setDistricts] = useState<FilterChoice[] | null>(null);
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    if (!wanted) return;
-    let live = true;
-    api<ListFilterOptions>('/manage/filters', { realm: 'manage' })
-      .then((r) => live && setDistricts(r.data.districts))
-      .catch(() => live && setFailed(true));
-    return () => {
-      live = false;
-    };
-  }, [wanted]);
-  return { districts, failed };
-}
-
 function BatchSection() {
-  const canEdit = useCanEdit();
+  const canEdit = useCan('settings.edit');
   const state = useSettingsForm<BatchSettings, SizeForm>({
-    path: '/manage/settings/batch',
-    blank: { size: '', districts: null },
-    toForm: (saved) => ({
-      size: String(saved.size),
-      districts: saved.districts?.map((d) => ({ ...d, size: String(d.size) })) ?? null,
-    }),
-    toBody: (form) => ({
-      size: Number(form.size),
-      ...(form.districts ? { districts: form.districts.map((d) => ({ district_id: d.district_id, size: Number(d.size) })) } : {}),
-    }),
-    issues: (form) => ({
-      size: sizeIssue(form.size),
-      ...Object.fromEntries((form.districts ?? []).map((d, i) => [`districts.${i}.size`, sizeIssue(d.size)])),
-    }),
+    key: 'batch',
+    blank: { size: '' },
+    toForm: (saved) => ({ size: String(saved.size) }),
+    toBody: (form) => ({ size: Number(form.size) }),
+    issues: (form) => ({ size: sizeIssue(form.size) }),
     saved: 'Batch size saved.',
   });
   const { form, errors } = state;
-  const list = form.districts;
-  const { districts, failed } = useDistricts(canEdit && !!list);
-  const [adding, setAdding] = useState('');
-  const free = (districts ?? []).filter((d) => !list?.some((x) => x.district_id === d.id));
-  const change = (next: NonNullable<SizeForm['districts']>, ...clear: string[]) =>
-    state.edit((f) => ({ ...f, districts: next }), 'districts', ...clear);
-  const allKeys = (list ?? []).flatMap((_d, i) => [`districts.${i}.size`, `districts.${i}.district_id`]);
-
   return (
     <SettingsCard
       id="batch"
       title="Batch size"
-      sub="The capacity of every new batch, all of one district: it can be created with fewer students and starts only when it has this many. A district can have a size of its own. Existing batches are not changed."
+      sub="The capacity of every new batch of this centre: it can be created with fewer students and starts only when it has this many. Existing batches are not changed."
       state={state}
       unsaved="Not saved yet: batches use the default size."
     >
@@ -589,131 +558,75 @@ function BatchSection() {
           style={{ maxWidth: 160 }}
           value={form.size}
           disabled={!canEdit}
-          onChange={(e) => state.edit((f) => ({ ...f, size: e.target.value }), 'size')}
+          onChange={(e) => state.edit(() => ({ size: e.target.value }), 'size')}
           aria-invalid={!!errors.size || undefined}
         />
       </Field>
-      {list ? (
-        <fieldset className="field radios mt16">
-          <legend className="label">Districts with another batch size</legend>
-          {list.length ? (
-            <div className="tbl-wrap">
-              <table className="tbl">
-                <thead>
-                  <tr>
-                    <th>District</th>
-                    <th>Students in one batch</th>
-                    {canEdit ? <th>Actions</th> : null}
-                  </tr>
-                </thead>
-                <tbody>
-                  {list.map((d, i) => {
-                    const issue = errors[`districts.${i}.size`] || errors[`districts.${i}.district_id`];
-                    return (
-                      <tr key={d.district_id}>
-                        <td>{d.name}</td>
-                        <td>
-                          <input
-                            className="inp"
-                            type="number"
-                            inputMode="numeric"
-                            min={1}
-                            max={100}
-                            step={1}
-                            style={{ maxWidth: 120 }}
-                            aria-label={`Batch size of ${d.name}`}
-                            aria-invalid={!!issue || undefined}
-                            aria-describedby={issue ? `batch-district-${i}-err` : undefined}
-                            value={d.size}
-                            disabled={!canEdit}
-                            onChange={(e) =>
-                              change(
-                                list.map((x, j) => (j === i ? { ...x, size: e.target.value } : x)),
-                                `districts.${i}.size`,
-                                `districts.${i}.district_id`,
-                              )
-                            }
-                          />
-                          {issue ? (
-                            <span className="err" role="alert" id={`batch-district-${i}-err`}>
-                              {issue}
-                            </span>
-                          ) : null}
-                        </td>
-                        {canEdit ? (
-                          <td>
-                            <button
-                              type="button"
-                              className="btn ghost sm"
-                              aria-label={`Remove the batch size of ${d.name}`}
-                              onClick={() => change(list.filter((_x, j) => j !== i), ...allKeys)}
-                            >
-                              Remove
-                            </button>
-                          </td>
-                        ) : null}
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <p className="hint">None: every district uses the number above.</p>
-          )}
-          {errors.districts ? (
-            <span className="err" role="alert">
-              {errors.districts}
-            </span>
-          ) : null}
-          {canEdit ? (
-            <div className="row mt8">
-              <select
-                className="inp"
-                style={{ maxWidth: 260 }}
-                aria-label="District to add"
-                value={adding}
-                disabled={!districts}
-                onChange={(e) => setAdding(e.target.value)}
-              >
-                <option value="">{districts ? 'Choose a district' : failed ? 'Could not load the districts' : 'Loading…'}</option>
-                {free.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                className="btn ghost sm"
-                disabled={!adding}
-                onClick={() => {
-                  const d = free.find((x) => x.id === adding);
-                  if (!d) return;
-                  change([...list, { district_id: d.id, name: d.name, size: form.size }].sort((a, b) => a.name.localeCompare(b.name)), ...allKeys);
-                  setAdding('');
-                }}
-              >
-                + Add district
-              </button>
-              <span className="hint">Choose Save to apply the changes.</span>
-            </div>
-          ) : null}
-        </fieldset>
-      ) : null}
     </SettingsCard>
   );
 }
 
+const CENTRE_KEY = 'ipp.settings.centre';
+
 export default function SettingsPage() {
+  const canSeeLink = useCan('link.view');
+  const [centres, setCentres] = useState<BatchSizes['centres'] | null>(null);
+  const [error, setError] = useState('');
+  const [centreId, setCentreId] = useState(() => sessionStorage.getItem(CENTRE_KEY) ?? '');
+  useEffect(() => {
+    let live = true;
+    api<BatchSizes>('/manage/settings/batch-sizes', { realm: 'manage' })
+      .then((r) => {
+        if (!live) return;
+        const list = r.data.centres;
+        setCentres(list);
+        setCentreId((c) => (list.some((x) => x.centre_id === c) ? c : (list[0]?.centre_id ?? '')));
+      })
+      .catch((e: Error) => live && setError(e.message || 'Could not load your centres'));
+    return () => {
+      live = false;
+    };
+  }, []);
+  const choose = (id: string) => {
+    setCentreId(id);
+    sessionStorage.setItem(CENTRE_KEY, id);
+  };
+
   return (
     <ManageShell>
-      <BatchSection />
-      <LinkSection />
-      <SupportSection />
-      <WelcomeSection />
-      <HelpSection />
-      <RejectionSection />
+      <section className="card">
+        <h2>Settings of a centre</h2>
+        <p className="sub">Every centre has its own batch size and its own texts for its students.</p>
+        {error ? <Notice tone="error">{error}</Notice> : null}
+        {!centres ? (
+          error ? null : <div className="loading">Loading…</div>
+        ) : centres.length ? (
+          <Field id="settings-centre" label="Centre">
+            <select id="settings-centre" className="inp" style={{ maxWidth: 360 }} value={centreId} onChange={(e) => choose(e.target.value)}>
+              {centres.map((c) => (
+                <option key={c.centre_id} value={c.centre_id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+        ) : (
+          <Notice tone="info">You have no centre: there are no settings to show.</Notice>
+        )}
+      </section>
+      {centreId ? (
+        <SettingsCentre.Provider value={centreId}>
+          {/* A new centre: every section loads afresh. */}
+          <Fragment key={centreId}>
+            <BatchSection />
+            <SupportSection />
+            <WelcomeSection />
+            <HelpSection />
+            <RejectionSection />
+          </Fragment>
+        </SettingsCentre.Provider>
+      ) : null}
+      {canSeeLink ? <LinkSection /> : null}
     </ManageShell>
   );
 }

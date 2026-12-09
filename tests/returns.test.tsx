@@ -6,6 +6,7 @@ import ApplicationPage from '../src/pages/ApplicationPage';
 import { SETTING_TITLE, type FormReturn, type Returns } from '../src/returns';
 import { SessionProvider } from '../src/session';
 import type { ApplicantDetail, Application, Form, Options } from '../src/types';
+import { access } from './admins';
 
 /*
  * "Enable Rejection Email Notification and Resubmission": the Settings card, the Auditor's "Reject and send back to
@@ -35,8 +36,9 @@ describe('Settings: Enable Rejection Email Notification and Resubmission', () =>
       const method = init?.method ?? 'GET';
       const body = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
       calls.push({ method, url, body });
-      if (url.endsWith('/manage/me')) return json(200, { data: { id: 'm1', name: 'Program Admin', email: 'admin@example.com', role: 'ADMIN' } });
-      if (url.endsWith('/manage/settings/rejection'))
+      if (url.endsWith('/manage/me')) return json(200, { data: { id: 'm1', name: 'Program Admin', email: 'admin@example.com', ...access('ADMIN') } });
+      if (url.endsWith('/manage/settings/batch-sizes')) return json(200, { data: { centres: [{ centre_id: 'c1', name: 'Baramati Centre', size: 30 }] } });
+      if (url.endsWith('/manage/centres/c1/settings/rejection'))
         return method === 'PUT'
           ? json(200, { data: { ...(body as object), updated_at: '2026-11-26T10:00:00Z', updated_by: 'Program Admin' } })
           : json(200, { data: { enabled: false, updated_at: null, updated_by: null } });
@@ -106,7 +108,7 @@ describe("The Auditor's student page", () => {
       const method = init?.method ?? 'GET';
       const body = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
       calls.push({ method, url, body });
-      if (url.endsWith('/manage/me')) return json(200, { data: { id: 'm1', name: 'Program Admin', email: 'admin@example.com', role: 'ADMIN' } });
+      if (url.endsWith('/manage/me')) return json(200, { data: { id: 'm1', name: 'Program Admin', email: 'admin@example.com', ...access('ADMIN') } });
       if (url.endsWith(`/manage/applicants/${ID}/return`) && method === 'POST') {
         returns = { enabled: true, open: RETURN, can_return: false, returns: [RETURN] };
         return json(200, { data: { email: 'SENT' } });
@@ -148,7 +150,7 @@ describe("The Auditor's student page", () => {
     localStorage.setItem('edp.manage.token', 'manage-token');
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = String(input);
-      if (url.endsWith('/manage/me')) return json(200, { data: { id: 'm1', name: 'Program Admin', email: 'admin@example.com', role: 'ADMIN' } });
+      if (url.endsWith('/manage/me')) return json(200, { data: { id: 'm1', name: 'Program Admin', email: 'admin@example.com', ...access('ADMIN') } });
       if (url.endsWith(`/manage/applicants/${ID}/returns`)) return json(200, { data: { enabled: false, open: null, can_return: false, returns: [] } });
       if (url.endsWith('/follow-ups')) return json(200, { data: [] });
       if (url.endsWith(`/manage/applicants/${ID}`)) return json(200, { data: detail() });

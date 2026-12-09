@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { api, apiAll, ApiError } from '../../api';
 import { Field, Modal, Notice } from '../../components/ui';
-import type { BatchDetail, BatchSettings, Centre } from '../../types';
+import type { BatchDetail, BatchSizes, Centre } from '../../types';
 import { choseOther, pickedDistrict, sizeFor, type BatchPick, type BatchRules } from './batchPicks';
 import { NO_PLAN, otherCentreText, planBody } from './batchPlan';
 import BatchPlanFields, { checkPlan, useTechnologies } from './BatchPlanFields';
@@ -26,27 +26,27 @@ export function useActiveCentres() {
 }
 
 /*
- * The batch size setting (Settings → Batch size): the capacity of a new batch (null = not loaded), the
- * districts with a size of their own, and whether each student must have a district (the form requires it).
+ * The batch size of each of the user's centres (Settings → Batch size, per centre; size null = not loaded), and whether each
+ * student must have a district (the form requires it).
  */
 export function useBatchSize(wanted: boolean) {
-  const [size, setSize] = useState<number | null>(null);
+  const [loaded, setLoaded] = useState(false);
   const [sizes, setSizes] = useState<Record<string, number>>({});
   const [districtRequired, setDistrictRequired] = useState(true);
   const [failed, setFailed] = useState(false);
   const load = useCallback(() => {
     if (!wanted) return;
-    api<BatchSettings>('/manage/settings/batch', { realm: 'manage' })
+    api<BatchSizes>('/manage/settings/batch-sizes', { realm: 'manage' })
       .then((r) => {
-        setSize(r.data.size);
-        setSizes(Object.fromEntries((r.data.districts ?? []).map((d) => [d.district_id, d.size])));
+        setSizes(Object.fromEntries(r.data.centres.map((c) => [c.centre_id, c.size])));
         setDistrictRequired(r.data.district_required ?? true);
+        setLoaded(true);
         setFailed(false);
       })
       .catch(() => setFailed(true));
   }, [wanted]);
   useEffect(load, [load]);
-  return { size, sizes, districtRequired, failed: failed && size === null, reload: load };
+  return { size: loaded ? 0 : null, sizes, districtRequired, failed: failed && !loaded, reload: load };
 }
 
 /*
@@ -70,7 +70,8 @@ export default function CreateBatchDialog({
   const { centres, error: centresError } = useActiveCentres();
   const { technologies, failed: technologiesFailed } = useTechnologies(true);
   const [name, setName] = useState('');
-  const [centreId, setCentreId] = useState('');
+  /* The students' centre: a batch is made at it (centres decide their own batches). */
+  const centreId = students.find((s) => s.centre_id)?.centre_id ?? '';
   const [plan, setPlan] = useState(NO_PLAN);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
@@ -80,7 +81,7 @@ export default function CreateBatchDialog({
   const centre = centres?.find((c) => c.id === centreId);
   /* Of students without a district: the centre's. */
   const district = pickedDistrict(students) ?? centre?.districtName ?? null;
-  const wanted = sizeFor(pickedDistrict(students) || !centre ? students : [{ district_id: centre.districtId ?? null }], rules);
+  const wanted = sizeFor(students, rules);
   const otherCentre = centre ? otherCentreText(choseOther(students, centre), n) : '';
 
   const submit = async (e: FormEvent<HTMLFormElement>) => {
@@ -126,10 +127,10 @@ export default function CreateBatchDialog({
           <Field id="batch-name" label="Batch name" error={errors.name}>
             <input id="batch-name" className="inp" maxLength={120} value={name} onChange={(e) => setName(e.target.value)} data-autofocus />
           </Field>
-          <Field id="batch-centre" label="Centre" error={errors.centre_id} hint="From Center Master (active centres).">
-            <select id="batch-centre" className="inp" value={centreId} onChange={(e) => setCentreId(e.target.value)} disabled={!centres}>
-              <option value="">{centres ? 'Choose a centre' : 'Loading…'}</option>
-              {(centres ?? []).map((c) => (
+          <Field id="batch-centre" label="Centre" error={errors.centre_id} hint="The centre of the selected students.">
+            <select id="batch-centre" className="inp" value={centreId} disabled>
+              <option value="">{centres ? (centre ? '' : 'The centre is inactive or unknown') : 'Loading…'}</option>
+              {(centres ?? []).filter((c) => c.id === centreId).map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name} ({c.code}) – {c.districtName}
                 </option>
@@ -138,7 +139,7 @@ export default function CreateBatchDialog({
           </Field>
           {wanted !== null && n > wanted ? (
             <p className="approve-why" role="alert">
-              A batch of {district ?? 'this district'} can have at most {wanted} student{wanted === 1 ? '' : 's'} (Settings → Batch size); {n} selected.
+              A batch of {centre?.name ?? 'this centre'} can have at most {wanted} student{wanted === 1 ? '' : 's'} (Settings → Batch size); {n} selected.
             </p>
           ) : wanted !== null && n < wanted ? (
             <p className="hint" role="status">

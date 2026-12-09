@@ -28,7 +28,23 @@ import RegisterPage from './pages/RegisterPage';
 import ResetPasswordPage from './pages/ResetPasswordPage';
 import VerifyPage from './pages/VerifyPage';
 import { LangProvider } from './i18n';
-import { RequireManage, RequireManageAdmin, RequireStudent, SessionProvider } from './session';
+import { RequireManage, RequirePermission, RequireStudent, SessionProvider, useCan, useManage } from './session';
+import ActivityPage from './pages/manage/ActivityPage';
+import { ManageHome, NoAccessPage } from './pages/manage/ManageLayout';
+import OverviewPage from './pages/manage/OverviewPage';
+import RolesPage from './pages/manage/RolesPage';
+
+/* /manage/masters: the first of the masters the user may open. */
+function MastersHome() {
+  const { user, loading } = useManage();
+  const masters = useCan('masters.view', 'masters.edit');
+  const technologies = useCan('technologies.view', 'technologies.edit');
+  /* The permissions are known only once the session is loaded. */
+  if (loading) return <div className="loading">Loading…</div>;
+  if (!user) return <Navigate to="/manage/login" replace />;
+  const to = masters ? '/manage/masters/lists' : technologies ? '/manage/masters/technologies' : '/manage/centres';
+  return <Navigate to={to} replace />;
+}
 
 /* edp.sumago.ai: the student portal at /, the tracking panel at /manage. */
 export default function App() {
@@ -52,173 +68,214 @@ export default function App() {
             }
           />
           <Route path="/manage/login" element={<ManageLoginPage />} />
+          <Route path="/manage/home" element={<ManageHome />} />
+          <Route
+            path="/manage/no-access"
+            element={
+              <RequireManage>
+                <NoAccessPage />
+              </RequireManage>
+            }
+          />
+          <Route
+            path="/manage/overview"
+            element={
+              <RequirePermission superOnly>
+                <OverviewPage />
+              </RequirePermission>
+            }
+          />
           <Route
             path="/manage/dashboard"
             element={
-              <RequireManage>
+              <RequirePermission can={['dashboard.view']}>
                 <DashboardPage />
-              </RequireManage>
+              </RequirePermission>
             }
           />
           <Route
             path="/manage"
             element={
-              <RequireManage>
+              <RequirePermission can={['students.view']}>
                 <ManagePage />
-              </RequireManage>
+              </RequirePermission>
             }
           />
           <Route
             path="/manage/applicants/:id"
             element={
-              <RequireManage>
+              <RequirePermission can={['students.view', 'batches.view']}>
                 <ApplicantDetailPage />
-              </RequireManage>
+              </RequirePermission>
             }
           />
           <Route
             path="/manage/applicants/:id/edit"
             element={
-              <RequireManageAdmin viewerTo="/manage">
+              <RequirePermission can={['students.edit']}>
                 <EditFormPage />
-              </RequireManageAdmin>
+              </RequirePermission>
             }
           />
           <Route
             path="/manage/batches"
             element={
-              <RequireManage>
+              <RequirePermission can={['batches.view']}>
                 <BatchesPage />
-              </RequireManage>
+              </RequirePermission>
             }
           />
           <Route
             path="/manage/batches/:id"
             element={
-              <RequireManage>
+              <RequirePermission can={['batches.view']}>
                 <BatchDetailPage />
-              </RequireManage>
+              </RequirePermission>
             }
           />
-          <Route path="/manage/masters" element={<Navigate to="/manage/masters/lists" replace />} />
+          <Route path="/manage/masters" element={<MastersHome />} />
           <Route
             path="/manage/masters/lists/:kind?"
             element={
-              <RequireManage>
+              <RequirePermission can={['masters.view', 'masters.edit']}>
                 <ListsPage />
-              </RequireManage>
+              </RequirePermission>
             }
           />
           <Route
             path="/manage/masters/technologies"
             element={
-              <RequireManage>
+              <RequirePermission can={['technologies.view', 'technologies.edit', 'masters.view', 'masters.edit']}>
                 <TechnologiesPage />
-              </RequireManage>
+              </RequirePermission>
             }
           />
           <Route
             path="/manage/masters/documents"
             element={
-              <RequireManage>
+              <RequirePermission can={['masters.view', 'masters.edit']}>
                 <DocumentsMasterPage />
-              </RequireManage>
+              </RequirePermission>
             }
           />
           <Route
             path="/manage/masters/fields"
             element={
-              <RequireManage>
+              <RequirePermission can={['masters.view', 'masters.edit']}>
                 <FormFieldsPage />
-              </RequireManage>
+              </RequirePermission>
             }
           />
           <Route
             path="/manage/masters/states"
             element={
-              <RequireManage>
+              <RequirePermission can={['masters.view', 'masters.edit']}>
                 <StatesPage />
-              </RequireManage>
+              </RequirePermission>
             }
           />
           <Route
             path="/manage/masters/districts"
             element={
-              <RequireManage>
+              <RequirePermission can={['masters.view', 'masters.edit']}>
                 <DistrictsPage />
-              </RequireManage>
+              </RequirePermission>
             }
           />
           <Route
             path="/manage/masters/talukas"
             element={
-              <RequireManage>
+              <RequirePermission can={['masters.view', 'masters.edit']}>
                 <TalukasPage />
-              </RequireManage>
+              </RequirePermission>
             }
           />
           <Route
             path="/manage/centres"
             element={
-              <RequireManage>
+              <RequirePermission can={['centres.view', 'centres.edit']}>
                 <CentresPage />
-              </RequireManage>
+              </RequirePermission>
             }
           />
           <Route
             path="/manage/centres/new"
             element={
-              <RequireManageAdmin viewerTo="/manage/centres">
+              <RequirePermission can={['centres.edit']}>
                 <CentreFormPage />
-              </RequireManageAdmin>
+              </RequirePermission>
             }
           />
           <Route
             path="/manage/centres/:id"
             element={
-              <RequireManage>
+              <RequirePermission can={['centres.view', 'centres.edit']}>
                 <CentreDetailPage />
-              </RequireManage>
+              </RequirePermission>
             }
           />
           <Route
             path="/manage/centres/:id/edit"
             element={
-              <RequireManageAdmin viewerTo="/manage/centres">
+              <RequirePermission can={['centres.edit']}>
                 <CentreFormPage />
-              </RequireManageAdmin>
+              </RequirePermission>
             }
           />
           <Route
             path="/manage/users"
             element={
-              <RequireManageAdmin viewerTo="/manage">
+              <RequirePermission superOnly>
                 <UsersPage />
-              </RequireManageAdmin>
+              </RequirePermission>
             }
           />
           <Route
             path="/manage/users/new"
             element={
-              <RequireManageAdmin viewerTo="/manage">
+              <RequirePermission superOnly>
                 <UserFormPage />
-              </RequireManageAdmin>
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/manage/users/:id/edit"
+            element={
+              <RequirePermission superOnly>
+                <UserFormPage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/manage/roles"
+            element={
+              <RequirePermission superOnly>
+                <RolesPage />
+              </RequirePermission>
             }
           />
           <Route
             path="/manage/settings"
             element={
-              <RequireManage>
+              <RequirePermission can={['settings.view', 'settings.edit']}>
                 <SettingsPage />
-              </RequireManage>
+              </RequirePermission>
             }
           />
           <Route
             path="/manage/cms/:tab?"
             element={
-              <RequireManage>
+              <RequirePermission can={['cms.view', 'cms.edit']}>
                 <CmsPage />
-              </RequireManage>
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/manage/activity"
+            element={
+              <RequirePermission can={['activity.view']}>
+                <ActivityPage />
+              </RequirePermission>
             }
           />
           <Route path="*" element={<Navigate to="/" replace />} />

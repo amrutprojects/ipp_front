@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { NavLink, useParams } from 'react-router-dom';
 import { api } from '../../../api';
 import { Notice } from '../../../components/ui';
-import { useCanEdit } from '../../../session';
+import { useCan } from '../../../session';
 import type { MasterKind } from '../../../types';
 import { MastersShell } from '../ManageLayout';
 import MasterList from './MasterList';
@@ -14,7 +14,7 @@ import { messageOf, ViewOnlyNotice } from './shared';
  */
 export default function ListsPage() {
   const { kind } = useParams();
-  const canEdit = useCanEdit();
+  const canEdit = useCan('masters.edit');
   const [kinds, setKinds] = useState<MasterKind[] | null>(null);
   const [error, setError] = useState('');
 

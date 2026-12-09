@@ -5,6 +5,8 @@ export interface Account {
   last_name: string;
   email: string;
   mobile_number: string;
+  /* The centre chosen at registration (or later in the form). */
+  centre_id?: string | null;
   email_verified: boolean;
 }
 
@@ -182,13 +184,22 @@ export interface Options {
   lists?: Record<string, ListItem[]>;
   educational_statuses?: { code: string; name: string; name_mr?: string | null }[];
   technologies?: TechnologyOption[];
-  /* Only districts with a selection; any other district offers every technology. */
-  district_technologies?: Record<string, string[]>;
+  /* Only centres with a selection; any other centre offers every technology. */
+  centre_technologies?: Record<string, string[]>;
   /* Contact for queries, shown after submitting: set by the EDP admins on /manage/settings; message may hold {email} / {mobile}. */
   support?: { message: string; email: string | null; mobile: string | null };
   /* The congratulations dialog shown once the account is created, and the Help button's details; both from /manage/settings. */
   welcome?: WelcomeContent;
   help?: HelpContent;
+  /* Each centre's own support, welcome and help (only centres that saved theirs); the ones above are the defaults. */
+  centre_settings?: Record<string, CentreTexts>;
+}
+
+/* What a centre shows its students. */
+export interface CentreTexts {
+  support: { message: string; email: string | null; mobile: string | null };
+  welcome: WelcomeContent;
+  help: HelpContent;
 }
 
 /* The congratulations dialog the portal shows once the mobile OTP is verified and the account exists. */
@@ -644,11 +655,15 @@ export interface DistrictBatchSize {
   size: number;
 }
 /* GET / PUT /manage/settings/batch: the exact number of students of a new batch. */
+/* A centre's batch size (GET /manage/centres/:id/settings/batch). */
 export interface BatchSettings extends SavedMeta {
   size: number;
-  /* The districts whose batches have another size (absent from an older API). */
-  districts?: DistrictBatchSize[];
   /* Whether each student of a batch must have a district: the form requires it (absent from an older API: yes). */
+  district_required?: boolean;
+}
+/* The batch size of each of the user's centres (GET /manage/settings/batch-sizes). */
+export interface BatchSizes {
+  centres: { centre_id: string; name: string; size: number }[];
   district_required?: boolean;
 }
 /* GET /manage/link: the connection to Sarthi, where the officers decide, and the messages that are not sent. */
@@ -781,8 +796,11 @@ export interface MasterOption {
   in_use: boolean | number;
 }
 /* GET /manage/technologies/districts; all = every active technology (nothing selected). */
-export interface DistrictTechnologies {
-  district_id: string;
+/* The technologies a centre offers (GET /manage/technologies/centres). */
+export interface CentreTechnologies {
+  centre_id: string;
+  centre: string;
+  centre_code: string;
   district: string;
   all: boolean;
   codes: string[];
@@ -878,26 +896,128 @@ export interface Centre {
   updatedAt: string;
 }
 
-/* Tracking panel accounts: an ADMIN may change things; a VIEWER can only view and download. */
-export type ManageRole = 'ADMIN' | 'VIEWER';
-export const MANAGE_ROLE_LABEL: Record<ManageRole, string> = { ADMIN: 'Admin', VIEWER: 'Viewer' };
+/*
+ * What a panel user may do: module.action keys of the permission catalogue (GET /manage/permissions). The Super Admin has
+ * every one; users and roles are the Super Admin's alone.
+ */
+export type Permission =
+  | 'dashboard.view'
+  | 'students.view'
+  | 'students.export'
+  | 'students.edit'
+  | 'students.delete'
+  | 'documents.view'
+  | 'documents.verify'
+  | 'approval.approve'
+  | 'approval.return'
+  | 'followups.view'
+  | 'followups.create'
+  | 'batches.view'
+  | 'batches.create'
+  | 'batches.edit'
+  | 'batches.run'
+  | 'batches.export'
+  | 'batch_changes.manage'
+  | 'settings.view'
+  | 'settings.edit'
+  | 'technologies.view'
+  | 'technologies.edit'
+  | 'masters.view'
+  | 'masters.edit'
+  | 'centres.view'
+  | 'centres.edit'
+  | 'link.view'
+  | 'link.manage'
+  | 'cms.view'
+  | 'cms.edit'
+  | 'activity.view';
 
-/* The signed-in tracking panel account (GET /manage/me, the login answer). */
+export interface CentreRef {
+  id: string;
+  name: string;
+  code: string | null;
+}
+
+export interface RoleRef {
+  id: string;
+  name: string;
+  is_super: boolean;
+}
+
+/* The signed-in tracking panel account (GET /manage/me, the login answer). centres null = every centre. */
 export interface Admin {
   id: string;
   name: string;
   email: string;
-  role: ManageRole;
+  username: string;
+  role: RoleRef;
+  is_super: boolean;
+  permissions: Permission[];
+  centres: CentreRef[] | null;
+  all_centres: boolean;
 }
 
 /* A tracking panel account in Users (GET /manage/users). */
 export interface ManageUser {
   id: string;
   name: string;
+  username: string;
   email: string;
-  role: ManageRole;
+  mobile: string | null;
+  role: RoleRef;
+  all_centres: boolean;
+  centres: CentreRef[];
+  /* The user's own grants (allowed) and denials, over the role's permissions. */
+  permissions: { permission: Permission; allowed: boolean }[];
   is_active: boolean;
   last_login_at: string | null;
   created_at: string;
   updated_at?: string;
+}
+
+/* A role (GET /manage/roles). */
+export interface Role {
+  id: string;
+  name: string;
+  description: string | null;
+  is_super: boolean;
+  is_active: boolean;
+  permissions: Permission[];
+  users: number;
+  active_users: number;
+  created_at: string;
+  updated_at: string;
+}
+
+/* The permission catalogue by module (GET /manage/permissions). */
+export interface PermissionModule {
+  key: string;
+  label: string;
+  /* Only the data of the user's centres. */
+  centre_wise: boolean;
+  actions: { key: Permission; action: string; label: string }[];
+}
+
+/* One line of the activity log (GET /manage/activity). */
+export interface ActivityItem {
+  id: string;
+  at: string;
+  action: string;
+  resource: string;
+  resource_id: string | null;
+  user_id: string | null;
+  user_name: string | null;
+  username: string | null;
+  details: Record<string, unknown> | null;
+  ip: string | null;
+}
+
+/* The Super Admin's dashboard (GET /manage/overview). */
+export interface Overview {
+  centres: { total: number; active: number; inactive: number };
+  users: { total: number; active: number; inactive: number };
+  roles: { total: number; active: number };
+  users_by_role: { id: string; name: string; count: number }[];
+  students_by_centre: { id: string | null; name: string | null; code: string | null; count: number }[];
+  recent_activity: ActivityItem[];
 }

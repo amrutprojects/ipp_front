@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useId, useRef, useState } from 'react';
 import { useLang } from '../i18n';
-import type { HelpField } from '../types';
+import { textsOf } from '../centreTexts';
+import type { HelpContent, HelpField } from '../types';
 import { telHref } from './SupportMessage';
 import { useOptions } from './ui';
 
@@ -25,7 +26,7 @@ function HelpValue({ value }: { value: string }) {
  * here is hard-coded: each line is a name and its value (Contact Number, Email ID, …), up to HELP_FIELDS of them.
  * Nothing is shown while the options are loading, when an admin has switched the button off, or with no details set.
  */
-export function HelpButton() {
+export function HelpButton({ centreId, allCentres }: { centreId?: string | null; allCentres?: boolean } = {}) {
   const { T } = useLang();
   const options = useOptions();
   const [open, setOpen] = useState(false);
@@ -55,9 +56,27 @@ export function HelpButton() {
     };
   }, [open]);
 
-  const help = options?.help;
-  const fields: HelpField[] = (help?.fields ?? []).filter((f) => f?.label?.trim() && f?.value?.trim());
-  if (!help || help.enabled === false || !fields.length) return null;
+  /* The student's centre's; before a centre is known (allCentres), the defaults and every centre's own, each under its name. */
+  const help = options ? textsOf(options, centreId).help : undefined;
+  const usable = (h: HelpContent | undefined): HelpField[] =>
+    h && h.enabled !== false ? (h.fields ?? []).filter((f) => f?.label?.trim() && f?.value?.trim()) : [];
+  const fields = usable(help);
+  /* Centres with the same details are listed once, under all their names; details equal to the defaults are not repeated. */
+  const others: { name: string; fields: HelpField[] }[] = [];
+  if (allCentres && options) {
+    const key = (fs: HelpField[]) => JSON.stringify(fs.map((x) => [x.label.trim(), x.value.trim()]));
+    const seen = new Map<string, { names: string[]; fields: HelpField[] }>();
+    for (const c of options.centres ?? []) {
+      const own = usable(options.centre_settings?.[c.id]?.help);
+      if (!own.length || key(own) === key(fields)) continue;
+      const k = key(own);
+      const group = seen.get(k) ?? { names: [], fields: own };
+      group.names.push(c.name);
+      seen.set(k, group);
+    }
+    for (const g of seen.values()) others.push({ name: g.names.join(', '), fields: g.fields });
+  }
+  if (!help || (!fields.length && !others.length)) return null;
 
   const label = T('मदत', 'Help');
   return (
@@ -81,16 +100,33 @@ export function HelpButton() {
             </button>
           </div>
           {help.intro?.trim() ? <p className="help-intro">{help.intro}</p> : null}
-          <dl className="help-list">
-            {fields.map((f, i) => (
-              <Fragment key={`${f.label}-${i}`}>
-                <dt>{f.label}</dt>
-                <dd>
-                  <HelpValue value={f.value.trim()} />
-                </dd>
-              </Fragment>
-            ))}
-          </dl>
+          {fields.length ? (
+            <dl className="help-list">
+              {fields.map((f, i) => (
+                <Fragment key={`${f.label}-${i}`}>
+                  <dt>{f.label}</dt>
+                  <dd>
+                    <HelpValue value={f.value.trim()} />
+                  </dd>
+                </Fragment>
+              ))}
+            </dl>
+          ) : null}
+          {others.map((c) => (
+            <Fragment key={c.name}>
+              <h4 className="help-centre">{c.name}</h4>
+              <dl className="help-list">
+                {c.fields.map((f, i) => (
+                  <Fragment key={`${f.label}-${i}`}>
+                    <dt>{f.label}</dt>
+                    <dd>
+                      <HelpValue value={f.value.trim()} />
+                    </dd>
+                  </Fragment>
+                ))}
+              </dl>
+            </Fragment>
+          ))}
         </div>
       ) : null}
       <button

@@ -6,6 +6,7 @@ import CentreFormPage from '../src/pages/manage/CentreFormPage';
 import CentresPage from '../src/pages/manage/CentresPage';
 import { SessionProvider } from '../src/session';
 import type { Centre } from '../src/types';
+import { access } from './admins';
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
@@ -48,7 +49,7 @@ function mockApi(opts: { create?: (body: unknown) => Response } = {}) {
     const method = init?.method ?? 'GET';
     const body = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
     calls.push({ method, url, body, auth: (init?.headers as Record<string, string> | undefined)?.Authorization ?? null });
-    if (url.endsWith('/manage/me')) return json(200, { data: { id: 'm1', name: 'Program Admin', email: 'admin@example.com', role: 'ADMIN' } });
+    if (url.endsWith('/manage/me')) return json(200, { data: { id: 'm1', name: 'Program Admin', email: 'admin@example.com', ...access('ADMIN') } });
     if (url.includes('/manage/centres?') || (url.endsWith('/manage/centres') && method === 'GET'))
       return json(200, { data: [row], meta: { page: 1, limit: 25, total: 1, totalPages: 1 } });
     if (url.endsWith('/manage/centres') && method === 'POST') return opts.create ? opts.create(body) : json(201, { data: centre({ id: 'c2' }) });

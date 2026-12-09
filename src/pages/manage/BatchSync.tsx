@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { api } from '../../api';
 import { fmtDate } from '../../components/ui';
-import { useCanEdit } from '../../session';
+import { useCan } from '../../session';
 import type { Batch } from '../../types';
 
 /*
@@ -9,7 +9,7 @@ import type { Batch } from '../../types';
  * says why; an ADMIN account can have it tried again at once. Nothing from an older API.
  */
 export default function BatchSync({ batch, onRetried }: { batch: Batch; onRetried: () => void }) {
-  const canEdit = useCanEdit();
+  const canEdit = useCan('link.manage', 'batches.edit');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const sync = batch.sync;

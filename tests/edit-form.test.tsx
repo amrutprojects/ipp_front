@@ -1,8 +1,9 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import type { ApplicantDetail, FieldConfig, Form, ManageRole, Options, ViewField } from '../src/types';
+import type { ApplicantDetail, FieldConfig, Form, Options, ViewField } from '../src/types';
 import { DEFAULT_CHECKS } from './defaultChecks';
+import { access, type TestRole } from './admins';
 
 const ID = '11111111-1111-4111-8111-111111111111';
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -33,6 +34,7 @@ const FIELDS: FieldConfig[] = [
   config('disability_status', 1, 'Person with Disability', { order: 7 }),
   config('disability_type', 1, 'Type of Disability', { order: 8 }),
   config('x_hobby', 1, 'Hobby', { custom: true, required: false, order: 9 }),
+  config('centre_id', 2, 'Center Name', { type: 'DROPDOWN', order: 0 }),
   config('technology', 2, 'Technology', { type: 'DROPDOWN', options_kind: 'TECHNOLOGY' }),
   config('qualification_board', 2, 'College Name', { order: 1 }),
 ];
@@ -49,14 +51,17 @@ const OPTIONS: Options = {
     { id: 'pune', code: 'PUN', name: 'Pune' },
     { id: 'satara', code: 'SAT', name: 'Satara' },
   ],
-  centres: [],
+  centres: [
+    { id: 'cen1', code: 'PUN-01', name: 'Pune Centre', district_name: 'Pune' },
+    { id: 'cen2', code: 'SAT-01', name: 'Satara Centre', district_name: 'Satara' },
+  ],
   grading_types: [],
   cgpa_scales: [],
   qualification_classes: [],
   document_types: [],
   fields: FIELDS,
   lists: { RELIGION: [item('H', 'Hindu'), item('B', 'Buddhist')], TECHNOLOGY: [item('T01', 'Data Analytics'), item('T03', 'Web Design')] },
-  district_technologies: { satara: ['T03'] },
+  centre_technologies: { cen2: ['T03'] },
 };
 const VALUES: Record<string, string> = {
   first_name: 'Kavya',
@@ -69,6 +74,7 @@ const VALUES: Record<string, string> = {
   landmark: '',
   disability_status: 'No',
   disability_type: '',
+  centre_id: 'cen1',
   technology: 'T01',
   qualification_board: 'Sample College',
 };
@@ -115,7 +121,7 @@ const detail = (over: Partial<ApplicantDetail> = {}): ApplicantDetail => ({
 });
 
 interface Opts {
-  role?: ManageRole;
+  role?: TestRole;
   detail?: ApplicantDetail;
   put?: (body: unknown) => Response;
 }
@@ -127,7 +133,7 @@ function mockApi(opts: Opts = {}) {
     const method = init?.method ?? 'GET';
     const body: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
     calls.push({ method, url, body, raw: init?.body });
-    if (url.endsWith('/manage/me')) return json(200, { data: { id: 'm1', name: 'Program Auditor', email: 'a@example.com', role: opts.role ?? 'ADMIN' } });
+    if (url.endsWith('/manage/me')) return json(200, { data: { id: 'm1', name: 'Program Auditor', email: 'a@example.com', ...access(opts.role ?? 'ADMIN') } });
     if (url.endsWith('/edp/options')) return json(200, { data: OPTIONS });
     if (url.endsWith(`/manage/applicants/${ID}/form`) && method === 'PUT') return opts.put ? opts.put(body) : json(200, { data: current });
     if (url.endsWith(`/manage/applicants/${ID}/documents`) && method === 'POST') {
@@ -216,14 +222,17 @@ describe('Edit form (tracking panel)', () => {
     expect(puts(calls)).toEqual([{ data: { father_name: 'Suresh Jadhav', x_hobby: 'Reading and cricket' } }]);
   });
 
-  it("applies the form's own rules: checks, the technology of the new district, the disability details", async () => {
+  it("applies the form's own rules: checks, the technology of the new centre, the disability details", async () => {
     const calls = mockApi();
     await openForm();
     await userEvent.clear(screen.getByLabelText(/^First Name/));
     await userEvent.type(screen.getByLabelText(/^Aadhaar Number/), '123412341234');
     await userEvent.selectOptions(screen.getByLabelText(/^District/), 'satara');
+    /* The district does not decide the technologies; the centre does. */
+    expect(screen.getByLabelText(/^Technology/)).toHaveValue('T01');
+    await userEvent.selectOptions(screen.getByLabelText(/^Center Name/), 'cen2');
     expect(screen.getByLabelText(/^Technology/)).toHaveValue('');
-    expect(screen.getByText(/not offered in this district/)).toBeInTheDocument();
+    expect(screen.getByText(/not offered at this center/)).toBeInTheDocument();
     await userEvent.click(within(screen.getByRole('group', { name: /Person with Disability/ })).getByRole('radio', { name: 'Yes' }));
     await userEvent.click(screen.getByRole('button', { name: /Save changes/ }));
     expect(screen.getByText('First Name is required')).toBeInTheDocument();
@@ -241,7 +250,7 @@ describe('Edit form (tracking panel)', () => {
     await userEvent.click(screen.getByRole('button', { name: /Save changes/ }));
     await screen.findByText('Changes saved.');
     expect(puts(calls)).toEqual([
-      { data: { first_name: 'Kavita', district_id: 'satara', disability_status: 'Yes', disability_type: 'Visual', technology: 'T03' } },
+      { data: { first_name: 'Kavita', district_id: 'satara', centre_id: 'cen2', disability_status: 'Yes', disability_type: 'Visual', technology: 'T03' } },
     ]);
   });
 
@@ -299,8 +308,9 @@ describe('Edit form (tracking panel)', () => {
     a.unmount();
     vi.restoreAllMocks();
 
+    /* Without students.edit: sent to the first page of the account. */
     mockApi({ role: 'VIEWER' });
     await renderAt(`/manage/applicants/${ID}/edit`);
-    expect(await screen.findByRole('heading', { name: 'Student tracking' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
   });
 });

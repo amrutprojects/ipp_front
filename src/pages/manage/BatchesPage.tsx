@@ -8,7 +8,7 @@ import { batchDates, deliveryLabel } from './batchPlan';
 import { BatchRunCell } from './BatchRun';
 import BatchSync from './BatchSync';
 import { ManageShell } from './ManageLayout';
-import { useCanEdit } from '../../session';
+import { useCan } from '../../session';
 
 const LIMIT = 25;
 
@@ -33,7 +33,7 @@ export const batchPlaces = (b: Batch) =>
  * viewed, or its name, centre, dates, delivery mode and technology changed, here.
  */
 export default function BatchesPage() {
-  const canEdit = useCanEdit();
+  const canEdit = useCan('batches.run');
   const [rows, setRows] = useState<Batch[]>([]);
   const [meta, setMeta] = useState<(PageMeta & { size?: number }) | null>(null);
   const [search, setSearch] = useState('');
@@ -81,9 +81,7 @@ export default function BatchesPage() {
       <p className="hint" style={{ marginTop: -4 }}>
         To create a batch, select students in <Link to="/manage?application_stage=BATCH">Applicants (waiting for a batch)</Link> and choose
         Create batch.
-        {meta?.size
-          ? ` A batch has up to ${meta.size} student${meta.size === 1 ? '' : 's'} of one district, or the district's own size (Settings → Batch size); it starts only when it is complete.`
-          : ''}
+        {" A batch has the students of one centre and one district, up to the centre's batch size (Settings → Batch size); it starts only when it is complete."}
       </p>
       {error ? <Notice tone="error">{error}</Notice> : null}
       <div className="toolbar">

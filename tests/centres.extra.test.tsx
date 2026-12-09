@@ -2,7 +2,8 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import App from '../src/App';
-import type { Centre, ManageRole } from '../src/types';
+import type { Centre } from '../src/types';
+import { access, type TestRole } from './admins';
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 const NOTE = 'It is no longer offered. A center that students or batches use cannot be deleted; set it to Inactive instead.';
@@ -36,7 +37,7 @@ const centre = (over: Partial<Centre> = {}): Centre => ({
   ...over,
 });
 
-function mockApi(opts: { role?: ManageRole; remove?: (id: string) => Response | undefined; districts?: () => Response } = {}) {
+function mockApi(opts: { role?: TestRole; remove?: (id: string) => Response | undefined; districts?: () => Response } = {}) {
   let rows = [centre(), centre({ id: 'c2', name: 'Satara Centre', code: 'SAT-01', districtId: 'd2', districtName: 'Satara', talukaId: null, talukaName: null })];
   const calls: { method: string; path: string; query: URLSearchParams }[] = [];
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
@@ -44,7 +45,7 @@ function mockApi(opts: { role?: ManageRole; remove?: (id: string) => Response | 
     const path = url.pathname.replace(/^.*\/edp/, '');
     const method = init?.method ?? 'GET';
     calls.push({ method, path, query: url.searchParams });
-    if (path === '/manage/me') return json(200, { data: { id: 'm1', name: 'Program Admin', email: 'admin@example.com', role: opts.role ?? 'ADMIN' } });
+    if (path === '/manage/me') return json(200, { data: { id: 'm1', name: 'Program Admin', email: 'admin@example.com', ...access(opts.role ?? 'ADMIN') } });
     if (path === '/manage/districts')
       return (
         opts.districts?.() ??

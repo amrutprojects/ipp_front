@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../../../api';
 import { Field, Notice } from '../../../components/ui';
-import { useCanEdit } from '../../../session';
+import { useCan } from '../../../session';
 import type { DocumentKind, MasterDocument } from '../../../types';
 import { MastersShell } from '../ManageLayout';
 import { ConfirmDelete, DetailsDialog, FormDialog, InUse, messageOf, orderIssue, RowActions, StatusBadge, ViewOnlyNotice } from './shared';
@@ -85,7 +85,7 @@ function DocumentDialog({ row, onClose, onSaved }: { row: MasterDocument | null;
 
 /* Masters → Documents: what students upload in step 3, in order; required or optional, on or off. */
 export default function DocumentsMasterPage() {
-  const canEdit = useCanEdit();
+  const canEdit = useCan('masters.edit');
   const [rows, setRows] = useState<MasterDocument[] | null>(null);
   const [error, setError] = useState('');
   const [done, setDone] = useState('');

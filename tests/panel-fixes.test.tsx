@@ -5,6 +5,7 @@ import App from '../src/App';
 import ApplicationPage from '../src/pages/ApplicationPage';
 import { SessionProvider } from '../src/session';
 import type { Applicant, Application, Options } from '../src/types';
+import { access } from './admins';
 
 /*
  * The panel's list: a record approved by the Auditor cannot be deleted; the "Final Approved Students" card counts and lists
@@ -55,7 +56,7 @@ describe('The panel list', () => {
     const lists: string[] = [];
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = String(input);
-      if (url.endsWith('/manage/me')) return json(200, { data: { id: 'm1', name: 'Program Admin', email: 'admin@example.com', role: 'ADMIN' } });
+      if (url.endsWith('/manage/me')) return json(200, { data: { id: 'm1', name: 'Program Admin', email: 'admin@example.com', ...access('ADMIN') } });
       if (url.endsWith('/manage/summary'))
         return json(200, {
           data: {

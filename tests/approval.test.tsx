@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import ManagePage from '../src/pages/manage/ManagePage';
 import { SessionProvider } from '../src/session';
 import type { Applicant, Approval, StagePoint } from '../src/types';
+import { access, type TestRole } from './admins';
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
@@ -61,7 +62,7 @@ const ID = {
   unverified: '88888888-8888-4888-8888-888888888888',
 };
 
-function mockApi(role: 'ADMIN' | 'VIEWER' = 'ADMIN') {
+function mockApi(role: TestRole = 'ADMIN') {
   const approved = new Set<string>();
   const calls: { method: string; url: string; body?: unknown }[] = [];
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
@@ -69,7 +70,7 @@ function mockApi(role: 'ADMIN' | 'VIEWER' = 'ADMIN') {
     const method = init?.method ?? 'GET';
     const body: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
     calls.push({ method, url, body });
-    if (url.endsWith('/manage/me')) return json(200, { data: { id: 'm1', name: 'Program Auditor', email: 'a@example.com', role } });
+    if (url.endsWith('/manage/me')) return json(200, { data: { id: 'm1', name: 'Program Auditor', email: 'a@example.com', ...access(role) } });
     if (url.endsWith('/manage/summary'))
       return json(200, {
         data: {
@@ -81,7 +82,7 @@ function mockApi(role: 'ADMIN' | 'VIEWER' = 'ADMIN') {
         },
       });
     if (url.endsWith('/manage/filters')) return json(200, { data: { districts: [], categories: [], centres: [], stages: [] } });
-    if (url.endsWith('/manage/settings/batch')) return json(200, { data: { size: 30, updated_at: null, updated_by: null } });
+    if (url.endsWith('/manage/settings/batch-sizes')) return json(200, { data: { centres: [{ centre_id: 'c1', name: 'Pune Centre', size: 30 }] } });
     if (url.includes('/manage/applicants?')) {
       const rows = [
         base(ID.draft, 'Draft Student', {
@@ -417,7 +418,7 @@ describe('Tracking panel approval stages', () => {
     expect(await screen.findByText('1 form approved. Put it into a batch to send it to the Divisional Officer.')).toBeInTheDocument();
     expect(calls.find((c) => c.url.endsWith('/manage/applicants/approve-selected'))?.body).toEqual({ ids: [ID.submitted] });
     /* Approving does not put anyone into the selection for a batch. */
-    expect(screen.getByRole('button', { name: 'Create batch (0 of 30)' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Create batch (0)' })).toBeDisabled();
   });
 
   it('"Select every form" ticks the forms with the Auditor; the dialog tells the ones already in a batch apart', async () => {

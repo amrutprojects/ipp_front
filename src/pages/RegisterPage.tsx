@@ -3,14 +3,14 @@ import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { api, ApiError } from '../api';
 import { AuthLayout } from '../components/AuthLayout';
 import { CasteEligibility, EligibilityConfirmed, rememberConfirmation, rememberedConfirmation } from '../components/CasteEligibility';
-import { Field, Notice, PasswordInput } from '../components/ui';
+import { Field, Notice, PasswordInput, useOptions } from '../components/ui';
 import { serverMessage, toFailure, useLang, type Failure, type Pick } from '../i18n';
 import { useStudent } from '../session';
 import { rememberSignupPassword } from '../signup';
 import type { OtpTiming } from '../types';
 import { emailIssue, mobileIssue, nameIssue, passwordIssue } from '../validation';
 
-const EMPTY = { first_name: '', middle_name: '', last_name: '', email: '', mobile_number: '', password: '', confirm_password: '' };
+const EMPTY = { first_name: '', middle_name: '', last_name: '', email: '', mobile_number: '', centre_id: '', password: '', confirm_password: '' };
 type Values = typeof EMPTY;
 
 function check(v: Values, T: Pick): Record<string, string> {
@@ -21,6 +21,7 @@ function check(v: Values, T: Pick): Record<string, string> {
   set('last_name', nameIssue('Last name', v.last_name, 100, true, T, 'आडनाव'));
   set('email', emailIssue(v.email, T));
   set('mobile_number', mobileIssue(v.mobile_number, T));
+  if (!v.centre_id) e.centre_id = T('कृपया आपले केंद्र निवडा', 'Please select your center');
   set('password', passwordIssue(v.password, T));
   if (!v.confirm_password) e.confirm_password = T('कृपया पासवर्ड पुन्हा टाका', 'Please re-enter the password');
   else if (v.password !== v.confirm_password) e.confirm_password = T('पासवर्ड जुळत नाहीत', 'Passwords do not match');
@@ -38,6 +39,8 @@ export default function RegisterPage() {
   const [failure, setFailure] = useState<Failure | null>(null);
   const [busy, setBusy] = useState(false);
   const [eligible, setEligible] = useState(rememberedConfirmation);
+  /* Every active centre: the student registers at one; its technologies and contacts follow. */
+  const options = useOptions();
 
   if (user) return <Navigate to="/application" replace />;
   const errors = { ...(submitted ? check(v, T) : {}), ...serverFields };
@@ -144,6 +147,32 @@ export default function RegisterPage() {
             autoComplete: 'tel',
             hint: T('या मोबाईल क्रमांकावर OTP SMS ने पाठवला जाईल. १० अंकी क्रमांक टाका.', 'An OTP will be sent by SMS to this number. Enter a 10-digit number.'),
           })}
+          <Field
+            id="reg-centre_id"
+            label={T('केंद्र', 'Center')}
+            error={errors.centre_id}
+            required
+            hint={T(
+              'आपण ज्या केंद्रात प्रशिक्षण घेणार आहात ते निवडा. फॉर्ममधील तंत्रज्ञान या केंद्रानुसार दिसतील.',
+              'Choose the center you will train at. The technologies in the form depend on it.',
+            )}
+          >
+            <select
+              id="reg-centre_id"
+              className="inp"
+              value={v.centre_id}
+              onChange={(e) => set('centre_id')(e.target.value)}
+              aria-invalid={!!errors.centre_id || undefined}
+              disabled={!options}
+            >
+              <option value="">{options ? T('केंद्र निवडा', 'Select a center') : T('लोड होत आहे…', 'Loading…')}</option>
+              {(options?.centres ?? []).map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.district_name ? `${c.name} (${c.district_name})` : c.name}
+                </option>
+              ))}
+            </select>
+          </Field>
           <Field
             id="reg-password"
             label={T('पासवर्ड', 'Password')}

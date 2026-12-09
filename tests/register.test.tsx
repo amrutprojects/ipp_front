@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import RegisterPage from '../src/pages/RegisterPage';
@@ -29,6 +29,10 @@ const OPTIONS = {
     religions: [],
     tracks: [{ code: 'T01', name: 'Data Analytics & Business Intelligence' }],
     document_types: [{ id: 'd1', code: 'PHOTO', name: 'Photo', is_mandatory: true, barcode: null }],
+    centres: [
+      { id: 'cen1', code: 'PUN-01', name: 'Pune Centre', district_name: 'Pune' },
+      { id: 'cen2', code: 'SAT-01', name: 'Satara Centre', district_name: 'Satara' },
+    ],
   },
 };
 
@@ -55,6 +59,7 @@ describe('Create account', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Create account' }));
     expect(screen.getByText('Passwords do not match')).toBeInTheDocument();
     expect(screen.getByText('First name is required')).toBeInTheDocument();
+    expect(screen.getByText('Please select your center')).toBeInTheDocument();
     /* Only the documents list was fetched; nothing was submitted. */
     expect(fetchSpy.mock.calls.every(([url]) => String(url).endsWith('/edp/options'))).toBe(true);
   });
@@ -74,6 +79,7 @@ describe('Create account', () => {
     await userEvent.type(screen.getByLabelText(/^Last Name/), 'Jadhav');
     await userEvent.type(screen.getByLabelText(/^Email ID/), 'kavya@example.com');
     await userEvent.type(screen.getByLabelText(/^Mobile Number/), '9765412345');
+    await userEvent.selectOptions(await screen.findByLabelText(/^Center/), 'cen2');
     await userEvent.type(screen.getByLabelText(/^Password/), 'abcdefg1');
     await userEvent.type(screen.getByLabelText(/Re-enter Password/), 'abcdefg1');
     await userEvent.click(screen.getByRole('button', { name: 'Create account' }));
@@ -85,7 +91,12 @@ describe('Create account', () => {
     expect(screen.getByRole('button', { name: /^Resend OTP in (2:00|1:5\d)$/ })).toBeDisabled();
     expect(screen.getByText(/A new OTP can be requested once this one expires/)).toBeInTheDocument();
     const sent = fetchSpy.mock.calls.find(([url]) => String(url).endsWith('/auth/register'))!;
-    expect(JSON.parse(String((sent[1] as RequestInit).body))).toMatchObject({ first_name: 'Kavya', email: 'kavya@example.com', confirm_password: 'abcdefg1' });
+    expect(JSON.parse(String((sent[1] as RequestInit).body))).toMatchObject({
+      first_name: 'Kavya',
+      email: 'kavya@example.com',
+      centre_id: 'cen2',
+      confirm_password: 'abcdefg1',
+    });
     /* Straight after the sign-up the page has the server's timing: it does not ask for it again. */
     expect(fetchSpy.mock.calls.some(([url]) => String(url).endsWith('/auth/otp-status'))).toBe(false);
     /* The password chosen here goes with the OTP; the page does not ask for it. */
@@ -94,6 +105,33 @@ describe('Create account', () => {
     await userEvent.click(screen.getByRole('button', { name: /Verify/ }));
     const verified = fetchSpy.mock.calls.find(([url]) => String(url).endsWith('/auth/verify-otp'))!;
     expect(JSON.parse(String((verified[1] as RequestInit).body))).toEqual({ email: 'kavya@example.com', otp: '123456', password: 'abcdefg1' });
+  });
+
+  it('asks for a centre from the options: required, and nothing is sent without one', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(json(200, OPTIONS));
+    renderAt('/register');
+    const centre = screen.getByLabelText(/^Center/);
+    expect(centre).toHaveAttribute('id', 'reg-centre_id');
+    expect(centre).toHaveAttribute('aria-required', 'true');
+    await waitFor(() => expect(centre).toBeEnabled());
+    expect([...(centre as HTMLSelectElement).options].map((o) => [o.value, o.text])).toEqual([
+      ['', 'Select a center'],
+      ['cen1', 'Pune Centre (Pune)'],
+      ['cen2', 'Satara Centre (Satara)'],
+    ]);
+    await userEvent.type(screen.getByLabelText(/^First Name/), 'Kavya');
+    await userEvent.type(screen.getByLabelText(/^Last Name/), 'Jadhav');
+    await userEvent.type(screen.getByLabelText(/^Email ID/), 'kavya@example.com');
+    await userEvent.type(screen.getByLabelText(/^Mobile Number/), '9765412345');
+    await userEvent.type(screen.getByLabelText(/^Password/), 'abcdefg1');
+    await userEvent.type(screen.getByLabelText(/Re-enter Password/), 'abcdefg1');
+    await userEvent.click(screen.getByRole('button', { name: 'Create account' }));
+    expect(screen.getByText('Please select your center')).toBeInTheDocument();
+    expect(centre).toHaveAttribute('aria-invalid', 'true');
+    expect(fetchSpy.mock.calls.some(([url]) => String(url).endsWith('/auth/register'))).toBe(false);
+    /* Chosen: the error goes. */
+    await userEvent.selectOptions(centre, 'cen1');
+    expect(screen.queryByText('Please select your center')).not.toBeInTheDocument();
   });
 
   it('shows "Incorrect OTP" for a wrong code', async () => {

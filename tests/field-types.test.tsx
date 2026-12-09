@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { buildModel, viewRows } from '../src/form';
 import type { ApplicantDetail, Application, FieldConfig, FieldType, FieldValidation, Form, Options, ViewField } from '../src/types';
+import { access } from './admins';
 
 /* The types of the own fields and their validation in the student's form, its preview, the submitted form and the Edit form. */
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -115,7 +116,7 @@ function mockApi(start: Application, opts: Opts = {}) {
     const body = typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined;
     calls.push({ method, path, body });
     if (path === '/me') return json(200, { data: { id: 'a1', first_name: 'Asha', last_name: 'Kulkarni', email: 'asha@example.com' } });
-    if (path === '/manage/me') return json(200, { data: { id: 'm1', name: 'Program Auditor', email: 'a@example.com', role: 'ADMIN' } });
+    if (path === '/manage/me') return json(200, { data: { id: 'm1', name: 'Program Auditor', email: 'a@example.com', ...access('ADMIN') } });
     if (path === '/options') return json(200, { data: opts.options ?? OPTIONS });
     if (path === '/application' && method === 'GET') return json(200, { data: app });
     if (path.startsWith('/application/steps/') && method === 'PUT') {

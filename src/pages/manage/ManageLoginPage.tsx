@@ -23,8 +23,8 @@ export default function ManageLoginPage() {
   const [failure, setFailure] = useState<Failure | 'missing' | null>(null);
   const [busy, setBusy] = useState(false);
 
-  /* A signed-in user starts on the dashboard. */
-  if (user) return <Navigate to="/manage/dashboard" replace />;
+  /* A signed-in user starts on their first page. */
+  if (user) return <Navigate to="/manage/home" replace />;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -32,9 +32,9 @@ export default function ManageLoginPage() {
     if (!email.trim() || !password) return setFailure('missing');
     setBusy(true);
     try {
-      const { data } = await api<ManageSession>('/manage/auth/login', { method: 'POST', body: { email, password } });
+      const { data } = await api<ManageSession>('/manage/auth/login', { method: 'POST', body: { login: email, password } });
       signIn(data.token, data.admin);
-      navigate('/manage/dashboard', { replace: true });
+      navigate('/manage/home', { replace: true });
     } catch (err) {
       setFailure(toFailure(err, 'LOGIN_FAILED'));
     } finally {
@@ -54,12 +54,12 @@ export default function ManageLoginPage() {
       <form onSubmit={submit} noValidate>
         {failure ? (
           <Notice tone="error">
-            {failure === 'missing' ? T('ईमेल आयडी आणि पासवर्ड आवश्यक आहेत.', 'Email ID and password are required.') : serverMessage(T, failure)}
+            {failure === 'missing' ? T('ईमेल आयडी / युजरनेम आणि पासवर्ड आवश्यक आहेत.', 'Email ID or username and password are required.') : serverMessage(T, failure)}
           </Notice>
         ) : null}
         <div className="grid one">
-          <Field id="m-email" label={T('ईमेल आयडी', 'Email ID')}>
-            <input id="m-email" className="inp" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus />
+          <Field id="m-email" label={T('ईमेल आयडी किंवा युजरनेम', 'Email ID or username')}>
+            <input id="m-email" className="inp" type="text" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus />
           </Field>
           <Field id="m-password" label={T('पासवर्ड', 'Password')}>
             <PasswordInput id="m-password" value={password} onChange={setPassword} autoComplete="current-password" />

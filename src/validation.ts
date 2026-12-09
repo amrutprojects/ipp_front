@@ -646,23 +646,36 @@ export function centreIssues(f: CentreForm): Record<string, string> {
   return e;
 }
 
-/* Add user (tracking panel): the same rules as POST /manage/users. */
+/* Add / edit user (tracking panel): the same rules as POST and PATCH /manage/users. password null = not asked (edit). */
 export interface ManageUserForm {
   name: string;
+  username: string;
   email: string;
-  password: string;
-  role: 'ADMIN' | 'VIEWER';
+  mobile: string;
+  password: string | null;
+  role_id: string;
+  all_centres: boolean;
+  centre_ids: string[];
 }
-export function manageUserIssues(f: ManageUserForm): Record<string, string> {
+export const USERNAME_RE = /^[a-z0-9._-]{3,60}$/;
+export function manageUserIssues(f: ManageUserForm, superRole: boolean): Record<string, string> {
   const e: Record<string, string> = {};
   const name = f.name.trim();
   if (!name) e.name = 'Name is required';
   else if (name.length < 2 || name.length > 150) e.name = 'Name must be 2–150 characters';
+  const username = f.username.trim().toLowerCase();
+  if (!username) e.username = 'Username is required';
+  else if (!USERNAME_RE.test(username)) e.username = 'Username must be 3–60 characters: letters, digits, dot, dash or underscore';
   const email = emailIssue(f.email);
   if (email) e.email = email;
-  const password = passwordIssue(f.password);
-  if (password) e.password = password;
-  if (f.role !== 'ADMIN' && f.role !== 'VIEWER') e.role = 'Choose a role';
+  const mobile = f.mobile.replace(/\s+/g, '');
+  if (mobile && !/^[6-9]\d{9}$/.test(mobile)) e.mobile = 'Mobile number must be a 10-digit Indian number starting 6–9';
+  if (f.password !== null) {
+    const password = passwordIssue(f.password);
+    if (password) e.password = password;
+  }
+  if (!f.role_id) e.role_id = 'Choose a role';
+  if (!superRole && !f.all_centres && !f.centre_ids.length) e.centre_ids = 'Select at least one centre, or all centres';
   return e;
 }
 

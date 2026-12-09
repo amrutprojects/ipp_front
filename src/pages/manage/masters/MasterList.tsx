@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, type PageMeta } from '../../../api';
 import { Field, Notice } from '../../../components/ui';
-import { useCanEdit } from '../../../session';
+import { useCan } from '../../../session';
 import { FOLLOW_UP_KIND, type MasterOption } from '../../../types';
 import { ConfirmDelete, DetailsDialog, FormDialog, InUse, messageOf, orderIssue, RowActions, StatusBadge } from './shared';
 
@@ -92,7 +92,7 @@ export default function MasterList({
   showCode?: boolean;
   onChanged?: () => void;
 }) {
-  const canEdit = useCanEdit();
+  const canEdit = useCan('masters.edit');
   const path = `/manage/masters/${encodeURIComponent(kind)}`;
   /* The follow-up statuses are chosen in a student's follow-up, not on the form. */
   const followUps = kind === FOLLOW_UP_KIND;

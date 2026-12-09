@@ -95,8 +95,8 @@ export function AuthLayout({ children, wide, panel = 'student' }: { children: Re
         </div>
       </aside>
 
-      {/* Whom to contact, on every screen a student sees; set in the tracking panel, which does not need it itself. */}
-      {panel === 'student' ? <HelpButton /> : null}
+      {/* Whom to contact, on every screen a student sees before signing in (no centre known yet: every centre's details); set in the tracking panel, which does not need it itself. */}
+      {panel === 'student' ? <HelpButton allCentres /> : null}
     </div>
   );
 }

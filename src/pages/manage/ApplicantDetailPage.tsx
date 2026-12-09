@@ -21,7 +21,7 @@ import { RejectButton, ReturnsCard, useReturns } from './ReturnToCandidate';
 import FollowUpDialog from './FollowUpDialog';
 import { ManageShell } from './ManageLayout';
 import { BatchTransfersCard, StudentActions } from './StudentBatchActions';
-import { useCanEdit } from '../../session';
+import { useCan } from '../../session';
 
 /* The cards of the form, whichever step a field is asked in. */
 const ADDRESS = new Set(['current_address', 'permanent_address', 'landmark', 'district_id', 'taluka', 'pin_code']);
@@ -201,7 +201,12 @@ export default function ApplicantDetailPage() {
   const [following, setFollowing] = useState(false);
   /* Goes up after the history is cleared or the batch changed: the batch transfers are loaded again. */
   const [changes, setChanges] = useState(0);
-  const canEdit = useCanEdit();
+  const canEditForm = useCan('students.edit');
+  const canApprove = useCan('approval.approve');
+  const canReturn = useCan('approval.return');
+  const canVerify = useCan('documents.verify');
+  const canManageChanges = useCan('batch_changes.manage');
+  const canFollowUp = useCan('followups.create');
 
   useEffect(() => {
     let live = true;
@@ -299,8 +304,8 @@ export default function ApplicantDetailPage() {
   const rows = viewRows(detail.view_fields ?? fallbackView(form, d, detail.aadhaar_masked), 'en').map((r) =>
     r.text ? r : { ...r, text: r.key === 'email' ? account.email : r.key === 'mobile_number' ? account.mobile_number : '' },
   );
-  /* The latest clear of the approval history (ADMIN only: the API leaves it out for a VIEWER, and it is not shown to one). */
-  const lastClear = canEdit
+  /* The latest clear of the approval history (batch_changes.manage only: the API leaves it out otherwise). */
+  const lastClear = canManageChanges
     ? (detail.history_clears ?? []).reduce<HistoryClear | null>((a, c) => (!a || Date.parse(c.at) > Date.parse(a.at) ? c : a), null)
     : null;
   const rejection = detail.active_rejection ?? null;
@@ -322,12 +327,12 @@ export default function ApplicantDetailPage() {
           <h2 style={{ margin: 0 }}>{name}</h2>
           <span className={`badge ${stage}`}>{STAGE_LABEL[stage]}</span>
           <span className="spacer" />
-          {canEdit && detail.can_edit ? (
+          {canEditForm && detail.can_edit ? (
             <Link className="btn ghost sm" to={`/manage/applicants/${encodeURIComponent(account.id)}/edit`}>
               Edit form
             </Link>
           ) : null}
-          {canEdit && withAuditor ? (
+          {canApprove && withAuditor ? (
             <button
               type="button"
               className={allVerified ? 'btn sm' : 'btn sm locked'}
@@ -341,7 +346,7 @@ export default function ApplicantDetailPage() {
               Approve
             </button>
           ) : null}
-          {canEdit && withAuditor ? (
+          {canReturn && withAuditor ? (
             <RejectButton
               id={account.id}
               name={account.name || name}
@@ -354,7 +359,7 @@ export default function ApplicantDetailPage() {
             />
           ) : null}
         </div>
-        {canEdit && withAuditor && !allVerified ? (
+        {canApprove && withAuditor && !allVerified ? (
           <p className="approve-why" id="approve-why">
             {uploaded.length
               ? `First verify all documents, then approve (${verified.length} of ${uploaded.length} verified).`
@@ -393,7 +398,7 @@ export default function ApplicantDetailPage() {
       {submitted ? <ReturnsCard returns={returns.data} /> : null}
       {submitted ? (
         <Card title="Approval history">
-          {canEdit && detail.approval?.actions ? (
+          {canManageChanges && detail.approval?.actions ? (
             <div className="row-actions" style={{ marginBottom: 10 }}>
               <StudentActions
                 id={account.id}
@@ -421,7 +426,7 @@ export default function ApplicantDetailPage() {
           <ApprovalHistory events={detail.history ?? []} />
         </Card>
       ) : null}
-      {submitted && canEdit ? <BatchTransfersCard id={account.id} version={changes} /> : null}
+      {submitted && canManageChanges ? <BatchTransfersCard id={account.id} version={changes} /> : null}
       {submitted && detail.edits?.length ? (
         <Card title="Changes">
           <Changes edits={detail.edits} />
@@ -501,7 +506,7 @@ export default function ApplicantDetailPage() {
                         <DocumentCheckCell
                           accountId={account.id}
                           doc={doc}
-                          editable={canEdit && detail.approval?.stage !== 'APPROVED'}
+                          editable={(canVerify || canEditForm) && detail.approval?.stage !== 'APPROVED'}
                           onSaved={(saved) =>
                             setDetail((cur) =>
                               cur?.account.id === account.id
@@ -565,7 +570,7 @@ export default function ApplicantDetailPage() {
         <p className="hint mt8">* Mandatory.</p>
       </Card>
       <Card title="Follow-ups">
-        {canEdit ? (
+        {canFollowUp ? (
           <div className="row">
             <span className="spacer" />
             <button type="button" className="btn sm" onClick={() => setFollowing(true)}>
@@ -598,7 +603,7 @@ export default function ApplicantDetailPage() {
           </div>
         )}
       </Card>
-      {approving && canEdit ? (
+      {approving && canApprove ? (
         <ApproveDialog
           target={{ kind: 'one', applicant }}
           onClose={() => setApproving(false)}
@@ -609,7 +614,7 @@ export default function ApplicantDetailPage() {
           }}
         />
       ) : null}
-      {following && canEdit ? <FollowUpDialog applicant={applicant} onClose={() => setFollowing(false)} onSaved={loadHistory} /> : null}
+      {following && canFollowUp ? <FollowUpDialog applicant={applicant} onClose={() => setFollowing(false)} onSaved={loadHistory} /> : null}
     </ManageShell>
   );
 }

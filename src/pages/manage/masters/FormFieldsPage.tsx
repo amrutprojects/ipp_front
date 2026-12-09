@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../../../api';
 import { Field, Notice } from '../../../components/ui';
 import { hasChoices } from '../../../form';
-import { useCanEdit } from '../../../session';
+import { useCan } from '../../../session';
 import type { FieldType, MasterField } from '../../../types';
 import { MastersShell } from '../ManageLayout';
 import { checksText } from './fieldChecks';
@@ -353,7 +353,7 @@ function EditFieldDialog({
 
 /* Masters → Form fields: what the form asks, by step, and under which names. */
 export default function FormFieldsPage() {
-  const canEdit = useCanEdit();
+  const canEdit = useCan('masters.edit');
   const [rows, setRows] = useState<MasterField[] | null>(null);
   const [error, setError] = useState('');
   const [done, setDone] = useState('');

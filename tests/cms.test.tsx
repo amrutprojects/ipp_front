@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import App from '../src/App';
 import type { CmsCourse, CmsFaq, Doc } from '../src/pages/manage/cms/cmsTypes';
-import type { ManageRole } from '../src/types';
+import { access, type TestRole } from './admins';
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
@@ -44,7 +44,7 @@ const FAQS: CmsFaq[] = [
 const PORTAL_LINKS = { register_url: 'https://testipp.example.test/register', login_url: 'https://testipp.example.test/login' };
 
 interface Opts {
-  role?: ManageRole;
+  role?: TestRole;
   write?: (method: string, path: string, body: unknown) => Response | undefined;
 }
 function mockApi(opts: Opts = {}) {
@@ -55,7 +55,7 @@ function mockApi(opts: Opts = {}) {
     const method = init?.method ?? 'GET';
     const body: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
     calls.push({ method, path, body });
-    if (path === '/manage/me') return json(200, { data: { id: 'm1', name: 'Program Auditor', email: 'a@example.com', role: opts.role ?? 'ADMIN' } });
+    if (path === '/manage/me') return json(200, { data: { id: 'm1', name: 'Program Auditor', email: 'a@example.com', ...access(opts.role ?? 'ADMIN') } });
     if (method !== 'GET') {
       const answer = opts.write?.(method, path, body);
       if (answer) return answer;

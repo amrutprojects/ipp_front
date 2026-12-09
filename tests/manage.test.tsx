@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import ManagePage from '../src/pages/manage/ManagePage';
 import { SessionProvider } from '../src/session';
 import type { Applicant, FollowUp } from '../src/types';
+import { access } from './admins';
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
@@ -55,7 +56,7 @@ function mockApi() {
     const method = init?.method ?? 'GET';
     const body = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
     calls.push({ method, url, body });
-    if (url.endsWith('/manage/me')) return json(200, { data: { id: 'm1', name: 'Program Admin', email: 'admin@example.com', role: 'ADMIN' } });
+    if (url.endsWith('/manage/me')) return json(200, { data: { id: 'm1', name: 'Program Admin', email: 'admin@example.com', ...access('ADMIN') } });
     if (url.endsWith('/manage/summary'))
       return json(200, {
         data: {
@@ -66,7 +67,7 @@ function mockApi() {
         },
       });
     if (url.endsWith('/manage/filters')) return json(200, { data: { districts: [], categories: [], centres: [], stages: [] } });
-    if (url.endsWith('/manage/settings/batch')) return json(200, { data: { size: 2, updated_at: null, updated_by: null } });
+    if (url.endsWith('/manage/settings/batch-sizes')) return json(200, { data: { centres: [{ centre_id: 'c1', name: 'Pune Centre', size: 2 }] } });
     if (url.endsWith('/manage/follow-up-statuses')) return json(200, { data: STATUSES });
     if (url.includes('/manage/applicants?') || url.endsWith('/manage/applicants'))
       return json(200, { data: [student({ follow_up: history[0] ?? null })], meta: { page: 1, limit: 25, total: 1, totalPages: 1 } });
@@ -153,11 +154,11 @@ describe('Tracking panel follow-ups: review fixes', () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = String(input);
       calls.push(url);
-      if (url.endsWith('/manage/me')) return json(200, { data: { id: 'm1', name: 'Program Admin', email: 'a@example.com', role: 'ADMIN' } });
+      if (url.endsWith('/manage/me')) return json(200, { data: { id: 'm1', name: 'Program Admin', email: 'a@example.com', ...access('ADMIN') } });
       if (url.endsWith('/manage/summary'))
         return json(200, { data: { total: 1, counts: {}, stages: [], follow_ups: { NONE: 0, PENDING: 0, CALLED: 1, SECOND_CALL: 0, FORM_FILLED: 0 } } });
       if (url.endsWith('/manage/filters')) return json(200, { data: { districts: [], categories: [], centres: [], stages: [] } });
-      if (url.endsWith('/manage/settings/batch')) return json(200, { data: { size: 2, updated_at: null, updated_by: null } });
+      if (url.endsWith('/manage/settings/batch-sizes')) return json(200, { data: { centres: [{ centre_id: 'c1', name: 'Pune Centre', size: 2 }] } });
       if (url.endsWith('/manage/follow-up-statuses'))
         return opts.statuses ? json(200, { data: opts.statuses }) : json(500, { message: 'Server error' });
       if (url.includes('/manage/applicants?')) return json(200, opts.list(Number(new URL(url, 'http://x').searchParams.get('page'))));

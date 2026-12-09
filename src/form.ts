@@ -208,10 +208,10 @@ export interface FormModel {
   said: (key: string, message: string) => string;
 }
 
-/* The technologies a student of this district may choose: the district's selection, else every active technology. */
-function technologyChoices(o: Options, lang: Lang, districtId: string): Choice[] | null {
+/* The technologies a student of this centre may choose: the centre's selection, else every active technology. */
+function technologyChoices(o: Options, lang: Lang, centreId: string): Choice[] | null {
   const all = listChoices('TECHNOLOGY', o, lang);
-  const codes = districtId ? o.district_technologies?.[districtId] : undefined;
+  const codes = centreId ? o.centre_technologies?.[centreId] : undefined;
   return all && codes?.length ? all.filter((t) => codes.includes(t.value)) : all;
 }
 
@@ -261,7 +261,7 @@ export function buildModel(options: Options, lang: Lang): FormModel {
       case 'centre_id':
         return options.centres?.map((c) => ({ value: c.id, label: c.district_name ? `${c.name} (${c.district_name})` : c.name })) ?? null;
       case 'technology':
-        return technologyChoices(options, lang, form.district_id ?? '');
+        return technologyChoices(options, lang, form.centre_id ?? '');
       case 'disability_status':
         return yesNo();
       case 'cgpa_scale':
@@ -285,7 +285,7 @@ export function buildModel(options: Options, lang: Lang): FormModel {
     if (key === 'aadhaar_number') return groupedAadhaar(v);
     if (key === 'score' && !byKey.get(key)?.plain) return scoreText(v, form.grading_type ?? '', form.cgpa_scale ?? '');
     if (key === 'cgpa_scale') return v;
-    /* Also a technology the district no longer offers. */
+    /* Also a technology the centre no longer offers. */
     const list = key === 'technology' ? listChoices('TECHNOLOGY', options, lang) : choices(key, form);
     const type = byKey.get(key)?.type;
     if (type === 'CHECKBOXES') return chosen(v)?.map((x) => list?.find((c) => c.value === x)?.label ?? x).join(', ') ?? v;

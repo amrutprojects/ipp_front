@@ -29,32 +29,33 @@ export const choseOther = (picks: BatchPick[], centre: { id: string; name: strin
 };
 
 /*
- * What a batch must be: at least one student and at most the size of its district (its own, else `size`; null = not loaded),
- * all of one district (or without one, if not required). With fewer it has free places, and it starts only when complete.
+ * What a batch must be: at least one student and at most the batch size of its centre (Settings → Batch size, per centre;
+ * null = not loaded), all of one centre (centres decide their own batches) and of one district (or without one, if not
+ * required). With fewer it has free places, and it starts only when complete.
  */
 export interface BatchRules {
+  /* null = the sizes are not loaded. */
   size: number | null;
-  /* The districts with a size of their own, by id. */
+  /* The size of a new batch at each of the user's centres, by id. */
   sizes: Record<string, number>;
   districtRequired: boolean;
 }
 
-const districtOf = (picks: Pick<BatchPick, 'district_id'>[]) => picks.find((p) => p.district_id)?.district_id ?? null;
+const centreOf = (picks: Pick<BatchPick, 'centre_id'>[]) => picks.find((p) => p.centre_id)?.centre_id ?? null;
 /* The district of the picks; null = none of them has one. */
 export const pickedDistrict = (picks: BatchPick[]): string | null => picks.find((p) => p.district_id)?.district ?? null;
-/* How many students a batch of these must have: the size of their district, the default before one is known. */
-export function sizeFor(picks: Pick<BatchPick, 'district_id'>[], { size, sizes }: Pick<BatchRules, 'size' | 'sizes'>): number | null {
-  const district = districtOf(picks);
-  return size === null ? null : ((district ? sizes[district] : undefined) ?? size);
+/* The centre of the picks (name); null = none yet. */
+export const pickedCentre = (picks: BatchPick[]): string | null => picks.find((p) => p.centre_id)?.centre ?? null;
+/* How many students a batch of these must have: the size of their centre (null = not loaded, or not a centre of the user). */
+export function sizeFor(picks: Pick<BatchPick, 'centre_id'>[], { size, sizes }: Pick<BatchRules, 'size' | 'sizes'>): number | null {
+  const centre = centreOf(picks);
+  if (size === null || !centre) return null;
+  return sizes[centre] ?? null;
 }
 
-/*
- * Whether these can make a batch: one at least, never more than its size. Students without a district only: their centre's
- * district decides (in the dialog), so up to the largest size there is will do here.
- */
-const anySize = ({ size, sizes }: Pick<BatchRules, 'size' | 'sizes'>) => (size === null ? [] : [size, ...Object.values(sizes)]);
+/* Whether these can make a batch: one at least, all of one centre, never more than its size. */
 export const isBatch = (picks: BatchPick[], rules: BatchRules): boolean =>
-  picks.length > 0 && picks.length <= (districtOf(picks) ? (sizeFor(picks, rules) ?? 0) : Math.max(0, ...anySize(rules)));
+  picks.length > 0 && picks.length <= (sizeFor(picks, rules) ?? 0);
 
 /*
  * Why a student who waits for a batch cannot be ticked now; null = can be (or is). `show` = said in the row, not only on the
@@ -62,8 +63,11 @@ export const isBatch = (picks: BatchPick[], rules: BatchRules): boolean =>
  */
 export function pickBlocked(r: Applicant, picks: BatchPick[], rules: BatchRules): { reason: string; show: boolean } | null {
   if (picks.some((p) => p.id === r.id)) return null;
-  const size = districtOf([...picks, r]) ? sizeFor([...picks, r], rules) : rules.size === null ? null : Math.max(...anySize(rules));
-  if (size === null) return { reason: 'The batch size is not loaded', show: false };
+  if (rules.size === null) return { reason: 'The batch size is not loaded', show: false };
+  if (!r.centre_id) return { reason: 'The student has no centre', show: true };
+  if (picks.some((p) => p.centre_id !== r.centre_id)) return { reason: `A batch has one centre: ${pickedCentre(picks)}`, show: true };
+  const size = sizeFor([...picks, { centre_id: r.centre_id ?? null }], rules);
+  if (size === null) return { reason: 'Not a centre of yours', show: true };
   if (!r.district_id && rules.districtRequired) return { reason: 'The form has no district', show: true };
   if (r.district_id && picks.some((p) => p.district_id && p.district_id !== r.district_id))
     return { reason: `A batch has one district: ${pickedDistrict(picks)}`, show: true };
@@ -71,7 +75,7 @@ export function pickBlocked(r: Applicant, picks: BatchPick[], rules: BatchRules)
   return null;
 }
 
-/* The picks with every student of these rows who can be added, in order (the first one's district, up to the batch size). */
+/* The picks with every student of these rows who can be added, in order (the first one's centre, up to the batch size). */
 export function addPicks(rows: Applicant[], picks: BatchPick[], rules: BatchRules): BatchPick[] {
   return rows.reduce(
     (all, r) => (r.can_batch && !all.some((p) => p.id === r.id) && !pickBlocked(r, all, rules) ? [...all, toPick(r)] : all),

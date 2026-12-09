@@ -123,7 +123,7 @@ export default function DashboardPage() {
   return (
     <ManageShell wide>
       <div className="dash-page">
-        <h2 className="dash-title">Auditor Dashboard</h2>
+        <h2 className="dash-title">Dashboard</h2>
         <p className="sub dash-sub">
           The students by stage and by what their forms say. Click a figure to open those students in Student tracking.
         </p>

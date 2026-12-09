@@ -2422,7 +2422,7 @@ a.btn {
 }
 
 /*
- * Auditor dashboard (/manage/dashboard, pages/manage/DashboardPage.tsx): the stage tiles of Student tracking, then one
+ * Dashboard (/manage/dashboard, pages/manage/DashboardPage.tsx): the stage tiles of Student tracking, then one
  * card per filter (District, Category, Technology, Centre, Stage of application, Documents, Final verification), each
  * value a link to those students with its share of all students. Sized so that a 1080p screen shows it all.
  */
@@ -2598,4 +2598,18 @@ a.dash-row:focus-visible {
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--brand-050);
+}
+
+/* The Help panel before a centre is known: each centre's details under its name. */
+.help-centre {
+  margin: 12px 0 4px;
+  font-size: 14px;
+}
+
+/* Add / Edit user: the centres to tick. */
+.centre-picks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 6px 16px;
+  margin-top: 8px;
 }

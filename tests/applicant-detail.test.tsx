@@ -5,6 +5,7 @@ import ApplicantDetailPage from '../src/pages/manage/ApplicantDetailPage';
 import ManagePage from '../src/pages/manage/ManagePage';
 import { SessionProvider } from '../src/session';
 import type { Applicant, ApplicantDetail, Approval, ApprovalEvent, Form, FormField, ViewField } from '../src/types';
+import { access, findSignedInRole, type TestRole } from './admins';
 
 const ID = '11111111-1111-4111-8111-111111111111';
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -138,7 +139,7 @@ const detail = (over: Partial<ApplicantDetail> = {}, form: Partial<Record<FormFi
 /* `verify` answers POST …/documents/:docType/verify, from its document and body; `approve` POST …/approve. */
 function mockApi(
   answer: () => Response,
-  role: 'ADMIN' | 'VIEWER' = 'ADMIN',
+  role: TestRole = 'ADMIN',
   opts: { verify?: (code: string, body: { verified: boolean }) => Response; approve?: () => Response } = {},
 ) {
   const calls: string[] = [];
@@ -149,8 +150,8 @@ function mockApi(
     if (opts.verify && check && init?.method === 'POST') return opts.verify(check, JSON.parse(String(init.body)) as { verified: boolean });
     if (opts.approve && url.endsWith(`/manage/applicants/${ID}/approve`)) return opts.approve();
     if (url.endsWith('/manage/filters')) return json(200, { data: { districts: [], categories: [], centres: [], stages: [] } });
-    if (url.endsWith('/manage/settings/batch')) return json(200, { data: { size: 2, updated_at: null, updated_by: null } });
-    if (url.endsWith('/manage/me')) return json(200, { data: { id: 'm1', name: 'Program Admin', email: 'admin@example.com', role } });
+    if (url.endsWith('/manage/settings/batch-sizes')) return json(200, { data: { centres: [{ centre_id: 'c1', name: 'Pune Centre', size: 2 }] } });
+    if (url.endsWith('/manage/me')) return json(200, { data: { id: 'm1', name: 'Program Admin', email: 'admin@example.com', ...access(role) } });
     if (url.endsWith('/manage/summary'))
       return json(200, { data: { total: 1, counts: {}, stages: [], follow_ups: { NONE: 1, PENDING: 0, CALLED: 0, SECOND_CALL: 0, FORM_FILLED: 0 } } });
     if (url.includes('/manage/applicants?')) return json(200, { data: [row], meta: { page: 1, limit: 25, total: 1, totalPages: 1 } });
@@ -307,7 +308,7 @@ describe('Tracking panel: one student', () => {
     mockApi(() => json(200, { data: detail() }), 'VIEWER');
     renderAt(`/manage/applicants/${ID}`);
     const docs = await screen.findByRole('region', { name: 'Documents' });
-    await screen.findByText('View only');
+    await findSignedInRole('Viewer');
     expect(within(docs).getByRole('button', { name: 'View Photo' })).toBeInTheDocument();
     expect(within(docs).getByRole('button', { name: 'Download Photo' })).toBeInTheDocument();
     expect(within(docs).getByRole('button', { name: 'Download all documents (ZIP)' })).toBeInTheDocument();
@@ -406,6 +407,27 @@ describe('Tracking panel: one student', () => {
     expect(calls.some((u) => u.endsWith(`/manage/applicants/${ID}/approve`))).toBe(true);
   });
 
+  it('each action follows its own permission: documents.verify verifies, but does not approve, edit or add follow-ups', async () => {
+    mockApi(() => json(200, { data: detail({ documents: twoDocuments() }) }), ['students.view', 'documents.view', 'documents.verify', 'followups.view']);
+    renderAt(`/manage/applicants/${ID}`);
+    const docs = await screen.findByRole('region', { name: 'Documents' });
+    expect(await within(docs).findByRole('button', { name: 'Verify PAN Card' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Edit form' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add follow-up' })).not.toBeInTheDocument();
+  });
+
+  it('approval.approve and students.edit: Approve, Edit form, and verifying as part of editing', async () => {
+    mockApi(() => json(200, { data: detail({ documents: twoDocuments() }) }), ['students.view', 'students.edit', 'approval.approve', 'followups.create']);
+    renderAt(`/manage/applicants/${ID}`);
+    expect(await screen.findByRole('button', { name: 'Approve' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Edit form' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add follow-up' })).toBeInTheDocument();
+    const docs = screen.getByRole('region', { name: 'Documents' });
+    /* students.edit may verify documents too (they are part of the form). */
+    expect(within(docs).getByRole('button', { name: 'Verify PAN Card' })).toBeInTheDocument();
+  });
+
   it('shows why a document could not be verified, and leaves it as it was', async () => {
     mockApi(() => json(200, { data: detail() }), 'ADMIN', { verify: () => json(409, { message: 'The form is finally approved' }) });
     renderAt(`/manage/applicants/${ID}`);
@@ -432,7 +454,7 @@ describe('Tracking panel: one student', () => {
     mockApi(() => json(200, { data: detail({ documents: twoDocuments() }) }), 'VIEWER');
     renderAt(`/manage/applicants/${ID}`);
     const docs = await screen.findByRole('region', { name: 'Documents' });
-    await screen.findByText('View only');
+    await findSignedInRole('Viewer');
     expect(within(docs).getByText('1 of 2 documents verified')).toBeInTheDocument();
     expect(within(docs).getByRole('row', { name: /photo\.jpg/ })).toHaveTextContent(/Verified.*Program Admin · 25 Nov(ember)? 2026/);
     expect(screen.queryByRole('button', { name: /^(Verify|Undo|Approve)/ })).not.toBeInTheDocument();

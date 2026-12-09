@@ -3,8 +3,9 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import App from '../src/App';
 import { DEFAULT_SUPPORT_MESSAGE, SupportMessage } from '../src/components/SupportMessage';
-import type { BatchSettings, HelpSettings, ManageRole, SupportSettings, WelcomeSettings } from '../src/types';
+import type { BatchSettings, HelpSettings, SupportSettings, WelcomeSettings } from '../src/types';
 import { helpIssues, supportIssues, welcomeIssues } from '../src/validation';
+import { access, type TestRole } from './admins';
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 const VIEW_ONLY = 'Your account can only view. Ask an administrator to make this change.';
@@ -38,8 +39,17 @@ const HELP: HelpSettings = {
 const BATCH: BatchSettings = { size: 30, updated_at: '2026-11-25T09:00:00Z', updated_by: 'Program Admin' };
 /* The settings rows the page loads, one per section. */
 const SAVED: Record<string, unknown> = { batch: BATCH, support: SETTINGS, welcome: WELCOME, help: HELP };
+/* The user's centres (GET /manage/settings/batch-sizes); the second has a batch size and support line of its own. */
+const CENTRES = [
+  { centre_id: 'c1', name: 'Baramati Centre', size: 30 },
+  { centre_id: 'c2', name: 'Nashik Centre', size: 25 },
+];
+const OTHER: Record<string, unknown> = {
+  batch: { size: 25, updated_at: null, updated_by: null },
+  support: { message: 'Nashik office: write to {email}.', email: 'nashik@example.com', mobile: null, updated_at: null, updated_by: null },
+};
 
-function mockApi(opts: { role?: ManageRole; put?: (body: unknown) => Response; putRow?: keyof typeof SAVED } = {}) {
+function mockApi(opts: { role?: TestRole; put?: (body: unknown) => Response; putRow?: keyof typeof SAVED } = {}) {
   const role = opts.role ?? 'ADMIN';
   const calls: { method: string; url: string; body: unknown }[] = [];
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
@@ -47,9 +57,10 @@ function mockApi(opts: { role?: ManageRole; put?: (body: unknown) => Response; p
     const method = init?.method ?? 'GET';
     const body = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
     calls.push({ method, url, body });
-    if (url.endsWith('/manage/me')) return json(200, { data: { id: 'm1', name: 'Program Admin', email: 'admin@example.com', role } });
-    const row = /\/manage\/settings\/(batch|support|welcome|help)$/.exec(url)?.[1];
-    if (row && method === 'GET') return json(200, { data: SAVED[row] });
+    if (url.endsWith('/manage/me')) return json(200, { data: { id: 'm1', name: 'Program Admin', email: 'admin@example.com', ...access(role) } });
+    if (url.endsWith('/manage/settings/batch-sizes')) return json(200, { data: { centres: CENTRES } });
+    const [, centre, row] = /\/manage\/centres\/([^/]+)\/settings\/(batch|support|welcome|help)$/.exec(url) ?? [];
+    if (row && method === 'GET') return json(200, { data: centre === 'c2' ? (OTHER[row] ?? SAVED[row]) : SAVED[row] });
     if (row && method === 'PUT') {
       if (opts.put && row === (opts.putRow ?? 'support')) return opts.put(body);
       if (role !== 'ADMIN') return json(403, { message: VIEW_ONLY });
@@ -81,6 +92,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks();
   localStorage.clear();
+  sessionStorage.clear();
 });
 
 describe('SupportMessage', () => {
@@ -208,7 +220,7 @@ describe('Settings (tracking panel)', () => {
     await userEvent.click(within(support).getByRole('button', { name: 'Save' }));
     expect(await within(support).findByText('Support contact saved.')).toBeInTheDocument();
     const put = calls.find((c) => c.method === 'PUT')!;
-    expect(put.url).toMatch(/\/edp\/manage\/settings\/support$/);
+    expect(put.url).toMatch(/\/edp\/manage\/centres\/c1\/settings\/support$/);
     expect(put.body).toEqual({ message: DEFAULT_SUPPORT_MESSAGE, email: 'help@example.com', mobile: '9876543210' });
     expect(within(support).getByLabelText(/^Mobile/)).toHaveValue('9876543210');
   });
@@ -225,7 +237,7 @@ describe('Settings (tracking panel)', () => {
     await userEvent.click(within(welcome).getByRole('button', { name: 'Save' }));
     expect(await within(welcome).findByText('Welcome message saved.')).toBeInTheDocument();
     const put = calls.find((c) => c.method === 'PUT')!;
-    expect(put.url).toMatch(/\/edp\/manage\/settings\/welcome$/);
+    expect(put.url).toMatch(/\/edp\/manage\/centres\/c1\/settings\/welcome$/);
     expect(put.body).toEqual({
       enabled: true,
       title: 'Congratulations, you are registered!',
@@ -243,7 +255,7 @@ describe('Settings (tracking panel)', () => {
     await userEvent.click(within(help).getByRole('button', { name: 'Save' }));
     expect(await within(help).findByText('Help button saved.')).toBeInTheDocument();
     const put = calls.find((c) => c.method === 'PUT')!;
-    expect(put.url).toMatch(/\/edp\/manage\/settings\/help$/);
+    expect(put.url).toMatch(/\/edp\/manage\/centres\/c1\/settings\/help$/);
     expect(put.body).toEqual({
       enabled: true,
       title: 'Need help?',
@@ -278,7 +290,7 @@ describe('Settings (tracking panel)', () => {
     await userEvent.click(within(batch).getByRole('button', { name: 'Save' }));
     expect(await within(batch).findByText('Batch size saved.')).toBeInTheDocument();
     const put = calls.find((c) => c.method === 'PUT')!;
-    expect(put.url).toMatch(/\/edp\/manage\/settings\/batch$/);
+    expect(put.url).toMatch(/\/edp\/manage\/centres\/c1\/settings\/batch$/);
     expect(put.body).toEqual({ size: 25 });
     expect(size).toHaveValue(25);
   });
@@ -321,6 +333,48 @@ describe('Settings (tracking panel)', () => {
     answer = json(403, { message: VIEW_ONLY });
     await userEvent.click(within(support).getByRole('button', { name: 'Save' }));
     expect(await within(support).findByText(VIEW_ONLY)).toBeInTheDocument();
+  });
+
+  it('shows one centre at a time: the chosen centre’s settings load from its own endpoints and save there', async () => {
+    const calls = mockApi();
+    renderAt('/manage/settings');
+    const picker = await screen.findByRole('combobox', { name: /^Centre/ });
+    await waitFor(() => expect(within(picker).getAllByRole('option').map((o) => o.textContent)).toEqual(['Baramati Centre', 'Nashik Centre']));
+    expect(picker).toHaveValue('c1');
+    expect(within(await section('Batch size')).getByLabelText(/^Number of students in one batch/)).toHaveValue(30);
+    for (const row of ['batch', 'support', 'welcome', 'help', 'rejection'])
+      expect(calls.some((c) => c.method === 'GET' && c.url.endsWith(`/manage/centres/c1/settings/${row}`))).toBe(true);
+    /* No settings of the whole portal any more. */
+    expect(calls.some((c) => /\/manage\/settings\/(batch|support|welcome|help|rejection)$/.test(c.url))).toBe(false);
+
+    await userEvent.selectOptions(picker, 'c2');
+    await waitFor(() => expect(calls.some((c) => c.url.endsWith('/manage/centres/c2/settings/support'))).toBe(true));
+    const support = await section('Support contact');
+    await waitFor(() => expect(within(support).getByLabelText(/^Message/)).toHaveValue('Nashik office: write to {email}.'));
+    expect(within(await section('Batch size')).getByLabelText(/^Number of students in one batch/)).toHaveValue(25);
+    for (const row of ['batch', 'support', 'welcome', 'help', 'rejection'])
+      expect(calls.some((c) => c.method === 'GET' && c.url.endsWith(`/manage/centres/c2/settings/${row}`))).toBe(true);
+    /* The choice is kept for the visit. */
+    expect(sessionStorage.getItem('ipp.settings.centre')).toBe('c2');
+
+    await userEvent.click(within(support).getByRole('button', { name: 'Save' }));
+    expect(await within(support).findByText('Support contact saved.')).toBeInTheDocument();
+    const put = calls.find((c) => c.method === 'PUT')!;
+    expect(put.url).toMatch(/\/edp\/manage\/centres\/c2\/settings\/support$/);
+    expect(put.body).toEqual({ message: 'Nashik office: write to {email}.', email: 'nashik@example.com', mobile: null });
+  });
+
+  it('says so when the user has no centre', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/manage/me'))
+        return json(200, { data: { id: 'm1', name: 'Program Admin', email: 'admin@example.com', ...access(['settings.view']) } });
+      if (url.endsWith('/manage/settings/batch-sizes')) return json(200, { data: { centres: [] } });
+      return json(404, { message: 'not mocked' });
+    });
+    renderAt('/manage/settings');
+    expect(await screen.findByText('You have no centre: there are no settings to show.')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Batch size' })).not.toBeInTheDocument();
   });
 
   it('a viewer sees every setting read-only, with the View only note and no Save', async () => {

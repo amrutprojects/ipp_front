@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, type PageMeta } from '../../../api';
 import { Field, Notice, useRemoteList, type RemoteList } from '../../../components/ui';
-import { useCanEdit } from '../../../session';
+import { useCan } from '../../../session';
 import type { MasterDistrict, MasterTaluka } from '../../../types';
 import { MastersShell } from '../ManageLayout';
 import { ConfirmDelete, DetailsDialog, FormDialog, InUse, messageOf, RowActions, StatusBadge, ViewOnlyNotice } from './shared';
@@ -111,7 +111,7 @@ function TalukaDialog({
 
 /* Masters → Talukas: the talukas of the districts, which a center can be in (Center Master). */
 export default function TalukasPage() {
-  const canEdit = useCanEdit();
+  const canEdit = useCan('masters.edit');
   const districts = useRemoteList<MasterDistrict>('/manage/districts', 'manage');
   const [rows, setRows] = useState<MasterTaluka[]>([]);
   const [meta, setMeta] = useState<PageMeta | null>(null);

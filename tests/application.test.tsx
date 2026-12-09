@@ -451,7 +451,7 @@ describe('Step 2: center and technology', () => {
   it('on resume, clears a saved technology that is no longer offered, with a warning', async () => {
     mockApi(step2({ technology: 'T12' }));
     renderPage();
-    expect(await screen.findByText(/no longer offered in your district/)).toBeInTheDocument();
+    expect(await screen.findByText(/no longer offered at your center/)).toBeInTheDocument();
     expect(techSelect().value).toBe('');
   });
 

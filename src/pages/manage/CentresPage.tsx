@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { api, type PageMeta } from '../../api';
 import { Notice, useRemoteList } from '../../components/ui';
-import { useCanEdit } from '../../session';
+import { useCan } from '../../session';
 import type { Centre, MasterDistrict } from '../../types';
 import CentreStatusDialog from './CentreStatusDialog';
 import { MastersShell } from './ManageLayout';
@@ -25,7 +25,7 @@ export const CENTRE_DELETE_NOTE =
 /* Center Master list: search, district and status filters, pages; view / edit / Active / Inactive / delete. */
 export default function CentresPage() {
   const location = useLocation();
-  const canEdit = useCanEdit();
+  const canEdit = useCan('centres.edit');
   const districts = useRemoteList<MasterDistrict>('/manage/districts', 'manage');
   const [flash, setFlash] = useState<string>(() => (location.state as { flash?: string } | null)?.flash ?? '');
   const [rows, setRows] = useState<Centre[]>([]);

@@ -1,19 +1,19 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../../../api';
 import { Notice } from '../../../components/ui';
-import { useCanEdit } from '../../../session';
-import type { DistrictTechnologies, MasterOption } from '../../../types';
+import { useCan } from '../../../session';
+import type { CentreTechnologies, MasterOption } from '../../../types';
 import { MastersShell } from '../ManageLayout';
 import MasterList from './MasterList';
 import { messageOf, ViewOnlyNotice } from './shared';
 
 /*
- * District-wise technologies: the technologies a student of a district may choose. Nothing selected = every active
+ * Centre-wise technologies: the technologies a student of a centre may choose. Nothing selected = every active
  * technology ("All technologies"). `version` changes when the technologies themselves changed.
  */
-function DistrictTechnologiesSection({ version }: { version: number }) {
-  const canEdit = useCanEdit();
-  const [districts, setDistricts] = useState<DistrictTechnologies[] | null>(null);
+function CentreTechnologiesSection({ version }: { version: number }) {
+  const canEdit = useCan('technologies.edit');
+  const [districts, setDistricts] = useState<CentreTechnologies[] | null>(null);
   const [technologies, setTechnologies] = useState<MasterOption[]>([]);
   const [districtId, setDistrictId] = useState('');
   const [all, setAll] = useState(true);
@@ -26,23 +26,23 @@ function DistrictTechnologiesSection({ version }: { version: number }) {
   const load = useCallback(async () => {
     try {
       const [d, t] = await Promise.all([
-        api<DistrictTechnologies[]>('/manage/technologies/districts', { realm: 'manage' }),
+        api<CentreTechnologies[]>('/manage/technologies/centres', { realm: 'manage' }),
         api<MasterOption[]>('/manage/masters/TECHNOLOGY', { realm: 'manage', query: { page: 1, limit: 100 } }),
       ]);
       setDistricts(d.data);
       setTechnologies(t.data);
       setError('');
     } catch (e) {
-      setError(messageOf(e, 'Could not load the district-wise technologies'));
+      setError(messageOf(e, 'Could not load the centre-wise technologies'));
     }
   }, []);
   useEffect(() => {
     void load();
   }, [load, version]);
 
-  const district = districts?.find((d) => d.district_id === districtId);
+  const district = districts?.find((d) => d.centre_id === districtId);
   const choose = (id: string) => {
-    const d = districts?.find((x) => x.district_id === id);
+    const d = districts?.find((x) => x.centre_id === id);
     setDistrictId(id);
     setAll(d ? d.all : true);
     setCodes(d && !d.all ? d.codes : []);
@@ -65,13 +65,13 @@ function DistrictTechnologiesSection({ version }: { version: number }) {
     setDone('');
     const wanted = all ? [] : codes;
     try {
-      await api(`/manage/technologies/districts/${encodeURIComponent(district.district_id)}`, {
+      await api(`/manage/technologies/centres/${encodeURIComponent(district.centre_id)}`, {
         method: 'PUT',
         realm: 'manage',
         body: { codes: wanted },
       });
-      setDistricts((list) => list?.map((d) => (d.district_id === district.district_id ? { ...d, all, codes: wanted } : d)) ?? null);
-      setDone(`Technologies of ${district.district} saved.`);
+      setDistricts((list) => list?.map((d) => (d.centre_id === district.centre_id ? { ...d, all, codes: wanted } : d)) ?? null);
+      setDone(`Technologies of ${district.centre} saved.`);
     } catch (e) {
       setError(messageOf(e, 'Could not save the technologies'));
     } finally {
@@ -79,12 +79,12 @@ function DistrictTechnologiesSection({ version }: { version: number }) {
     }
   };
 
-  const stateOf = (d: DistrictTechnologies) => (d.all ? 'All technologies' : `${d.codes.length} selected`);
+  const stateOf = (d: CentreTechnologies) => (d.all ? 'All technologies' : `${d.codes.length} selected`);
   return (
     <section className="card" aria-labelledby="district-tech-title" style={{ marginTop: 24 }}>
-      <h2 id="district-tech-title">District-wise technologies</h2>
+      <h2 id="district-tech-title">Centre-wise technologies</h2>
       <p className="sub">
-        The technologies a student can choose depend on the student&apos;s district only. A district with nothing selected offers every active
+        The technologies a student can choose depend on the centre the student chose. A centre with nothing selected offers every active
         technology.
       </p>
       {error ? <Notice tone="error">{error}</Notice> : null}
@@ -93,19 +93,19 @@ function DistrictTechnologiesSection({ version }: { version: number }) {
       {districts ? (
         <>
           <div className="field" style={{ maxWidth: 420 }}>
-            <label htmlFor="tech-district">District</label>
+            <label htmlFor="tech-district">Centre</label>
             <select id="tech-district" className="inp" value={districtId} onChange={(e) => choose(e.target.value)}>
-              <option value="">Select district</option>
+              <option value="">Select centre</option>
               {districts.map((d) => (
-                <option key={d.district_id} value={d.district_id}>
-                  {d.district} – {stateOf(d)}
+                <option key={d.centre_id} value={d.centre_id}>
+                  {d.centre} ({d.centre_code}) – {stateOf(d)}
                 </option>
               ))}
             </select>
           </div>
           {district ? (
             <fieldset className="field radios" style={{ marginTop: 16 }} disabled={!canEdit}>
-              <legend className="label">Technologies of {district.district}</legend>
+              <legend className="label">Technologies of {district.centre}</legend>
               <div className="radio-row">
                 <label className="radio">
                   <input
@@ -167,15 +167,15 @@ function DistrictTechnologiesSection({ version }: { version: number }) {
   );
 }
 
-/* Masters → Technologies: the technologies themselves, and which of them each district offers. */
+/* Masters → Technologies: the technologies themselves (masters.edit), and which of them each centre offers (technologies.edit). */
 export default function TechnologiesPage() {
-  const canEdit = useCanEdit();
+  const canEdit = useCan('masters.edit', 'technologies.edit');
   const [version, setVersion] = useState(0);
   return (
     <MastersShell>
       {!canEdit ? <ViewOnlyNotice /> : null}
       <MasterList kind="TECHNOLOGY" title="Technologies" showCode onChanged={() => setVersion((v) => v + 1)} />
-      <DistrictTechnologiesSection version={version} />
+      <CentreTechnologiesSection version={version} />
     </MastersShell>
   );
 }
