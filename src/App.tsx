@@ -302,7 +302,7 @@ export default function App() {
           <Route
             path="/manage/settings"
             element={
-              <RequirePermission can={['settings.view', 'settings.edit']}>
+              <RequirePermission can={['settings.view', 'settings.edit', 'batches.size']}>
                 <SettingsPage />
               </RequirePermission>
             }

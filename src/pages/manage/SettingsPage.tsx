@@ -112,6 +112,17 @@ function useSettingsForm<T extends { updated_at: string | null; updated_by: stri
   return { saved, form, edit, errors, loadError, failure, flash, busy, save };
 }
 
+/*
+ * Whether the user may change the section shown: "Settings: Edit" for every section; the batch size also with
+ * "Batches: Set the batch size" (its BatchSection says so through this context).
+ */
+const SectionEdit = createContext<boolean | null>(null);
+function useSectionEdit() {
+  const section = useContext(SectionEdit);
+  const settings = useCan('settings.edit');
+  return section ?? settings;
+}
+
 /* The frame every section shares: heading, what it is for, the load state and the save messages. */
 function SettingsCard<T extends { updated_at: string | null; updated_by: string | null }, F>({
   id,
@@ -132,7 +143,7 @@ function SettingsCard<T extends { updated_at: string | null; updated_by: string 
   unsaved?: string;
   children: ReactNode;
 }) {
-  const canEdit = useCan('settings.edit');
+  const canEdit = useSectionEdit();
   const { saved, loadError, failure, flash } = state;
   return (
     <section className="card" aria-labelledby={`${id}-title`}>
@@ -171,7 +182,7 @@ function SettingsCard<T extends { updated_at: string | null; updated_by: string 
 
 /* Save (and any section-specific button beside it); nothing for a viewer, who cannot change these settings. */
 function SaveRow({ busy, children }: { busy: boolean; children?: ReactNode }) {
-  const canEdit = useCan('settings.edit');
+  const canEdit = useSectionEdit();
   if (!canEdit) return null;
   return (
     <div className="actions">
@@ -528,7 +539,7 @@ const sizeIssue = (text: string) => {
 };
 
 function BatchSection() {
-  const canEdit = useCan('settings.edit');
+  const canEdit = useCan('settings.edit', 'batches.size');
   const state = useSettingsForm<BatchSettings, SizeForm>({
     key: 'batch',
     blank: { size: '' },
@@ -539,30 +550,32 @@ function BatchSection() {
   });
   const { form, errors } = state;
   return (
-    <SettingsCard
-      id="batch"
-      title="Batch size"
-      sub="The capacity of every new batch of this centre: it can be created with fewer students and starts only when it has this many. Existing batches are not changed."
-      state={state}
-      unsaved="Not saved yet: batches use the default size."
-    >
-      <Field id="batch-size" label="Number of students in one batch (exact, 1–100)" error={errors.size}>
-        <input
-          id="batch-size"
-          className="inp"
-          type="number"
-          inputMode="numeric"
-          min={1}
-          max={100}
-          step={1}
-          style={{ maxWidth: 160 }}
-          value={form.size}
-          disabled={!canEdit}
-          onChange={(e) => state.edit(() => ({ size: e.target.value }), 'size')}
-          aria-invalid={!!errors.size || undefined}
-        />
-      </Field>
-    </SettingsCard>
+    <SectionEdit.Provider value={canEdit}>
+      <SettingsCard
+        id="batch"
+        title="Batch size"
+        sub="The capacity of every new batch of this centre: it can be created with fewer students and starts only when it has this many. Existing batches are not changed."
+        state={state}
+        unsaved="Not saved yet: batches use the default size."
+      >
+        <Field id="batch-size" label="Number of students in one batch (exact, 1–100)" error={errors.size}>
+          <input
+            id="batch-size"
+            className="inp"
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={100}
+            step={1}
+            style={{ maxWidth: 160 }}
+            value={form.size}
+            disabled={!canEdit}
+            onChange={(e) => state.edit(() => ({ size: e.target.value }), 'size')}
+            aria-invalid={!!errors.size || undefined}
+          />
+        </Field>
+      </SettingsCard>
+    </SectionEdit.Provider>
   );
 }
 
@@ -570,6 +583,8 @@ const CENTRE_KEY = 'ipp.settings.centre';
 
 export default function SettingsPage() {
   const isSuper = useIsSuper();
+  /* Without Settings: View or Edit ("Batches: Set the batch size" alone), only the batch size. */
+  const allSettings = useCan('settings.view', 'settings.edit');
   const [centres, setCentres] = useState<BatchSizes['centres'] | null>(null);
   const [error, setError] = useState('');
   const [centreId, setCentreId] = useState(() => sessionStorage.getItem(CENTRE_KEY) ?? '');
@@ -596,7 +611,11 @@ export default function SettingsPage() {
     <ManageShell>
       <section className="card">
         <h2>Settings of a centre</h2>
-        <p className="sub">Every centre has its own batch size and its own texts for its students.</p>
+        <p className="sub">
+          {allSettings
+            ? 'Every centre has its own batch size and its own texts for its students.'
+            : 'Every centre has its own batch size: the number of students in a new batch.'}
+        </p>
         {error ? <Notice tone="error">{error}</Notice> : null}
         {!centres ? (
           error ? null : <div className="loading">Loading…</div>
@@ -619,10 +638,14 @@ export default function SettingsPage() {
           {/* A new centre: every section loads afresh. */}
           <Fragment key={centreId}>
             <BatchSection />
-            <SupportSection />
-            <WelcomeSection />
-            <HelpSection />
-            <RejectionSection />
+            {allSettings ? (
+              <>
+                <SupportSection />
+                <WelcomeSection />
+                <HelpSection />
+                <RejectionSection />
+              </>
+            ) : null}
           </Fragment>
         </SettingsCentre.Provider>
       ) : null}

@@ -18,7 +18,7 @@ export function homeOf(user: Admin | null): string {
   if (has('masters.view', 'masters.edit')) return '/manage/masters/lists';
   if (has('technologies.view', 'technologies.edit')) return '/manage/masters/technologies';
   if (has('centres.view', 'centres.edit')) return '/manage/centres';
-  if (has('settings.view', 'settings.edit')) return '/manage/settings';
+  if (has('settings.view', 'settings.edit', 'batches.size')) return '/manage/settings';
   if (has('cms.view', 'cms.edit')) return '/manage/cms';
   if (has('activity.view')) return '/manage/activity';
   return '/manage/no-access';
@@ -145,7 +145,7 @@ export function ManageNav() {
   const students = useCan('students.view');
   const batches = useCan('batches.view');
   const masters = useCan('masters.view', 'masters.edit', 'technologies.view', 'technologies.edit', 'centres.view', 'centres.edit');
-  const settings = useCan('settings.view', 'settings.edit');
+  const settings = useCan('settings.view', 'settings.edit', 'batches.size');
   const cms = useCan('cms.view', 'cms.edit');
   const activity = useCan('activity.view');
   const approvals = useCan('officer.view', 'officer.division', 'officer.coep', 'officer.head_office');

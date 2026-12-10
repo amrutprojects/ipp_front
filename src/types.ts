@@ -896,6 +896,8 @@ export type Permission =
   | 'batches.view'
   | 'batches.create'
   | 'batches.edit'
+  /* "Batches: Set the batch size": the batch size of the user's centres under Settings, none of the other settings. */
+  | 'batches.size'
   | 'batches.run'
   | 'batches.export'
   | 'batch_changes.manage'
