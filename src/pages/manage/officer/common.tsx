@@ -1,8 +1,9 @@
-import type { ReactNode } from 'react';
-import { NavLink } from 'react-router-dom';
+import { createContext, useContext, type ReactNode } from 'react';
+import { Link, NavLink } from 'react-router-dom';
 import { Notice } from '../../../components/ui';
-import { useCan, useIsSuper } from '../../../session';
+import { useCan, useIsSuper, useManage } from '../../../session';
 import { ManageShell } from '../ManageLayout';
+import { inSarthiFrame, SarthiFrame, type Crumb } from './SarthiFrame';
 import { STAGE_LABEL, STAGE_TONE, type Tone } from './labels';
 import { STAGES, type Stage } from './types';
 import { APPLICATIONS_PATH, BATCHES_PATH, DASHBOARD_PATH, errorText, fmt, isStatus, OFFICERS_PATH, type NoticeValue } from './utils';
@@ -30,8 +31,52 @@ export function ApprovalsNav() {
   );
 }
 
-/* A page of Approvals: a panel page with the links of Approvals. */
-export function OfficerShell({ children, className }: { children: ReactNode; className?: string }) {
+type Tab = 'dashboard' | 'applications' | 'batches';
+
+/* Sarthi's pills of IPP Approvals (ipp-approvals/components/common ApprovalNav): under the title of its three lists. */
+function SarthiPills({ current }: { current: Tab }) {
+  const item = (key: Tab, label: string, to: string) => (
+    <Link to={to} className={'sa-chip' + (current === key ? ' on' : '')} aria-current={current === key ? 'page' : undefined}>
+      {label}
+    </Link>
+  );
+  return (
+    <nav className="sa-pills" aria-label="IPP approvals">
+      {item('dashboard', 'Dashboard', DASHBOARD_PATH)}
+      {item('applications', 'Applications', APPLICATIONS_PATH)}
+      {item('batches', 'Batches', BATCHES_PATH)}
+    </nav>
+  );
+}
+
+/* Which list of Approvals the page is, in Sarthi's frame: PageHead puts the pills under the title, as Sarthi does. */
+const FrameTab = createContext<Tab | null>(null);
+
+/*
+ * A page of Approvals. An officer (Divisional Officer, COEP, Head Office) sees it in Sarthi's frame (SarthiFrame): its sidebar,
+ * top bar and breadcrumbs, with the pills under the title of the three lists. Everyone else (the Super Admin) sees a panel
+ * page with the links of Approvals.
+ */
+export function OfficerShell({
+  children,
+  className,
+  crumbs = [],
+  tab,
+}: {
+  children: ReactNode;
+  className?: string;
+  crumbs?: Crumb[];
+  tab?: Tab;
+}) {
+  const { user } = useManage();
+  if (user && inSarthiFrame(user))
+    return (
+      <FrameTab.Provider value={tab ?? null}>
+        <SarthiFrame user={user} crumbs={crumbs} className={className}>
+          {children}
+        </SarthiFrame>
+      </FrameTab.Provider>
+    );
   return (
     <ManageShell wide>
       <div className={className ? `oa ${className}` : 'oa'}>
@@ -44,7 +89,8 @@ export function OfficerShell({ children, className }: { children: ReactNode; cla
 
 /* The head of a page: its title (with a badge), a line under it, and its buttons on the right. */
 export function PageHead({ title, badge, sub, actions }: { title: string; badge?: ReactNode; sub?: ReactNode; actions?: ReactNode }) {
-  return (
+  const tab = useContext(FrameTab);
+  const head = (
     <div className="oa-head">
       <div className="oa-head-t">
         <h2>
@@ -54,6 +100,13 @@ export function PageHead({ title, badge, sub, actions }: { title: string; badge?
       </div>
       {actions ? <div className="oa-head-actions">{actions}</div> : null}
     </div>
+  );
+  if (!tab) return head;
+  return (
+    <>
+      {head}
+      <SarthiPills current={tab} />
+    </>
   );
 }
 

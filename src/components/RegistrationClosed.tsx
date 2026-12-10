@@ -5,12 +5,12 @@ import { useOptions } from './ui';
 /*
  * Student self-registration (Super Admin → Settings → Student self-registration; GET /edp/options → registration_open). While it
  * is closed, students register at their centre, where the centre's staff fill in the form with them; logging in, a forgotten
- * password and the forms of accounts made earlier keep working. Until the options are known (or when the API does not say)
- * registration counts as open: the server refuses a sign-up anyway once it is closed (403 REGISTRATION_CLOSED).
+ * password and the forms of accounts made earlier keep working. Registration is done at the centres: it counts as open only
+ * when the API says so, so no "Register" link shows while the options load.
  */
 export function useRegistrationOpen(): boolean {
   const options = useOptions();
-  return options?.registration_open !== false;
+  return options?.registration_open === true;
 }
 
 /* The error code of POST /auth/register while self-registration is closed. */

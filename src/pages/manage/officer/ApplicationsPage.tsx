@@ -7,7 +7,7 @@ import { useApprovalSummary } from './hooks';
 export default function OfficerApplicationsPage() {
   const summary = useApprovalSummary();
   return (
-    <OfficerShell>
+    <OfficerShell crumbs={[{ l: 'Applications' }]} tab="applications">
       <PageHead
         title="IPP Applications"
         sub={summary.data ? <DecideAs summary={summary.data} /> : 'Student forms of the 3 Month Internship Placement Program (IPP).'}

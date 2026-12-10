@@ -7,7 +7,7 @@ const CASTES = [
   { id: 'c1', code: 'C01', name: 'राजपूत' },
   { id: 'c2', code: 'C02', name: 'कुणबी' },
 ];
-const OPTIONS = { data: { regions: [], castes: CASTES, educations: [], religions: [], tracks: [], document_types: [] } };
+const OPTIONS = { data: { regions: [], castes: CASTES, educations: [], religions: [], tracks: [], document_types: [], registration_open: true } };
 
 /* GET /edp/options answers `options` (or fails); every call is recorded. */
 function mockApi(options: () => Response = () => json(200, OPTIONS)) {

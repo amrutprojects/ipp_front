@@ -619,7 +619,6 @@ html:not(.js) .page-loader{display:none}
       <h1>3 MONTH INTERNSHIP &amp; PLACEMENT PROGRAM</h1>
       <p>Build Industry-Ready Skills. Gain Practical Experience. Prepare for Your Career.</p>
       <p class="actions" style="justify-content:center">
-        <a class="btn btn-primary" href="/register">Register Now</a>
         <a class="btn btn-secondary" href="/login">Login</a>
       </p>
     </div>
@@ -819,7 +818,7 @@ html:not(.js) .page-loader{display:none}
         { icon: 'id', text: 'Identity proof.', enabled: true }
       ],
       note: { enabled: true, title: 'Before you begin:', text: 'Candidates should keep clear, readable and valid copies of all required documents ready before starting registration.' },
-      cta: { enabled: true, title: 'Documents ready?', text: 'Start your registration and upload your documents on the official portal.', primary: reg(), secondary: log() }
+      cta: { enabled: true, title: 'Documents ready?', text: 'Visit your centre with your documents: the centre registers you and fills in your form.', primary: reg(), secondary: log() }
     },
     journey: {
       enabled: true,
@@ -827,7 +826,7 @@ html:not(.js) .page-loader{display:none}
       title: 'Your Journey Towards a Successful Career',
       subtitle: 'From registration to placement assistance, here is how the programme works.',
       steps: [
-        { icon: 'edit', title: 'Online Registration', text: 'Candidates register through the official portal.', enabled: true },
+        { icon: 'edit', title: 'Registration at the Centre', text: 'Candidates register at their centre, which fills in the form with them.', enabled: true },
         { icon: 'send', title: 'Application Submission', text: 'Candidates submit their personal, educational and eligibility details.', enabled: true },
         { icon: 'search', title: 'Document Verification', text: 'Submitted documents are checked by authorised personnel.', enabled: true },
         { icon: 'shield', title: 'Application Approval', text: 'Eligible applications proceed through the approval workflow.', enabled: true },
@@ -876,7 +875,7 @@ html:not(.js) .page-loader{display:none}
       programmes_title: 'Training Programmes',
       portal_enabled: true,
       portal_title: 'Candidate Portal',
-      portal_text: 'Register, upload your documents and track your application on the official portal.',
+      portal_text: 'Register at your centre, then log in to track your application on the official portal.',
       primary: reg(),
       secondary: log(),
       copyright: '3 MONTH INTERNSHIP & PLACEMENT PROGRAM. All rights reserved.',
@@ -907,7 +906,7 @@ html:not(.js) .page-loader{display:none}
     faq('q7', 'What is the annual family income limit?', 'Annual family income must be below ₹8 lakh.'),
     faq('q8', 'What is the age limit?', '18 to 35 years.'),
     faq('q9', 'Which documents are required?', 'The complete document checklist is provided in the Documents Required section above.'),
-    faq('q10', 'Where can I register?', 'Register on the official portal: ' + portalPage('/register')),
+    faq('q10', 'Where can I register?', 'At your centre: visit it with your documents and the centre registers you and fills in your form.'),
     faq('q11', 'How can I access my account?', 'Log in to your account at: ' + portalPage('/login')),
     faq('q12', 'Can I apply if I have already benefited from another government skill development scheme?', 'Candidates who have previously availed benefits under another Central or State Government Skill Development Training Scheme are not eligible under the stated criteria.')
   ];
@@ -1341,8 +1340,11 @@ html:not(.js) .page-loader{display:none}
      ====================================================================== */
   function normalise(d) {
     var logo = isObj(d.logo) && /^\/[\w/-]+$/.test(String(d.logo.path)) && API ? API + d.logo.path + '?v=' + encodeURIComponent(String(d.logo.version || '')) : '';
+    var content = merge(DEFAULT_CONTENT, isObj(d.content) ? d.content : {});
+    /* Students register at their centre: no "Register" button anywhere unless the API says self-registration is open. */
+    if (d.registration_open !== true) content.links = Object.assign({}, content.links, { register_url: '' });
     return {
-      content: merge(DEFAULT_CONTENT, isObj(d.content) ? d.content : {}),
+      content: content,
       courses: list(d.courses).filter(function (c) { return isObj(c) && c.title && c.is_active !== false; }),
       faqs: list(d.faqs).filter(function (f) { return isObj(f) && f.question && f.is_active !== false; }),
       logo: logo

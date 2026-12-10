@@ -173,7 +173,7 @@ export default function OfficersPage() {
     );
 
   return (
-    <OfficerShell>
+    <OfficerShell crumbs={[{ l: 'Divisional Officer Mapping' }]}>
       <PageHead
         title="Divisional Officer Mapping"
         sub="Each Divisional Officer sees and decides the IPP applications of their districts. Each district can be assigned to one officer."

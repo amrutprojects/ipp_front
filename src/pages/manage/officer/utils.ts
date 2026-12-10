@@ -1,5 +1,4 @@
 import { ApiError } from '../../../api';
-import { fmtDate } from '../../../components/ui';
 import type { BatchStatus, PastLevel, Stage } from './types';
 
 /* The officers' screens in the panel (Sarthi's /ipp-approvals …). */
@@ -51,7 +50,8 @@ export interface NoticeValue {
 
 /* 1,23,456 */
 export const fmt = (n: number): string => n.toLocaleString('en-IN');
-export const fmtDateTime = (iso: string | null | undefined): string => fmtDate(iso);
+/* A moment as Sarthi shows it (components/feedback/apiFeedback fmtDateTime): "2/12/2026, 5:49:11 pm". */
+export const fmtDateTime = (iso: string | null | undefined): string => (iso ? new Date(iso).toLocaleString('en-IN') : '—');
 
 const localDate = (day: string) => new Date(`${day}T00:00:00`);
 /* A day without a time ("2026-12-01" → "1 Dec 2026"); anything else is shown as it came. */

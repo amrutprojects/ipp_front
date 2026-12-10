@@ -373,7 +373,7 @@ describe('Student portal while self-registration is closed', () => {
   });
 
   it('open, the login page links to Register; a sign-up refused as closed shows the message', async () => {
-    mockApi({ register: () => json(403, { message: 'Registration is closed', error: { code: 'REGISTRATION_CLOSED' } }) });
+    mockApi({ options: { registration_open: true }, register: () => json(403, { message: 'Registration is closed', error: { code: 'REGISTRATION_CLOSED' } }) });
     const view = await renderAt('/login');
     expect(await screen.findByRole('link', { name: 'Create an account' })).toHaveAttribute('href', '/register');
     view.unmount();
@@ -390,6 +390,13 @@ describe('Student portal while self-registration is closed', () => {
     await userEvent.type(screen.getByLabelText(/Re-enter Password/), 'abcdefg1');
     await userEvent.click(screen.getByRole('button', { name: 'Create account' }));
     expect(await screen.findByText('Online registration is closed')).toBeInTheDocument();
+  });
+
+  it('when the API does not say it is open, it counts as closed: no Register link', async () => {
+    mockApi({ options: { registration_open: undefined } });
+    await renderAt('/login');
+    expect(await screen.findByText(/Please visit your centre to register/)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Create an account' })).not.toBeInTheDocument();
   });
 });
 

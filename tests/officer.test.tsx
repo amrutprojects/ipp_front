@@ -220,12 +220,26 @@ afterEach(() => {
 });
 
 describe('Approvals in the menu', () => {
-  it('an officer whose permissions are only officer.* sees Approvals alone, without Officers', async () => {
+  it("an officer whose permissions are only officer.* sees Sarthi's frame: its menu, top bar and breadcrumbs, without Officers", async () => {
     mockApi({ role: ['officer.view', 'officer.coep'] });
     renderAt('/manage/officer');
     expect(await screen.findByRole('heading', { name: 'COEP Dashboard' })).toBeInTheDocument();
-    await waitFor(() => expect(links('Tracking panel sections')).toEqual(['Approvals']));
-    expect(links('Approvals')).toEqual(['Dashboard', 'Applications', 'Batches']);
+    /* Sarthi's sidebar: IPP Approvals → IPP Dashboard and Applications; not the panel's sections. */
+    const menu = within(screen.getByRole('complementary', { name: 'Menu' }));
+    expect(menu.getByText('Sarthi Admin')).toBeInTheDocument();
+    expect(menu.getAllByRole('button').map((b) => b.textContent)).toEqual(['IPP Dashboard', 'Applications', 'Collapse']);
+    expect(menu.getByRole('button', { name: 'IPP Dashboard' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.queryByRole('navigation', { name: 'Tracking panel sections' })).not.toBeInTheDocument();
+    /* Sarthi's pills under the title, and its breadcrumbs. */
+    expect(links('IPP approvals')).toEqual(['Dashboard', 'Applications', 'Batches']);
+    expect(screen.getByRole('link', { name: 'IPP Approvals' })).toHaveAttribute('href', '/manage/officer');
+    await waitFor(() => expect(document.title).toBe('Dashboard — SARTHI Admin'));
+
+    /* The top bar's user menu: who is signed in, the role, and Sign out. */
+    await userEvent.click(screen.getByRole('button', { name: /Program Admin/ }));
+    const account = within(screen.getByRole('dialog', { name: 'Account' }));
+    expect(account.getByText('Custom', { selector: '.sa-badge' })).toBeInTheDocument();
+    expect(account.getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
   });
 
   it.each<[TestRole, string]>([
