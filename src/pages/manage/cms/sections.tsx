@@ -1,4 +1,4 @@
-import { SECTIONS, type Doc, type PortalLinks } from './cmsTypes';
+import { SECTIONS, type Doc } from './cmsTypes';
 import type { Def } from './fields';
 
 /*
@@ -59,38 +59,9 @@ export const CMS_TABS: CmsTab[] = [
   {
     key: 'site',
     label: 'Site & links',
-    intro: 'Search engine texts, the addresses of the portal, and the header of the page: a logo on the left and one on the right of its title.',
+    intro: 'Search engine texts, and the header of the page: a logo on the left and one on the right of its title.',
     extra: 'logo',
     defs: [
-      {
-        kind: 'group',
-        key: 'links',
-        label: 'Portal addresses',
-        hint: 'Every button set to "Registration page" or "Login page" opens these addresses, and so do {register_url} and {login_url} in an FAQ answer. Leave a field empty to use the address set on the server.',
-        fields: [
-          {
-            kind: 'text',
-            key: 'register_url',
-            label: 'Registration page',
-            max: 500,
-            hint: "Empty = the server's address (PORTAL_REGISTER_URL in the API's .env, else its PORTAL_URL + /register).",
-          },
-          {
-            kind: 'text',
-            key: 'login_url',
-            label: 'Login page',
-            max: 500,
-            hint: "Empty = the server's address (PORTAL_LOGIN_URL in the API's .env, else its PORTAL_URL + /login).",
-          },
-          {
-            kind: 'text',
-            key: 'landing_url',
-            label: 'Address of the landing page',
-            max: 500,
-            hint: 'Where the landing page is published: the Preview button opens it.',
-          },
-        ],
-      },
       {
         kind: 'group',
         key: 'branding',
@@ -528,20 +499,3 @@ export const CMS_TABS: CmsTab[] = [
 
 /* The parts of the document a tab edits. */
 export const partsOf = (tab: CmsTab) => tab.defs.map((d) => d.key);
-
-/* The registration and login fields, naming the address an empty field leads to on this server (from the API). */
-export function withPortalLinks(defs: Def[], links: PortalLinks | undefined): Def[] {
-  if (!links) return defs;
-  return defs.map((d) =>
-    d.kind === 'group' && d.key === 'links'
-      ? {
-          ...d,
-          fields: d.fields.map((f) =>
-            f.kind === 'text' && (f.key === 'register_url' || f.key === 'login_url')
-              ? { ...f, hint: `Leave empty to use the server's address: ${links[f.key]}` }
-              : f,
-          ),
-        }
-      : d,
-  );
-}

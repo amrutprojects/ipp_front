@@ -182,11 +182,19 @@ describe('Manage → CMS', () => {
     expect(screen.getByRole('link', { name: 'Preview the page ↗' })).toHaveAttribute('href', 'https://landing.example.test/');
   });
 
-  it("names the server's registration and login pages that an empty field leads to", async () => {
-    mockApi();
+  it('has no portal addresses to edit; saving keeps the ones stored', async () => {
+    const calls = mockApi();
     renderAt('/manage/cms/site');
-    expect(await screen.findByText("Leave empty to use the server's address: https://testipp.example.test/register")).toBeInTheDocument();
-    expect(screen.getByText("Leave empty to use the server's address: https://testipp.example.test/login")).toBeInTheDocument();
+    expect(await screen.findByLabelText('First line')).toBeInTheDocument();
+    expect(screen.queryByText('Portal addresses')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Registration page')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Login page')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Address of the landing page')).not.toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText('Second line'), '!');
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await screen.findByText('Landing page saved. The page shows the changes within a minute.');
+    const sent = (writes(calls)[0]?.[2] as { content: Doc }).content;
+    expect(sent.links).toEqual(CONTENT.links);
   });
 
   it('shows what the API refuses at its box and marks the tab', async () => {

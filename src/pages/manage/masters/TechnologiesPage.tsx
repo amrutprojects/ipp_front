@@ -22,15 +22,7 @@ interface Added {
  * with "Add technology" under the Technology list (centre first). `version` changes when the technologies themselves changed;
  * `onAdded` = a technology was added; `onCentres` = the centres as they are now (for the list's Centre column).
  */
-function CentreTechnologiesSection({
-  version,
-  onAdded,
-  onCentres,
-}: {
-  version: number;
-  onAdded: () => void;
-  onCentres?: (centres: CentreTechnologies[]) => void;
-}) {
+function CentreTechnologiesSection({ version, onAdded }: { version: number; onAdded: () => void }) {
   const canEdit = useCan('technologies.edit');
   const isSuper = useIsSuper();
   /* A centre's login adds here, to its centre; the Super Admin under the Technology list. */
@@ -72,9 +64,6 @@ function CentreTechnologiesSection({
   useEffect(() => {
     void load();
   }, [load, version]);
-  useEffect(() => {
-    if (centres) onCentres?.(centres);
-  }, [centres, onCentres]);
 
   const centre = centres?.find((c) => c.centre_id === centreId);
   const clearNotes = () => {
@@ -408,8 +397,19 @@ export default function TechnologiesPage() {
   const [version, setVersion] = useState(0);
   const [added, setAdded] = useState(0);
   const [done, setDone] = useState('');
+  const seesCentres = useCan('technologies.view', 'technologies.edit');
   const [centres, setCentres] = useState<CentreTechnologies[]>([]);
-  const onCentres = useCallback((list: CentreTechnologies[]) => setCentres(list), []);
+  /* The centres and their technologies, for the list's Centre column and the add form. */
+  useEffect(() => {
+    if (!seesMaster || !seesCentres) return;
+    let live = true;
+    api<CentreTechnologies[]>('/manage/technologies/centres', { realm: 'manage' })
+      .then((r) => live && setCentres(r.data))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [seesMaster, seesCentres, version]);
   /* The centres that offer a technology, A to Z. */
   const centresOf = (code: string) =>
     centres
@@ -432,13 +432,17 @@ export default function TechnologiesPage() {
             title="Technologies"
             showCode
             canAdd={false}
-            extraColumn={{
-              label: 'Centre',
-              cell: (r) => {
-                const names = centresOf(r.code || r.value);
-                return names.length ? names.join(', ') : <span className="muted">None</span>;
-              },
-            }}
+            extraColumn={
+              seesCentres
+                ? {
+                    label: 'Centre',
+                    cell: (r) => {
+                      const names = centresOf(r.code || r.value);
+                      return names.length ? names.join(', ') : <span className="muted">None</span>;
+                    },
+                  }
+                : undefined
+            }
             onChanged={() => {
               setDone('');
               setVersion((v) => v + 1);
@@ -456,7 +460,8 @@ export default function TechnologiesPage() {
           ) : null}
         </>
       ) : null}
-      <CentreTechnologiesSection version={version} onAdded={() => setAdded((n) => n + 1)} onCentres={onCentres} />
+      {/* A centre's login (no Technology master) ticks and adds its centre's technologies here; the master list's users do it above. */}
+      {seesMaster ? null : <CentreTechnologiesSection version={version} onAdded={() => setAdded((n) => n + 1)} />}
     </MastersShell>
   );
 }

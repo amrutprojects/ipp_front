@@ -11,7 +11,7 @@ import FaqsPanel from './FaqsPanel';
 import { Fields } from './fields';
 import AppHeaderPanel from './AppHeaderPanel';
 import LogoCard, { WEBSITE_LEFT, type LogoSlotText } from './LogoCard';
-import { CMS_TABS, partsOf, withPortalLinks, type CmsTab } from './sections';
+import { CMS_TABS, partsOf, type CmsTab } from './sections';
 
 /* The landing page's logo on the right of its title (the left one is its logo of before). */
 const WEBSITE_RIGHT: LogoSlotText = {
@@ -208,7 +208,7 @@ export default function CmsPage() {
                 />
               </div>
             ) : null}
-            <Fields defs={withPortalLinks(tab.defs, saved.portal_links)} value={doc} onChange={edit} path="" errors={errors} readOnly={!canEdit} />
+            <Fields defs={tab.defs} value={doc} onChange={edit} path="" errors={errors} readOnly={!canEdit} />
           </section>
           {tab.extra === 'courses' ? <CoursesPanel canEdit={canEdit} /> : null}
           {tab.extra === 'faqs' ? <FaqsPanel canEdit={canEdit} /> : null}

@@ -303,11 +303,9 @@ describe('Masters: dropdown lists', () => {
 });
 
 describe('Masters: technologies', () => {
-  it('sets the technologies of a centre (none = none), and the master list adds none on its own', async () => {
-    const calls = mockApi();
+  it("a centre's login sets the technologies of its centres (none = none)", async () => {
+    const calls = mockApi({ role: ['technologies.view', 'technologies.edit'] });
     renderAt('/manage/masters/technologies');
-    expect(await screen.findByRole('region', { name: 'Technologies' })).toBeInTheDocument();
-    expect(screen.getByText(/Each technology belongs to a centre/)).toBeInTheDocument();
     const section = await screen.findByRole('region', { name: 'Centre-wise technologies' });
     const centre = await within(section).findByLabelText('Centre');
     expect([...(centre as HTMLSelectElement).options].map((o) => o.text)).toEqual([
@@ -360,11 +358,9 @@ describe('Masters: technologies', () => {
     expect(writes(calls)).toEqual([['POST', '/manage/technologies/centres/c2/technologies', { name_en: 'Robotics' }]]);
     expect(screen.queryByRole('form', { name: 'Add technology' })).not.toBeInTheDocument();
 
-    /* The centre's section has no add form of its own for the Super Admin: it points to the list. */
-    const section = screen.getByRole('region', { name: 'Centre-wise technologies' });
-    await userEvent.selectOptions(within(section).getByLabelText('Centre'), 'c2');
-    expect(within(section).queryByRole('form')).not.toBeInTheDocument();
-    expect(within(section).getByText(/use Add technology under the Technology list above/)).toBeInTheDocument();
+    /* No "Centre-wise technologies" box for the Super Admin: the list's Centre column and its Add technology do it. */
+    expect(screen.getByText(/Each technology belongs to a centre/)).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Centre-wise technologies' })).not.toBeInTheDocument();
   });
 
   it('a centre login adds a technology to its centre, with its Marathi name if given', async () => {
@@ -434,15 +430,13 @@ describe('Masters: technologies by permission', () => {
     expect(calls.slice(post).some((c) => c.method === 'GET' && c.path === '/manage/masters/TECHNOLOGY')).toBe(true);
   });
 
-  it('masters.edit alone: the master list is edited, the centre-wise technologies are only seen', async () => {
+  it('masters.edit alone: the master list is edited, without centres and without adding', async () => {
     mockApi({ role: ['masters.view', 'masters.edit'] });
     renderAt('/manage/masters/technologies');
     expect(await screen.findByRole('button', { name: 'Edit Web Design' })).toBeInTheDocument();
-    const section = await screen.findByRole('region', { name: 'Centre-wise technologies' });
-    await userEvent.selectOptions(await within(section).findByLabelText('Centre'), 'c2');
-    expect(within(section).getByRole('checkbox', { name: /Web Design/ })).toBeDisabled();
-    expect(within(section).queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
-    expect(within(section).queryByRole('button', { name: 'Add technology' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: 'Centre' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Centre-wise technologies' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '+ Add technology' })).not.toBeInTheDocument();
   });
 });
 
@@ -740,13 +734,13 @@ describe('Masters: a view-only account', () => {
     expect(writes(calls)).toEqual([]);
   });
 
-  it("sees a centre's technologies without being able to change them", async () => {
+  it("sees each technology's centre without being able to change anything", async () => {
     mockApi({ role: 'VIEWER' });
     renderAt('/manage/masters/technologies');
-    const section = await screen.findByRole('region', { name: 'Centre-wise technologies' });
-    await userEvent.selectOptions(await within(section).findByLabelText('Centre'), 'c2');
-    expect(within(section).getByRole('checkbox', { name: /Web Design/ })).toBeDisabled();
-    expect(within(section).getByRole('checkbox', { name: /Web Design/ })).toBeChecked();
-    expect(within(section).queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
+    const list = await screen.findByRole('region', { name: 'Technologies' });
+    await waitFor(() => expect(within(list).getByRole('row', { name: /Web Design/ })).toHaveTextContent('Satara Centre (SAT-01)'));
+    expect(screen.queryByRole('button', { name: 'Edit Web Design' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '+ Add technology' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Centre-wise technologies' })).not.toBeInTheDocument();
   });
 });
