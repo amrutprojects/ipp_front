@@ -50,9 +50,9 @@ export default function RegistrationSection() {
     <section className="card" aria-labelledby="registration-title">
       <h2 id="registration-title">Student self-registration</h2>
       <p className="sub">
-        Whether students can create their own account on the portal. When it is off, the Register page asks them to visit their
-        centre, where the centre fills in their form (New student in Student tracking). Login, Forgot password and the forms of
-        students who registered earlier keep working.
+        Whether students can create their own account on the portal and log in to it. When it is off, the Register and Login
+        pages ask them to visit their centre, where the centre fills in their form (New student in Student tracking), or
+        continues the form of a student who registered earlier (Continue in Student tracking).
       </p>
       {loadError ? <Notice tone="error">{loadError}</Notice> : null}
       {open === null && !loadError ? <div className="loading">Loading…</div> : null}

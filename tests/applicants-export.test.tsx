@@ -31,7 +31,7 @@ const OPTIONS: ListFilterOptions = {
 };
 const SUMMARY: Summary = {
   total: 60,
-  counts: { OTP_PENDING: 5, VERIFIED: 6, BASIC_DONE: 7, MAIN_DONE: 8, SUBMITTED: 34 },
+  counts: { OTP_PENDING: 5, VERIFIED: 6, CENTRE_ADDED: 0, BASIC_DONE: 7, MAIN_DONE: 8, SUBMITTED: 34 },
   stages: [],
   follow_ups: { NONE: 57, CALLED: 3 },
   approvals: { AWAITING: 12, RETURNED: 3, BATCH: 9, DIVISION: 4, COEP: 5, HEAD_OFFICE: 0, ADMIN: 6, APPROVED: 7 },

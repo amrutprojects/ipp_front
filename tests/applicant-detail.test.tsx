@@ -207,6 +207,29 @@ describe('Tracking panel: one student', () => {
     expect(await screen.findByRole('heading', { name: 'Student tracking' })).toBeInTheDocument();
   });
 
+  it.each<[string, Partial<ApplicantDetail['account']>, string]>([
+    ['signed up online, OTP not verified', { email_verified_at: null }, 'Signed up online – OTP not verified'],
+    ['signed up online, no form yet', {}, 'Signed up online – form not started'],
+    ['added at the centre, no form yet', { added_at_centre: true }, 'Added at the centre – form not started'],
+  ])('a student %s shows where they are', async (_, account, label) => {
+    const d = detail();
+    mockApi(() =>
+      json(200, {
+        data: {
+          ...d,
+          account: { ...d.account, ...account },
+          status: 'DRAFT',
+          steps: { basic_completed_at: null, main_completed_at: null, submitted_at: null },
+          registration: null,
+          approval: null,
+        },
+      }),
+    );
+    renderAt(`/manage/applicants/${ID}`);
+    await screen.findByRole('heading', { name: 'Kavya Jadhav', level: 2 });
+    expect(screen.getAllByText(label).length).toBeGreaterThan(0);
+  });
+
   it('shows the whole form with names, the masked Aadhaar, and — for empty values', async () => {
     mockApi(() => json(200, { data: detail() }));
     renderAt(`/manage/applicants/${ID}`);

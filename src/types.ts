@@ -339,7 +339,8 @@ export interface Submitted {
   status: string;
 }
 
-export type Stage = 'OTP_PENDING' | 'VERIFIED' | 'BASIC_DONE' | 'MAIN_DONE' | 'SUBMITTED';
+/* OTP_PENDING, VERIFIED: signed up online, no form yet; CENTRE_ADDED: made by the centre (New student), no form yet. */
+export type Stage = 'OTP_PENDING' | 'VERIFIED' | 'CENTRE_ADDED' | 'BASIC_DONE' | 'MAIN_DONE' | 'SUBMITTED';
 
 /*
  * A follow-up status: the code of a choice of Masters → Dropdown lists → Follow-up status (PENDING, CALLED, SECOND_CALL and
@@ -422,6 +423,7 @@ export type ApprovalFilter = 'AWAITING' | 'RETURNED' | 'WITH_CANDIDATE' | Approv
 export const APPLICATION_STAGES = [
   'OTP_PENDING',
   'VERIFIED',
+  'CENTRE_ADDED',
   'BASIC_DONE',
   'MAIN_DONE',
   'AUDITOR',
@@ -716,6 +718,8 @@ export interface ApplicantDetail {
     name: string;
     email: string;
     mobile_number: string;
+    /* Made by the centre (New student), not by the student online; missing from an older API. */
+    added_at_centre?: boolean;
     created_at: string;
     email_verified_at: string | null;
     last_login_at: string | null;

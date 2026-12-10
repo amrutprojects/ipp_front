@@ -35,8 +35,9 @@ function cardOf(r: { key: string; custom: boolean }): (typeof CARDS)[number] {
   return QUALIFICATION.has(r.key) ? 'Qualification' : 'Basic Details';
 }
 const STAGE_LABEL: Record<Stage, string> = {
-  OTP_PENDING: 'OTP pending',
-  VERIFIED: 'OTP verified',
+  OTP_PENDING: 'Signed up online – OTP not verified',
+  VERIFIED: 'Signed up online – form not started',
+  CENTRE_ADDED: 'Added at the centre – form not started',
   BASIC_DONE: 'Step 1 filled (Basic Details)',
   MAIN_DONE: 'Step 2 filled (Main Form)',
   SUBMITTED: 'Submitted',
@@ -47,6 +48,7 @@ function stageOf(d: ApplicantDetail): Stage {
   if (d.status === 'SUBMITTED' || d.steps.submitted_at) return 'SUBMITTED';
   if (d.steps.main_completed_at) return 'MAIN_DONE';
   if (d.steps.basic_completed_at) return 'BASIC_DONE';
+  if (d.account.added_at_centre) return 'CENTRE_ADDED';
   return d.account.email_verified_at ? 'VERIFIED' : 'OTP_PENDING';
 }
 

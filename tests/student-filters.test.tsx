@@ -51,7 +51,7 @@ const OPTIONS: ListFilterOptions = {
 
 const SUMMARY: Summary = {
   total: 60,
-  counts: { OTP_PENDING: 5, VERIFIED: 6, BASIC_DONE: 7, MAIN_DONE: 8, SUBMITTED: 34 },
+  counts: { OTP_PENDING: 5, VERIFIED: 6, CENTRE_ADDED: 0, BASIC_DONE: 7, MAIN_DONE: 8, SUBMITTED: 34 },
   stages: [
     { code: 'OTP_PENDING', label: 'OTP pending', count: 5 },
     { code: 'VERIFIED', label: 'Account verified', count: 6 },

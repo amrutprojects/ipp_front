@@ -32,7 +32,7 @@ const FIGURES = {
 };
 const SUMMARY = {
   total: 9,
-  counts: { OTP_PENDING: 1, VERIFIED: 0, BASIC_DONE: 0, MAIN_DONE: 1, SUBMITTED: 7 },
+  counts: { OTP_PENDING: 1, VERIFIED: 0, CENTRE_ADDED: 0, BASIC_DONE: 0, MAIN_DONE: 1, SUBMITTED: 7 },
   stages: [
     { code: 'OTP_PENDING', label: 'Account created – OTP not verified', count: 1 },
     { code: 'VERIFIED', label: 'OTP verified – form not started', count: 0 },
