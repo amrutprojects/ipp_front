@@ -37,6 +37,7 @@ import { ManageHome, NoAccessPage } from './pages/manage/ManageLayout';
 import OverviewPage from './pages/manage/OverviewPage';
 import RolesPage from './pages/manage/RolesPage';
 import { officerRoutes } from './pages/manage/officer/routes';
+import { useAppHeader } from './appHeader';
 
 /* /manage/masters: the first of the masters the user may open. */
 function MastersHome() {
@@ -52,6 +53,8 @@ function MastersHome() {
 
 /* edp.sumago.ai: the student portal at /, the tracking panel at /manage. */
 export default function App() {
+  /* The header's texts, logos and the favicon (Manage → CMS), for every page, also one without a header. */
+  useAppHeader();
   return (
     <LangProvider>
       <SessionProvider>

@@ -138,6 +138,23 @@ describe('Manage → CMS → Signed-in header', () => {
     expect(logos).toEqual(['/sumago-logo.svg', expect.stringMatching(/\/cms\/logos\/app_right\?v=v-app_right$/)]);
   });
 
+  it('a favicon for the whole application: uploaded in either tab, the browser tab shows it at once', async () => {
+    const calls = mockApi();
+    renderAt('/manage/cms/app-header');
+    const card = await screen.findByRole('group', { name: 'Favicon' });
+    expect(within(card).getByText('No favicon of its own: the built-in icons are shown.')).toBeInTheDocument();
+    await userEvent.upload(within(card).getByLabelText('Favicon image'), new File(['ico'], 'favicon.ico', { type: 'image/x-icon' }));
+    await userEvent.click(within(card).getByRole('button', { name: 'Upload logo' }));
+    expect(await screen.findByText('Favicon saved: the website, the panel and the portal show it in the browser tab.')).toBeInTheDocument();
+    expect(calls.filter((c) => c.method === 'PUT').map((c) => c.path)).toEqual(['/manage/cms/logos/favicon']);
+    const icon = document.head.querySelector('link[data-cms-favicon]');
+    expect(icon?.getAttribute('href')).toMatch(/\/cms\/logos\/favicon\?v=v-favicon$/);
+
+    /* The same favicon is offered under Site & links. */
+    await userEvent.click(screen.getByRole('link', { name: 'Site & links' }));
+    expect(await screen.findByRole('group', { name: 'Favicon' })).toBeInTheDocument();
+  });
+
   it('the website has a logo on the left and one on the right (Site & links)', async () => {
     const calls = mockApi();
     renderAt('/manage/cms/site');

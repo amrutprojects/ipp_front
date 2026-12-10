@@ -346,17 +346,20 @@ describe('Masters: technologies', () => {
     await waitFor(() => expect(within(list).getByRole('row', { name: /Web Design/ })).toHaveTextContent('Satara Centre (SAT-01)'));
     expect(within(list).getByRole('row', { name: /Data Analytics/ })).toHaveTextContent('None');
 
-    await userEvent.click(screen.getByRole('button', { name: '+ Add technology' }));
-    const form = screen.getByRole('form', { name: 'Add technology' });
+    /* The button is beside the list's title. */
+    await userEvent.click(within(list).getByRole('button', { name: '+ Add technology' }));
+    const form = screen.getByRole('dialog', { name: 'Add technology' });
     /* Nothing to fill in before the centre is chosen. */
     expect(within(form).getByLabelText(/^Name \(English\)/)).toBeDisabled();
-    expect(within(form).getByRole('button', { name: 'Add technology' })).toBeDisabled();
+    await userEvent.click(within(form).getByRole('button', { name: 'Add technology' }));
+    expect(within(form).getByText('Select the centre first.')).toBeInTheDocument();
+    expect(writes(calls)).toEqual([]);
     await userEvent.selectOptions(within(form).getByLabelText(/^Centre/), 'c2');
     await userEvent.type(within(form).getByLabelText(/^Name \(English\)/), 'Robotics');
     await userEvent.click(within(form).getByRole('button', { name: 'Add technology' }));
     expect(await screen.findByText('"Robotics" (T13) added to Satara Centre: it offers it now.')).toBeInTheDocument();
     expect(writes(calls)).toEqual([['POST', '/manage/technologies/centres/c2/technologies', { name_en: 'Robotics' }]]);
-    expect(screen.queryByRole('form', { name: 'Add technology' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Add technology' })).not.toBeInTheDocument();
 
     /* No "Centre-wise technologies" box for the Super Admin: the list's Centre column and its Add technology do it. */
     expect(screen.getByText(/Each technology belongs to a centre/)).toBeInTheDocument();

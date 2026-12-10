@@ -4,7 +4,7 @@ import { logoSrc, showAppHeader, type HeaderLogo } from '../../../appHeader';
 import { Field, fmtDate, Notice } from '../../../components/ui';
 import { messageOf } from '../masters/shared';
 import type { LandingDoc } from './cmsTypes';
-import LogoCard, { type LogoSlotText } from './LogoCard';
+import LogoCard, { FAVICON, type LogoSlotText } from './LogoCard';
 
 type Logo = LandingDoc['logo'];
 interface Texts {
@@ -15,6 +15,7 @@ interface Texts {
 interface Saved extends Texts {
   defaults: Texts;
   logos: { left: Logo; right: Logo };
+  favicon: Logo;
   updated_at: string | null;
   updated_by: string | null;
 }
@@ -44,6 +45,7 @@ const toPublic = (s: Saved) => ({
   byline_en: s.byline_en,
   byline_mr: s.byline_mr,
   logos: { left: shown(s.logos.left), right: shown(s.logos.right) },
+  favicon: shown(s.favicon),
 });
 
 /*
@@ -164,6 +166,7 @@ export default function AppHeaderPanel({ canEdit }: { canEdit: boolean }) {
           slot={RIGHT}
           onChange={(l, message) => show({ ...saved, logos: { ...saved.logos, right: l } }, message)}
         />
+        <LogoCard logo={saved.favicon ?? null} canEdit={canEdit} slot={FAVICON} onChange={(l, message) => show({ ...saved, favicon: l }, message)} />
       </div>
 
       <div className="grid">

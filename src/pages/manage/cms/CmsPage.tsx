@@ -10,7 +10,8 @@ import CoursesPanel from './CoursesPanel';
 import FaqsPanel from './FaqsPanel';
 import { Fields } from './fields';
 import AppHeaderPanel from './AppHeaderPanel';
-import LogoCard, { WEBSITE_LEFT, type LogoSlotText } from './LogoCard';
+import LogoCard, { FAVICON, WEBSITE_LEFT, type LogoSlotText } from './LogoCard';
+import { showAppHeader, useAppHeader } from '../../../appHeader';
 import { CMS_TABS, partsOf, type CmsTab } from './sections';
 
 /* The landing page's logo on the right of its title (the left one is its logo of before). */
@@ -38,6 +39,7 @@ const touches = (tab: CmsTab, key: string) => partsOf(tab).some((p) => key === p
 
 export default function CmsPage() {
   const canEdit = useCan('cms.edit');
+  const header = useAppHeader();
   const { tab: tabKey } = useParams();
   const tab = CMS_TABS.find((t) => t.key === tabKey) ?? CMS_TABS[0]!;
   const [saved, setSaved] = useState<LandingDoc | null>(null);
@@ -203,6 +205,17 @@ export default function CmsPage() {
                   slot={WEBSITE_RIGHT}
                   onChange={(logo, message) => {
                     setSaved((s) => (s ? { ...s, logo_right: logo } : s));
+                    setDone(message);
+                  }}
+                />
+                <LogoCard
+                  logo={saved.favicon ?? null}
+                  canEdit={canEdit}
+                  slot={FAVICON}
+                  onChange={(logo, message) => {
+                    setSaved((s) => (s ? { ...s, favicon: logo } : s));
+                    /* This page's own tab shows it at once. */
+                    showAppHeader({ ...header, favicon: logo ? { path: logo.path, version: logo.version } : null });
                     setDone(message);
                   }}
                 />

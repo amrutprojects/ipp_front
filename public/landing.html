@@ -133,7 +133,7 @@ html:not(.js) .page-loader{display:none}
 .brand-mark{position:relative;flex:none;width:42px;height:42px;border-radius:11px;background:var(--dark-800);color:#fff;display:grid;place-items:center;overflow:hidden}
 .brand-mark::after{content:"";position:absolute;left:0;right:0;bottom:0;height:4px;background:var(--saffron)}
 .brand-mark .icon{width:24px;height:24px;margin-top:-3px}
-.brand-logo{display:block;height:46px;width:auto;max-width:190px;object-fit:contain}
+.brand-logo{display:block;flex:none;height:46px;width:auto;max-width:190px;object-fit:contain}
 /* The logo on the right of the title (Manage → CMS → Site & links → Logo on the right). */
 .brand-logo-r{display:block;flex:none;height:46px;width:auto;max-width:190px;object-fit:contain}
 .brand-text{display:flex;flex-direction:column;line-height:1.1;font-weight:800;text-transform:uppercase;white-space:nowrap;min-width:0}
@@ -166,7 +166,11 @@ html:not(.js) .page-loader{display:none}
   .nav-toggle,.mobile-menu,.menu-backdrop{display:none}
   .header-cta{margin-left:6px}
 }
-@media (max-width:560px){.header-cta{display:none}}
+@media (max-width:560px){
+  .header-cta{display:none}
+  /* With a logo on each side, a long title wraps instead of running under the right logo or the menu button. */
+  .brand:has(.brand-logo-r) .brand-text{white-space:normal}
+}
 @media (max-width:380px){
   .brand-mark{width:38px;height:38px}
   .brand-logo,.brand-logo-r{height:38px;max-width:150px}
@@ -504,6 +508,10 @@ html:not(.js) .page-loader{display:none}
 .brand-light .l1{color:#fff}
 .brand-light .l2{color:var(--glow)}
 .brand-light .brand-logo,.brand-light .brand-logo-r{background:#fff;border-radius:10px;padding:5px 8px;height:52px}
+/* The footer's column is narrow: with a logo on each side, the two logos stay side by side and the title goes under them. */
+.brand-light:has(.brand-logo-r){flex-wrap:wrap;row-gap:10px}
+.brand-light:has(.brand-logo-r) .brand-text{order:3;flex-basis:100%;white-space:normal}
+.brand-light:has(.brand-logo-r) .brand-logo-r{order:2}
 .footer-about p{max-width:42ch}
 .footer-portal p{margin-bottom:16px}
 .footer-portal .actions{flex-direction:column;align-items:stretch;max-width:280px}
@@ -1227,6 +1235,13 @@ html:not(.js) .page-loader{display:none}
 
   function render(data) {
     C = data.content; COURSES = data.courses; FAQS = data.faqs; LOGO = data.logo; LOGO_RIGHT = data.logo_right || '';
+    /* The browser tab's icon: the one uploaded in Manage → CMS (Favicon), else the built-in one. */
+    var fav = doc.querySelector('link[rel="icon"]');
+    if (fav) {
+      if (!fav.getAttribute('data-built-in')) fav.setAttribute('data-built-in', fav.getAttribute('href'));
+      if (data.favicon) { fav.removeAttribute('type'); fav.setAttribute('href', data.favicon); }
+      else { fav.setAttribute('type', 'image/svg+xml'); fav.setAttribute('href', fav.getAttribute('data-built-in')); }
+    }
     if (C.seo.title) doc.title = C.seo.title;
     setMeta('meta[name="description"]', C.seo.description);
     setMeta('meta[name="keywords"]', C.seo.keywords);
@@ -1363,10 +1378,11 @@ html:not(.js) .page-loader{display:none}
       courses: list(d.courses).filter(function (c) { return isObj(c) && c.title && c.is_active !== false; }),
       faqs: list(d.faqs).filter(function (f) { return isObj(f) && f.question && f.is_active !== false; }),
       logo: logo,
-      logo_right: imageOf(d.logo_right)
+      logo_right: imageOf(d.logo_right),
+      favicon: imageOf(d.favicon)
     };
   }
-  var DEFAULTS = { content: DEFAULT_CONTENT, courses: DEFAULT_COURSES, faqs: DEFAULT_FAQS, logo: null, logo_right: '' };
+  var DEFAULTS = { content: DEFAULT_CONTENT, courses: DEFAULT_COURSES, faqs: DEFAULT_FAQS, logo: null, logo_right: '', favicon: '' };
   var shownOnce = false;
   function show(d) {
     var first = !shownOnce;

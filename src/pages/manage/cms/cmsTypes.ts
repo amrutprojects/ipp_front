@@ -20,6 +20,8 @@ export interface LandingDoc {
   logo: { mime_type: string; size_bytes: number; version: string; path: string; updated_at: string } | null;
   /* The logo on the right of the title (absent from an older API: none). */
   logo_right?: LandingDoc['logo'];
+  /* The whole application's favicon (absent from an older API: none). */
+  favicon?: LandingDoc['logo'];
   updated_at: string | null;
   updated_by: string | null;
 }

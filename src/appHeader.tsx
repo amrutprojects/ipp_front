@@ -16,12 +16,15 @@ export interface AppHeader {
   byline_en: string;
   byline_mr: string;
   logos: { left: HeaderLogo | null; right: HeaderLogo | null };
+  /* The browser tab's icon of the whole application (Manage → CMS); null = the built-in one. */
+  favicon: HeaderLogo | null;
 }
 export const DEFAULT_APP_HEADER: AppHeader = {
   title: '3 MONTH INTERNSHIP PLACEMENT PROGRAM',
   byline_en: 'by Sumago Infotech Pvt. Ltd.',
   byline_mr: 'सुमागो इन्फोटेक प्रा. लि. द्वारे',
   logos: { left: null, right: null },
+  favicon: null,
 };
 
 let kept: AppHeader | null = null;
@@ -44,7 +47,26 @@ function readHeader(d: unknown): AppHeader {
       left: isLogo(logos.left) ? logos.left : null,
       right: isLogo(logos.right) ? logos.right : null,
     },
+    favicon: isLogo(v.favicon) ? v.favicon : null,
   };
+}
+
+/* The icons of index.html, put back when the CMS favicon is removed. */
+let builtInIcons: HTMLLinkElement[] | null = null;
+/* The browser tab's icon: the one uploaded in the CMS, else the built-in ones. */
+function applyFavicon(favicon: HeaderLogo | null) {
+  if (typeof document === 'undefined') return;
+  const head = document.head;
+  builtInIcons ??= [...head.querySelectorAll<HTMLLinkElement>('link[rel="icon"]')];
+  head.querySelectorAll('link[data-cms-favicon]').forEach((l) => l.remove());
+  if (favicon) {
+    builtInIcons.forEach((l) => l.remove());
+    const link = document.createElement('link');
+    link.rel = 'icon';
+    link.href = logoSrc(favicon);
+    link.dataset.cmsFavicon = '';
+    head.appendChild(link);
+  } else builtInIcons.forEach((l) => l.isConnected || head.appendChild(l));
 }
 
 /* Shows a header saved in the CMS everywhere on this page at once; the browser tab is named by its title too. */
@@ -52,6 +74,7 @@ export function showAppHeader(h: unknown) {
   const before = kept?.title ?? DEFAULT_APP_HEADER.title;
   kept = readHeader(h);
   if (typeof document !== 'undefined' && document.title === before) document.title = kept.title;
+  applyFavicon(kept.favicon);
   for (const tell of listeners) tell(kept);
 }
 
@@ -87,4 +110,5 @@ export const logoSrc = (logo: HeaderLogo) => apiUrl(`${logo.path}?v=${encodeURIC
 export function resetAppHeader() {
   kept = null;
   asked = null;
+  applyFavicon(null);
 }

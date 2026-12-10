@@ -19,7 +19,22 @@ export interface LogoSlotText {
   saved: string;
   removed: string;
   removeNote: string;
+  /* The favicon: an .ico file is taken too, and it is called an icon. */
+  icon?: boolean;
 }
+/* The favicon of the whole application: the website, the panel and the portal (the same one in both CMS tabs). */
+export const FAVICON: LogoSlotText = {
+  id: 'cms-favicon-file',
+  endpoint: '/manage/cms/logos/favicon',
+  legend: 'Favicon',
+  alt: 'Current favicon',
+  empty: 'No favicon of its own: the built-in icons are shown.',
+  saved: 'Favicon saved: the website, the panel and the portal show it in the browser tab.',
+  removed: 'Favicon removed: the built-in icons are shown again.',
+  removeNote: 'The browser tabs show the built-in icons again. You can upload a favicon again at any time.',
+  icon: true,
+};
+const ICO_TYPES = ['image/x-icon', 'image/vnd.microsoft.icon'];
 export const WEBSITE_LEFT: LogoSlotText = {
   id: 'cms-logo-file',
   endpoint: '/manage/cms/landing/logo',
@@ -54,7 +69,11 @@ export default function LogoCard({
 
   const upload = async () => {
     if (!file) return setError('Choose an image first.');
-    if (!TYPES.includes(file.type)) return setError('The logo must be a PNG, JPG, WebP or SVG image.');
+    const types = slot.icon ? [...TYPES, ...ICO_TYPES] : TYPES;
+    /* An .ico file may come without a type from some browsers: its name says it. */
+    const isIco = slot.icon && /\.ico$/i.test(file.name);
+    if (!types.includes(file.type) && !isIco)
+      return setError(slot.icon ? 'The icon must be a PNG, JPG, WebP, SVG or ICO image.' : 'The logo must be a PNG, JPG, WebP or SVG image.');
     if (file.size > MAX_BYTES) return setError('The logo must be at most 1 MB.');
     setBusy(true);
     setError('');
@@ -98,13 +117,17 @@ export default function LogoCard({
                 key={inputKey}
                 id={slot.id}
                 type="file"
-                accept={TYPES.join(',')}
+                accept={(slot.icon ? [...TYPES, ...ICO_TYPES, '.ico'] : TYPES).join(',')}
                 onChange={(e) => {
                   setError('');
                   setFile(e.target.files?.[0] ?? null);
                 }}
               />
-              <p className="hint">PNG, JPG, WebP or SVG, at most 1 MB. A wide logo about 60 pixels high looks best.</p>
+              <p className="hint">
+                {slot.icon
+                  ? 'ICO, PNG or SVG, at most 1 MB. A square image of at least 48 × 48 pixels looks best.'
+                  : 'PNG, JPG, WebP or SVG, at most 1 MB. A wide logo about 60 pixels high looks best.'}
+              </p>
               <div className="row" style={{ gap: 8 }}>
                 <button type="button" className="btn sm" disabled={!file || busy} onClick={() => void upload()}>
                   {busy ? 'Uploading…' : logo ? 'Replace logo' : 'Upload logo'}

@@ -83,6 +83,7 @@ export default function MasterList({
   canDelete = true,
   showCode = false,
   extraColumn,
+  headerAction,
   onChanged,
 }: {
   kind: string;
@@ -93,6 +94,8 @@ export default function MasterList({
   showCode?: boolean;
   /* One more column after the names (the technologies' centres). */
   extraColumn?: { label: string; cell: (row: MasterOption) => ReactNode };
+  /* A button of the page's own beside the title (where "+ Add" is). */
+  headerAction?: ReactNode;
   onChanged?: () => void;
 }) {
   const canEdit = useCan('masters.edit');
@@ -186,6 +189,7 @@ export default function MasterList({
             + Add
           </button>
         ) : null}
+        {headerAction}
       </div>
       {error ? <Notice tone="error">{error}</Notice> : null}
       {done ? <Notice tone="ok">{done}</Notice> : null}

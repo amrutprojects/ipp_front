@@ -5,7 +5,7 @@ import { useCan, useIsSuper } from '../../../session';
 import type { CentreTechnologies, MasterOption } from '../../../types';
 import { MastersShell } from '../ManageLayout';
 import MasterList from './MasterList';
-import { messageOf, ViewOnlyNotice } from './shared';
+import { FormDialog, messageOf, ViewOnlyNotice } from './shared';
 
 /* POST /manage/technologies/centres/:id/technologies: the centre as it is now, the technology's code, and whether it is new. */
 interface Added {
@@ -258,128 +258,94 @@ function CentreTechnologiesSection({ version, onAdded }: { version: number; onAd
 }
 
 /*
- * The Super Admin adds a technology under the Technology list: the centre first, then the names. Always a new one, that
- * centre's own; refused when that centre already has one of the name.
+ * The Super Admin's "Add technology" (beside the Technology list's title): the centre first, then the names. Always a new
+ * one, that centre's own; refused when that centre already has one of the name.
  */
-function AddTechnology({ centres, onAdded }: { centres: CentreTechnologies[]; onAdded: (message: string) => void }) {
-  const [open, setOpen] = useState(false);
+function AddTechnologyDialog({
+  centres,
+  onClose,
+  onAdded,
+}: {
+  centres: CentreTechnologies[];
+  onClose: () => void;
+  onAdded: (message: string) => void;
+}) {
   const [centreId, setCentreId] = useState('');
   const [nameEn, setNameEn] = useState('');
   const [nameMr, setNameMr] = useState('');
-  const [issues, setIssues] = useState<{ centre?: string; name?: string }>({});
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
   const centre = centres.find((c) => c.centre_id === centreId);
-  const close = () => {
-    setOpen(false);
-    setCentreId('');
-    setNameEn('');
-    setNameMr('');
-    setIssues({});
-    setError('');
+  const save = async () => {
+    if (!centre) return;
+    const res = await api<Added>(`/manage/technologies/centres/${encodeURIComponent(centre.centre_id)}/technologies`, {
+      method: 'POST',
+      realm: 'manage',
+      body: { name_en: nameEn.trim(), ...(nameMr.trim() ? { name_mr: nameMr.trim() } : {}) },
+    });
+    onAdded(`"${nameEn.trim()}" (${res.data.code}) added to ${centre.centre}: it offers it now.`);
   };
-
-  const add = async (e: FormEvent) => {
-    e.preventDefault();
-    if (busy) return;
-    const found = { centre: centre ? undefined : 'Select the centre first.', name: nameEn.trim() ? undefined : 'Enter the name of the technology.' };
-    setIssues(found);
-    setError('');
-    if (found.centre || found.name || !centre) return;
-    setBusy(true);
-    try {
-      const res = await api<Added>(`/manage/technologies/centres/${encodeURIComponent(centre.centre_id)}/technologies`, {
-        method: 'POST',
-        realm: 'manage',
-        body: { name_en: nameEn.trim(), ...(nameMr.trim() ? { name_mr: nameMr.trim() } : {}) },
-      });
-      const message = `"${nameEn.trim()}" (${res.data.code}) added to ${centre.centre}: it offers it now.`;
-      close();
-      onAdded(message);
-    } catch (err) {
-      setError(messageOf(err, 'Could not add the technology'));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  if (!open)
-    return (
-      <div className="actions" style={{ marginTop: 12 }}>
-        <span className="muted fs13">A technology is always added to a centre.</span>
-        <button type="button" className="btn" onClick={() => setOpen(true)}>
-          + Add technology
-        </button>
-      </div>
-    );
   return (
-    <form className="card" onSubmit={(e) => void add(e)} noValidate style={{ marginTop: 12 }} aria-labelledby="super-add-tech-title">
-      <h3 id="super-add-tech-title" style={{ margin: '0 0 8px' }}>
-        Add technology
-      </h3>
-      {error ? <Notice tone="error">{error}</Notice> : null}
-      <div className="grid">
-        <Field id="super-tech-centre" label="Centre" error={issues.centre} wide>
-          <select
-            id="super-tech-centre"
-            className="inp"
-            value={centreId}
-            onChange={(e) => {
-              setCentreId(e.target.value);
-              setIssues({});
-              setError('');
-            }}
-            aria-invalid={!!issues.centre || undefined}
-          >
-            <option value="">Select centre</option>
-            {centres.map((c) => (
-              <option key={c.centre_id} value={c.centre_id}>
-                {c.centre} ({c.centre_code})
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field id="super-tech-name-en" label="Name (English)" error={issues.name}>
-          <input
+    <FormDialog
+      title="Add technology"
+      submit="Add technology"
+      check={() => ({
+        centre: centre ? '' : 'Select the centre first.',
+        name_en: !nameEn.trim() ? 'Enter the name of the technology.' : '',
+      })}
+      save={save}
+      onClose={onClose}
+    >
+      {(errors) => (
+        <div className="grid one">
+          <Field id="super-tech-centre" label="Centre" error={errors.centre}>
+            <select
+              id="super-tech-centre"
+              className="inp"
+              value={centreId}
+              onChange={(e) => setCentreId(e.target.value)}
+              aria-invalid={!!errors.centre || undefined}
+              data-autofocus
+            >
+              <option value="">Select centre</option>
+              {centres.map((c) => (
+                <option key={c.centre_id} value={c.centre_id}>
+                  {c.centre} ({c.centre_code})
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field
             id="super-tech-name-en"
-            className="inp"
-            value={nameEn}
-            maxLength={150}
-            disabled={!centre}
-            onChange={(e) => {
-              setNameEn(e.target.value);
-              setIssues({});
-            }}
-            aria-invalid={!!issues.name || undefined}
-          />
-        </Field>
-        <Field id="super-tech-name-mr" label="Name (Marathi, optional)" required={false}>
-          <input
-            id="super-tech-name-mr"
-            className="inp"
-            value={nameMr}
-            maxLength={150}
-            disabled={!centre}
-            onChange={(e) => setNameMr(e.target.value)}
-          />
-        </Field>
-      </div>
-      <div className="actions">
-        <span className="muted fs13">
-          {centre
-            ? `${centre.centre} cannot have two technologies of the same name; another centre may have its own of that name.`
-            : 'Choose the centre first: the technology becomes that centre\'s own.'}
-        </span>
-        <span className="row" style={{ gap: 8 }}>
-          <button type="button" className="btn ghost" onClick={close} disabled={busy}>
-            Cancel
-          </button>
-          <button type="submit" className="btn" disabled={busy || !centre}>
-            {busy ? 'Adding…' : 'Add technology'}
-          </button>
-        </span>
-      </div>
-    </form>
+            label="Name (English)"
+            error={errors.name_en ?? errors['body.name_en']}
+            hint={
+              centre
+                ? `${centre.centre} cannot have two technologies of the same name; another centre may have its own of that name.`
+                : 'Choose the centre first: the technology becomes that centre’s own.'
+            }
+          >
+            <input
+              id="super-tech-name-en"
+              className="inp"
+              value={nameEn}
+              maxLength={150}
+              disabled={!centre}
+              onChange={(e) => setNameEn(e.target.value)}
+            />
+          </Field>
+          <Field id="super-tech-name-mr" label="Name (Marathi, optional)" required={false}>
+            <input
+              id="super-tech-name-mr"
+              className="inp"
+              lang="mr"
+              value={nameMr}
+              maxLength={150}
+              disabled={!centre}
+              onChange={(e) => setNameMr(e.target.value)}
+            />
+          </Field>
+        </div>
+      )}
+    </FormDialog>
   );
 }
 
@@ -397,6 +363,7 @@ export default function TechnologiesPage() {
   const [version, setVersion] = useState(0);
   const [added, setAdded] = useState(0);
   const [done, setDone] = useState('');
+  const [adding, setAdding] = useState(false);
   const seesCentres = useCan('technologies.view', 'technologies.edit');
   const [centres, setCentres] = useState<CentreTechnologies[]>([]);
   /* The centres and their technologies, for the list's Centre column and the add form. */
@@ -432,6 +399,20 @@ export default function TechnologiesPage() {
             title="Technologies"
             showCode
             canAdd={false}
+            headerAction={
+              superAdds ? (
+                <button
+                  type="button"
+                  className="btn sm"
+                  onClick={() => {
+                    setDone('');
+                    setAdding(true);
+                  }}
+                >
+                  + Add technology
+                </button>
+              ) : null
+            }
             extraColumn={
               seesCentres
                 ? {
@@ -448,10 +429,12 @@ export default function TechnologiesPage() {
               setVersion((v) => v + 1);
             }}
           />
-          {superAdds ? (
-            <AddTechnology
+          {adding ? (
+            <AddTechnologyDialog
               centres={centres}
+              onClose={() => setAdding(false)}
               onAdded={(message) => {
+                setAdding(false);
                 setDone(message);
                 setAdded((n) => n + 1);
                 setVersion((v) => v + 1);
