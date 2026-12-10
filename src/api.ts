@@ -202,6 +202,29 @@ export async function downloadFile(path: string, realm: Realm, fallbackName: str
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
+/*
+ * A file fetched with the realm's token, as a Blob (shown in the page, e.g. an officer's preview of a document). A refusal is
+ * an ApiError with the server's message; a 401 ends the session as api() does; an abort is passed on as it is.
+ */
+export async function fetchBlob(path: string, realm: Realm, signal?: AbortSignal): Promise<Blob> {
+  let res: Response;
+  try {
+    res = await fetch(`${BASE}/edp${path}`, { headers: { Authorization: `Bearer ${tokens.get(realm) ?? ''}` }, signal });
+  } catch (e) {
+    if ((e as Error)?.name === 'AbortError') throw e;
+    throw new ApiError('Could not reach the server. Check your internet connection and try again.', 0, 'NETWORK');
+  }
+  if (!res.ok) {
+    const json = (await res.json().catch(() => null)) as { message?: string; error?: { code?: string } } | null;
+    if (res.status === 401) {
+      tokens.clear(realm);
+      unauthorizedHandlers[realm]?.();
+    }
+    throw new ApiError(json?.message ?? `Request failed (${res.status})`, res.status, json?.error?.code);
+  }
+  return res.blob();
+}
+
 export interface PageMeta {
   page: number;
   limit: number;

@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { api, ApiError } from '../api';
 import { AuthLayout } from '../components/AuthLayout';
 import { CasteEligibility, EligibilityConfirmed, rememberConfirmation, rememberedConfirmation } from '../components/CasteEligibility';
+import { NewAccountLine } from '../components/RegistrationClosed';
 import { Field, Notice, PasswordInput } from '../components/ui';
 import { serverMessage, toFailure, useLang, type Failure, type Pick } from '../i18n';
 import { useStudent } from '../session';
@@ -72,9 +73,7 @@ export default function LoginPage() {
           }}
         />
         <div className="sep" />
-        <p className="center fs13" style={{ margin: 0 }}>
-          {T('कार्यक्रमात नवीन आहात?', 'New to the programme?')} <Link to="/register">{T('खाते तयार करा', 'Create an account')}</Link>
-        </p>
+        <NewAccountLine />
       </AuthLayout>
     );
 
@@ -135,9 +134,7 @@ export default function LoginPage() {
         </button>
       </form>
       <div className="sep" />
-      <p className="center fs13" style={{ margin: 0 }}>
-        {T('कार्यक्रमात नवीन आहात?', 'New to the programme?')} <Link to="/register">{T('खाते तयार करा', 'Create an account')}</Link>
-      </p>
+      <NewAccountLine />
       <p className="disclaim center mt16">{T('आपला पासवर्ड कोणालाही सांगू नका.', 'Never share your password with anyone.')}</p>
     </AuthLayout>
   );

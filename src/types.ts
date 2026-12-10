@@ -193,6 +193,8 @@ export interface Options {
   help?: HelpContent;
   /* Each centre's own support, welcome and help (only centres that saved theirs); the ones above are the defaults. */
   centre_settings?: Record<string, CentreTexts>;
+  /* Whether students may create their own account (Super Admin → Settings); false = they register at their centre. */
+  registration_open?: boolean;
 }
 
 /* What a centre shows its students. */
@@ -906,6 +908,8 @@ export type Permission =
   | 'students.export'
   | 'students.edit'
   | 'students.delete'
+  /* "Fill a new form (at the centre)": the account and the whole form of a student who visits the centre. */
+  | 'students.create'
   | 'documents.view'
   | 'documents.verify'
   | 'approval.approve'
@@ -930,7 +934,15 @@ export type Permission =
   | 'link.manage'
   | 'cms.view'
   | 'cms.edit'
-  | 'activity.view';
+  | 'activity.view'
+  /* The officers' approval chain (Divisional Officer → COEP → Head Office): its screens, and deciding at each level. */
+  | 'officer.view'
+  | 'officer.division'
+  | 'officer.coep'
+  | 'officer.head_office';
+
+/* The permissions of the officers' screens (module `officer`). */
+export const OFFICER_PERMISSIONS: readonly Permission[] = ['officer.view', 'officer.division', 'officer.coep', 'officer.head_office'];
 
 export interface CentreRef {
   id: string;
@@ -969,6 +981,8 @@ export interface ManageUser {
   centres: CentreRef[];
   /* The user's own grants (allowed) and denials, over the role's permissions. */
   permissions: { permission: Permission; allowed: boolean }[];
+  /* A Divisional Officer's districts (officer.division): they decide the forms of their batches. */
+  districts?: { id: string; name: string }[];
   is_active: boolean;
   last_login_at: string | null;
   created_at: string;

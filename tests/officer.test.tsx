@@ -1,0 +1,552 @@
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, useLocation } from 'react-router-dom';
+import App from '../src/App';
+import { homeOf } from '../src/pages/manage/ManageLayout';
+import type {
+  ApplicationDetail,
+  ApplicationRow,
+  ApprovalEvent,
+  ApprovalSummary,
+  BatchRow,
+  ChainState,
+  DashboardFigures,
+  Stage,
+} from '../src/pages/manage/officer/types';
+import type { Admin, ManageUser, Role } from '../src/types';
+import { adminOf, type TestRole } from './admins';
+
+/*
+ * The officers' approval chain in the panel (/manage/officer, Sarthi's IPP Approvals): who sees the menu, the list's tabs, the
+ * approve and reject dialogs and their reasons, read-only for officer.view alone, the Super Admin deciding only at SUPER_ADMIN,
+ * the documents' preview, the approval chain, and a Divisional Officer's districts on the Users page.
+ */
+const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+
+const PUNE = { id: '11111111-1111-4111-8111-111111111111', name: 'Pune' };
+const BATCH_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const NO_ONE: Record<Stage, number> = { AUDITOR: 0, DIVISION: 0, COEP: 0, HEAD_OFFICE: 0, SUPER_ADMIN: 0, APPROVED: 0 };
+const counts = (over: Partial<Record<Stage, number>> = {}) => ({ ...NO_ONE, ...over });
+
+const summary = (over: Partial<ApprovalSummary> = {}): ApprovalSummary => ({
+  stages: ['DIVISION'],
+  districts: [PUNE],
+  headOfficeEnabled: true,
+  toDecide: 12,
+  sentBack: 2,
+  counts: counts({ DIVISION: 12, COEP: 20, APPROVED: 3 }),
+  views: { TO_DECIDE: 12, SENT_ON: 23, SENT_BACK: 4, ALL: 39 },
+  chain: { division: true, coep: true, headOffice: true },
+  ...over,
+});
+const readOnlySummary = (over: Partial<ApprovalSummary> = {}) => summary({ stages: [], districts: null, toDecide: 0, sentBack: 0, ...over });
+
+const event = (over: Partial<ApprovalEvent> = {}): ApprovalEvent => ({
+  event: 'RECEIVED',
+  from: null,
+  to: 'DIVISION',
+  reason: null,
+  by: 'IPP',
+  role: null,
+  at: '2026-11-20T05:00:00.000Z',
+  ...over,
+});
+const row = (over: Partial<ApplicationRow> = {}): ApplicationRow => ({
+  id: 'app-1',
+  registrationId: 'IPP-000001',
+  registrationNumber: '202611200001',
+  name: 'Asha Patil',
+  mobile: '9876543210',
+  email: 'asha@example.invalid',
+  district: PUNE,
+  category: 'OBC',
+  centre: 'Shivajinagar Centre',
+  technology: 'Data Analytics',
+  stage: 'DIVISION',
+  stageLabel: 'With Divisional Officer',
+  stageUpdatedAt: '2026-11-20T05:00:00.000Z',
+  batch: { id: BATCH_ID, code: 'IPP-B-0001', name: 'Pune 1', centre: { code: 'SHV', name: 'Shivajinagar Centre' } },
+  documents: { uploaded: 4, verified: 3 },
+  lastEvent: event(),
+  canDecide: true,
+  reasonRequired: false,
+  ...over,
+});
+const detail = (over: Partial<ApplicationDetail> = {}): ApplicationDetail => ({
+  ...row(),
+  aadhaarMasked: 'XXXX-XXXX-1234',
+  formDistrict: 'Pune',
+  submittedAt: '2026-11-18T05:00:00.000Z',
+  auditor: { approvedAt: '2026-11-19T05:00:00.000Z', by: 'Auditor One', reason: 'Every document verified' },
+  fields: [
+    { key: 'father', step: 1, labelEn: 'Father name', labelMr: 'वडिलांचे नाव', type: 'TEXT', text: 'Suresh' },
+    { key: 'qualification', step: 2, labelEn: 'Qualification', labelMr: 'शैक्षणिक पात्रता', type: 'SELECT', text: 'B.Sc' },
+  ],
+  documentList: [
+    {
+      code: 'PHOTO',
+      name: 'Photo',
+      nameMr: null,
+      required: true,
+      kind: 'DOCUMENT',
+      file: { name: 'photo.png', mime: 'image/png', size: 2048, uploadedAt: '2026-11-18T05:00:00.000Z' },
+      verified: true,
+      verifiedAt: '2026-11-19T05:00:00.000Z',
+      verifiedBy: 'Auditor One',
+    },
+    {
+      code: 'CASTE CERT',
+      name: 'Caste certificate',
+      nameMr: null,
+      required: true,
+      kind: 'DOCUMENT',
+      file: { name: 'caste.pdf', mime: 'application/pdf', size: 3 * 1024 * 1024, uploadedAt: '2026-11-18T05:00:00.000Z' },
+      verified: false,
+      verifiedAt: null,
+      verifiedBy: null,
+    },
+    { code: 'PAN', name: 'PAN card', nameMr: null, required: false, kind: 'DOCUMENT', file: null, verified: false, verifiedAt: null, verifiedBy: null },
+  ],
+  edits: [],
+  history: [event()],
+  approveTo: { stage: 'COEP', label: 'With COEP' },
+  rejectTo: { stage: 'AUDITOR', label: 'With IPP Auditor' },
+  ...over,
+});
+const batch = (over: Partial<BatchRow> = {}): BatchRow => ({
+  id: BATCH_ID,
+  code: 'IPP-B-0001',
+  name: 'Pune 1',
+  district: PUNE,
+  centre: { code: 'SHV', name: 'Shivajinagar Centre' },
+  size: 30,
+  startDate: '2026-12-01',
+  endDate: '2027-02-28',
+  deliveryMode: 'OFFLINE',
+  technology: 'Data Analytics',
+  sentBy: 'Auditor One',
+  receivedAt: '2026-11-20T05:00:00.000Z',
+  status: 'NOT_STARTED',
+  students: 2,
+  stages: counts({ DIVISION: 2 }),
+  toDecide: 2,
+  ...over,
+});
+const FIGURES: DashboardFigures = {
+  districts: null,
+  pipeline: { received: 40, auditorApproved: 35, divisionApproved: 20, coepApproved: 5, finalApproved: 3 },
+  batches: { total: 2, ongoing: 1, ended: 0 },
+  inTraining: 2,
+  courses: [{ name: 'Data Analytics', applications: 10, enrolled: 3 }],
+  centres: [{ code: 'SHV', name: 'Shivajinagar Centre', applications: 10, enrolled: 3, batches: 1 }],
+};
+const CHAIN: ChainState = { division: true, coep: true, headOffice: true, updatedAt: null, updatedBy: null };
+const page = (items: unknown[]) => ({ data: items, meta: { page: 1, limit: 25, total: items.length, totalPages: 1 } });
+
+interface Opts {
+  role?: TestRole;
+  admin?: Admin;
+  summary?: ApprovalSummary;
+  rows?: ApplicationRow[];
+  detail?: ApplicationDetail;
+  /* The answer of a write: the detail after it, or an error. */
+  approve?: () => Response;
+  reject?: () => Response;
+}
+type Call = { method: string; path: string; query: URLSearchParams; body: unknown };
+
+function mockApi(opts: Opts = {}) {
+  const calls: Call[] = [];
+  const me = opts.admin ?? adminOf(opts.role ?? 'ADMIN');
+  let chain = { ...CHAIN };
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    const url = new URL(String(input), 'http://x');
+    const path = decodeURIComponent(url.pathname.replace(/^.*\/edp/, ''));
+    const method = init?.method ?? 'GET';
+    const body: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
+    calls.push({ method, path, query: url.searchParams, body });
+    const O = '/manage/officer';
+    if (path === '/manage/me') return json(200, { data: me });
+    if (path === '/manage/notifications') return json(200, { ...page([]), meta: { page: 1, limit: 20, total: 0, totalPages: 1, unread: 0 } });
+    if (path === `${O}/summary`) return json(200, { data: opts.summary ?? summary() });
+    if (path === `${O}/dashboard`) return json(200, { data: FIGURES });
+    if (path === `${O}/districts`) return json(200, { data: [{ ...PUNE, code: 'PN' }, { id: '22222222-2222-4222-8222-222222222222', name: 'Satara', code: 'ST' }] });
+    if (path === `${O}/centres`) return json(200, { data: [{ code: 'SHV', name: 'Shivajinagar Centre' }] });
+    if (path === `${O}/applications` && method === 'GET') return json(200, page(opts.rows ?? [row()]));
+    if (path === `${O}/applications/app-1`) return json(200, { data: opts.detail ?? detail() });
+    if (path.startsWith(`${O}/applications/app-1/documents/`)) return new Response(new Blob(['file'], { type: 'application/octet-stream' }), { status: 200 });
+    if (path === `${O}/applications/app-1/approve` || path === `${O}/applications/app-2/approve`)
+      return opts.approve?.() ?? json(200, { data: detail({ stage: 'COEP', stageLabel: 'With COEP', canDecide: false }) });
+    if (path === `${O}/applications/app-1/reject`) return opts.reject?.() ?? json(200, { data: detail({ stage: 'AUDITOR', stageLabel: 'With IPP Auditor', canDecide: false }) });
+    if (path === `${O}/approve`) return json(200, { data: { approved: 1, skipped: 0, applications: [] } });
+    if (path === `${O}/batches` && method === 'GET') return json(200, page([batch()]));
+    if (path === `${O}/batches/${BATCH_ID}`) return json(200, { data: batch() });
+    if (path === `${O}/officers`) return json(200, { data: { officers: [{ id: 'u-do', name: 'Divya Officer', email: 'do@example.invalid', isActive: true, districts: [PUNE] }], withoutOfficer: [] } });
+    if (path === `${O}/chain` && method === 'PUT') {
+      chain = { ...chain, ...(body as Partial<ChainState>) };
+      return json(200, { data: { ...chain, moved: 3 } });
+    }
+    if (path === `${O}/chain`) return json(200, { data: chain });
+    return json(404, { message: 'not mocked' });
+  });
+  return calls;
+}
+const writes = (calls: Call[]) => calls.filter((c) => c.method !== 'GET').map((c) => [c.method, c.path, c.body]);
+const lastQuery = (calls: Call[], path: string) => [...calls].reverse().find((c) => c.path === path && c.method === 'GET')?.query;
+
+function Where() {
+  const l = useLocation();
+  return <div data-testid="where">{l.pathname + l.search}</div>;
+}
+const renderAt = (path: string) =>
+  render(
+    <MemoryRouter initialEntries={[path]}>
+      <App />
+      <Where />
+    </MemoryRouter>,
+  );
+const where = () => screen.getByTestId('where').textContent;
+const links = (name: string) => within(screen.getByRole('navigation', { name })).getAllByRole('link').map((a) => a.textContent);
+
+beforeEach(() => {
+  window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
+  localStorage.setItem('edp.manage.token', 'manage-token');
+  URL.createObjectURL = vi.fn(() => 'blob:doc');
+  URL.revokeObjectURL = vi.fn();
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  localStorage.clear();
+});
+
+describe('Approvals in the menu', () => {
+  it('an officer whose permissions are only officer.* sees Approvals alone, without Officers', async () => {
+    mockApi({ role: ['officer.view', 'officer.coep'] });
+    renderAt('/manage/officer');
+    expect(await screen.findByRole('heading', { name: 'COEP Dashboard' })).toBeInTheDocument();
+    await waitFor(() => expect(links('Tracking panel sections')).toEqual(['Approvals']));
+    expect(links('Approvals')).toEqual(['Dashboard', 'Applications', 'Batches']);
+  });
+
+  it.each<[TestRole, string]>([
+    [['officer.view'], '/manage/officer'],
+    [['officer.division'], '/manage/officer'],
+    [['officer.coep'], '/manage/officer'],
+    [['officer.head_office'], '/manage/officer'],
+    [['batches.view', 'officer.view'], '/manage/batches'],
+  ])('the first page of %j is %s', (role, home) => {
+    expect(homeOf(adminOf(role))).toBe(home);
+  });
+
+  it('the Super Admin sees Approvals, with Officers', async () => {
+    mockApi();
+    renderAt('/manage/officer/batches');
+    expect(await screen.findByRole('heading', { name: 'IPP Batches' })).toBeInTheDocument();
+    await waitFor(() => expect(links('Tracking panel sections')).toContain('Approvals'));
+    expect(links('Approvals')).toEqual(['Dashboard', 'Applications', 'Batches', 'Officers']);
+  });
+
+  it('a user without an officer permission has no Approvals and is sent away from it', async () => {
+    mockApi({ role: ['batches.view'] });
+    renderAt('/manage/officer/applications');
+    await waitFor(() => expect(where()).toBe('/manage/batches'));
+    expect(links('Tracking panel sections')).not.toContain('Approvals');
+  });
+
+  it('an officer is sent away from the Super Admin’s Officers page', async () => {
+    mockApi({ role: ['officer.view', 'officer.division'] });
+    renderAt('/manage/officer/officers');
+    await waitFor(() => expect(where()).toBe('/manage/officer'));
+  });
+});
+
+describe('The applications list', () => {
+  it('shows the four tabs with their counts, opens To decide, and asks the API for the tab chosen', async () => {
+    const calls = mockApi({ role: ['officer.view', 'officer.division'] });
+    renderAt('/manage/officer/applications');
+    const tabs = await screen.findByRole('group', { name: 'Applications' });
+    expect(within(tabs).getAllByRole('button').map((b) => b.textContent)).toEqual(['To decide 12', 'Sent on 23', 'Sent back 4', 'All 39']);
+    expect(within(tabs).getByRole('button', { name: /To decide/ })).toHaveAttribute('aria-pressed', 'true');
+    await screen.findByRole('link', { name: 'Asha Patil' });
+    expect(lastQuery(calls, '/manage/officer/applications')?.get('view')).toBe('TO_DECIDE');
+    expect(screen.getByText('Applications that wait for your decision now.')).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Select Asha Patil, IPP-000001' })).toBeInTheDocument();
+    expect(screen.getByText('You decide as Divisional Officer for: Pune. 12 applications to decide, 2 of them sent back to you after a rejection.', { exact: false })).toBeInTheDocument();
+
+    await userEvent.click(within(tabs).getByRole('button', { name: /Sent back/ }));
+    await waitFor(() => expect(lastQuery(calls, '/manage/officer/applications')?.get('view')).toBe('SENT_BACK'));
+    expect(where()).toContain('view=SENT_BACK');
+    expect(screen.getByText('Applications that a rejection has sent back below your level.')).toBeInTheDocument();
+    /* Nothing to choose in Sent back. */
+    expect(screen.queryByRole('button', { name: 'Approve selected' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: /Select Asha Patil/ })).not.toBeInTheDocument();
+  });
+
+  it('offers Approve and Reject only on the rows the API says are the user’s to decide', async () => {
+    mockApi({ role: ['officer.division'], rows: [row(), row({ id: 'app-2', name: 'Ravi More', registrationId: 'IPP-000002', canDecide: false, stage: 'COEP', stageLabel: 'With COEP' })] });
+    renderAt('/manage/officer/applications?view=ALL');
+    await screen.findByRole('link', { name: 'Ravi More' });
+    expect(screen.getAllByRole('button', { name: /^Approve Asha Patil/ })).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: /^Approve Ravi More/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Reject Ravi More/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Select Ravi More, IPP-000002' })).toBeDisabled();
+  });
+});
+
+describe('Approve and reject', () => {
+  it('a first approval asks for no reason, names the next authority and sends no reason', async () => {
+    const calls = mockApi({ role: ['officer.division'] });
+    renderAt('/manage/officer/applications');
+    await userEvent.click(await screen.findByRole('button', { name: /^Approve Asha Patil/ }));
+    const dialog = screen.getByRole('dialog', { name: 'Approve — Asha Patil (IPP-000001)' });
+    expect(dialog).toHaveTextContent(
+      'Are you sure you want to approve this application? Once approved, the application will be forwarded to the COEP for further review and approval.',
+    );
+    expect(within(dialog).queryByLabelText(/Approval reason/)).not.toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Approve application' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(writes(calls)).toEqual([['POST', '/manage/officer/applications/app-1/approve', {}]]);
+    expect(await screen.findByText('Asha Patil (IPP-000001) approved. Now: With COEP.')).toBeInTheDocument();
+  });
+
+  it('a second approval (reasonRequired) needs a reason of 3–500 characters', async () => {
+    const calls = mockApi({ role: ['officer.division'], rows: [row({ reasonRequired: true })] });
+    renderAt('/manage/officer/applications');
+    await userEvent.click(await screen.findByRole('button', { name: /^Approve Asha Patil/ }));
+    const dialog = screen.getByRole('dialog');
+    const box = within(dialog).getByLabelText(/Approval reason/);
+    const ok = within(dialog).getByRole('button', { name: 'Approve application' });
+    expect(ok).toBeDisabled();
+    await userEvent.type(box, 'ok');
+    expect(within(dialog).getByText('Enter an approval reason of at least 3 characters')).toBeInTheDocument();
+    expect(ok).toBeDisabled();
+    await userEvent.type(box, ' now');
+    expect(ok).toBeEnabled();
+    await userEvent.click(ok);
+    await waitFor(() => expect(writes(calls)).toEqual([['POST', '/manage/officer/applications/app-1/approve', { reason: 'ok now' }]]));
+  });
+
+  it('asks for the reason when the API refuses an approval without one (422), and keeps the dialog open', async () => {
+    const calls = mockApi({
+      role: ['officer.division'],
+      approve: () => json(422, { message: 'This application was approved at your level before: give the reason.' }),
+    });
+    renderAt('/manage/officer/applications');
+    await userEvent.click(await screen.findByRole('button', { name: /^Approve Asha Patil/ }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Approve application' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(await within(dialog).findByText('This application was approved at your level before: give the reason.')).toBeInTheDocument();
+    expect(within(dialog).getByLabelText(/Approval reason/)).toBeInTheDocument();
+    expect(writes(calls)).toHaveLength(1);
+  });
+
+  it('a rejection needs a reason of 3–500 characters and says where the application goes', async () => {
+    const calls = mockApi({ role: ['officer.division'] });
+    renderAt('/manage/officer/applications');
+    await userEvent.click(await screen.findByRole('button', { name: /^Reject Asha Patil/ }));
+    const dialog = screen.getByRole('dialog', { name: 'Reject — Asha Patil' });
+    expect(dialog).toHaveTextContent('Application IPP-000001. After the rejection: With IPP Auditor. The other students of the batch go on.');
+    const box = within(dialog).getByLabelText(/^Reason/);
+    const reject = within(dialog).getByRole('button', { name: 'Reject application' });
+    expect(reject).toBeDisabled();
+    await userEvent.type(box, '  ab  ');
+    expect(within(dialog).getByText('Enter a reason of at least 3 characters')).toBeInTheDocument();
+    expect(reject).toBeDisabled();
+    await userEvent.clear(box);
+    await userEvent.click(box);
+    await userEvent.paste('x'.repeat(501));
+    expect(within(dialog).getByText('The reason can have at most 500 characters')).toBeInTheDocument();
+    expect(within(dialog).getByText('501 / 500')).toBeInTheDocument();
+    expect(reject).toBeDisabled();
+    await userEvent.clear(box);
+    await userEvent.type(box, '  Caste certificate unreadable ');
+    expect(reject).toBeEnabled();
+    await userEvent.click(reject);
+    await waitFor(() => expect(writes(calls)).toEqual([['POST', '/manage/officer/applications/app-1/reject', { reason: 'Caste certificate unreadable' }]]));
+    expect(await screen.findByText('Asha Patil (IPP-000001) rejected. Now: With IPP Auditor.')).toBeInTheDocument();
+  });
+
+  it('approves the chosen applications together', async () => {
+    const calls = mockApi({ role: ['officer.division'] });
+    renderAt('/manage/officer/applications');
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Select Asha Patil, IPP-000001' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Approve selected' }));
+    const dialog = screen.getByRole('dialog', { name: 'Approve applications' });
+    expect(dialog).toHaveTextContent('Are you sure you want to approve this application?');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Approve 1' }));
+    await waitFor(() => expect(writes(calls)).toEqual([['POST', '/manage/officer/approve', { ids: ['app-1'] }]]));
+    expect(await screen.findByText('1 application approved.')).toBeInTheDocument();
+  });
+});
+
+describe('Read only: officer.view alone', () => {
+  it('the list has no tabs, no choosing and no decisions', async () => {
+    const calls = mockApi({ role: ['officer.view'], summary: readOnlySummary(), rows: [row({ canDecide: false })] });
+    renderAt('/manage/officer/applications');
+    await screen.findByRole('link', { name: 'Asha Patil' });
+    expect(screen.getByText('Read only.')).toBeInTheDocument();
+    expect(screen.getByText('Your role sees the applications but does not decide on them.')).toBeInTheDocument();
+    expect(screen.getByText('You see these applications; you do not decide on them.')).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Applications' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Approve/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Reject/ })).not.toBeInTheDocument();
+    expect(lastQuery(calls, '/manage/officer/applications')?.get('view')).toBe('ALL');
+  });
+
+  it('the application has no Approve or Reject, and says it is not waiting for the user', async () => {
+    mockApi({ role: ['officer.view'], summary: readOnlySummary(), detail: detail({ canDecide: false, approveTo: null, rejectTo: null }) });
+    renderAt('/manage/officer/applications/app-1');
+    expect(await screen.findByRole('heading', { name: /Asha Patil/ })).toBeInTheDocument();
+    expect(screen.getByText('This application is not waiting for your decision. Now: With Divisional Officer.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reject' })).not.toBeInTheDocument();
+    /* An officer sees the role, not the name, of who decided. */
+    expect(screen.getByRole('region', { name: 'Application' })).not.toHaveTextContent('Auditor One');
+  });
+});
+
+describe('The Super Admin decides only at SUPER_ADMIN', () => {
+  it('approves the forms waiting for the Super Admin only, as the final approval', async () => {
+    const calls = mockApi({
+      summary: summary({ stages: ['SUPER_ADMIN'], districts: null, headOfficeEnabled: false, chain: { division: true, coep: true, headOffice: false } }),
+      rows: [
+        row({ id: 'app-2', name: 'Meera Shinde', registrationId: 'IPP-000002', stage: 'SUPER_ADMIN', stageLabel: 'With Super Admin' }),
+        row({ stage: 'DIVISION', canDecide: false }),
+        row({ id: 'app-3', name: 'Kiran Jadhav', registrationId: 'IPP-000003', stage: 'COEP', stageLabel: 'With COEP', canDecide: false }),
+      ],
+    });
+    renderAt('/manage/officer/applications?view=ALL');
+    await screen.findByRole('link', { name: 'Meera Shinde' });
+    expect(screen.getByText(/You decide as Super Admin for all districts\./)).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^Approve (Meera|Asha|Kiran)/ }).map((b) => b.textContent)).toEqual(['Approve Meera Shinde']);
+    await userEvent.click(screen.getByRole('button', { name: /^Approve Meera Shinde/ }));
+    expect(screen.getByRole('dialog')).toHaveTextContent('Once approved, this will be its final approval.');
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Approve application' }));
+    await waitFor(() => expect(writes(calls)).toEqual([['POST', '/manage/officer/applications/app-2/approve', {}]]));
+  });
+
+  it('with Head Office approval on, the Super Admin only reads', async () => {
+    mockApi({ summary: readOnlySummary(), rows: [row({ canDecide: false })] });
+    renderAt('/manage/officer/applications');
+    await screen.findByRole('link', { name: 'Asha Patil' });
+    expect(screen.getByText('Head Office approval is on: the Head Officer gives the final approval. While it is off, the Super Admin does.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Approve/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('The application’s documents', () => {
+  it('previews each uploaded document from the officer’s endpoint, with Previous and Next', async () => {
+    const calls = mockApi({ role: ['officer.division'] });
+    renderAt('/manage/officer/applications/app-1');
+    const docs = await screen.findByRole('region', { name: 'Documents' });
+    expect(docs).toHaveTextContent('1 of 2 uploaded verified');
+    await userEvent.click(within(docs).getByRole('button', { name: 'Preview Photo' }));
+    const dialog = screen.getByRole('dialog', { name: 'Photo — 1 of 2' });
+    expect(await within(dialog).findByRole('img', { name: 'photo.png' })).toHaveAttribute('src', 'blob:doc');
+    expect(calls.some((c) => c.path === '/manage/officer/applications/app-1/documents/PHOTO')).toBe(true);
+    expect(within(dialog).getByRole('button', { name: 'Previous document' })).toBeDisabled();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Next document' }));
+    expect(await screen.findByRole('dialog', { name: 'Caste certificate — 2 of 2' })).toBeInTheDocument();
+    await waitFor(() => expect(calls.some((c) => c.path === '/manage/officer/applications/app-1/documents/CASTE CERT')).toBe(true));
+    expect(screen.getByRole('button', { name: 'Next document' })).toBeDisabled();
+  });
+});
+
+describe('The approval chain (Super Admin)', () => {
+  it('shows the chain and switches a level off after saying where its forms go', async () => {
+    const calls = mockApi();
+    renderAt('/manage/officer/officers');
+    expect(await screen.findByRole('heading', { name: 'Divisional Officer Mapping' })).toBeInTheDocument();
+    expect(await screen.findByText('Auditor → Divisional Officer → COEP → Head Office')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('switch', { name: 'COEP approval' }));
+    const dialog = screen.getByRole('alertdialog', { name: 'Switch COEP approval off' });
+    expect(dialog).toHaveTextContent('Forms waiting with the COEP will move to Head Office.');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Switch off' }));
+    await waitFor(() => expect(writes(calls)).toEqual([['PUT', '/manage/officer/chain', { coep: false }]]));
+    expect(await screen.findByText(/Approval chain saved: Auditor → Divisional Officer → Head Office\. 3 waiting applications moved\./)).toBeInTheDocument();
+    expect(await screen.findByRole('switch', { name: 'COEP approval' })).toHaveAttribute('aria-checked', 'false');
+  });
+
+  it('Head Office off: the Super Admin is the final level, in Sarthi’s words', async () => {
+    mockApi();
+    renderAt('/manage/officer/officers');
+    await userEvent.click(await screen.findByRole('switch', { name: 'Head Office approval' }));
+    expect(screen.getByRole('alertdialog', { name: 'Switch Head Office approval off' })).toHaveTextContent(
+      'Off: the Super Admin gives the final approval. The applications that wait for Head Office move to the Super Admin now.',
+    );
+  });
+
+  it('the dashboard leaves out a level that is off', async () => {
+    mockApi({ role: ['officer.view', 'officer.head_office'], summary: summary({ stages: ['HEAD_OFFICE'], counts: counts({ COEP: 20, APPROVED: 3 }), chain: { division: false, coep: true, headOffice: true } }) });
+    renderAt('/manage/officer');
+    const where = await screen.findByRole('region', { name: 'Where the applications are' });
+    expect(within(where).queryByText('With Divisional Officer')).not.toBeInTheDocument();
+    expect(within(where).getByText('With COEP')).toBeInTheDocument();
+    const pipeline = await screen.findByRole('list', { name: 'Approval pipeline' });
+    expect(within(pipeline).queryByText('Division approved')).not.toBeInTheDocument();
+    expect(within(pipeline).getByText('COEP approved')).toBeInTheDocument();
+  });
+});
+
+describe('Users: a Divisional Officer’s districts', () => {
+  const ROLES: Role[] = [
+    { id: 'r-do', name: 'Divisional Officer', description: null, is_super: false, is_active: true, permissions: ['officer.view', 'officer.division'], users: 0, active_users: 0, created_at: '', updated_at: '' },
+    { id: 'r-coep', name: 'COEP', description: null, is_super: false, is_active: true, permissions: ['officer.view', 'officer.coep'], users: 0, active_users: 0, created_at: '', updated_at: '' },
+  ];
+  const USER: ManageUser = {
+    id: 'u-do',
+    name: 'Divya Officer',
+    username: 'divya',
+    email: 'do@example.invalid',
+    mobile: null,
+    role: { id: 'r-do', name: 'Divisional Officer', is_super: false },
+    all_centres: true,
+    centres: [],
+    permissions: [],
+    districts: [PUNE],
+    is_active: true,
+    last_login_at: null,
+    created_at: '2026-11-01T00:00:00Z',
+  };
+  function mockUsers() {
+    const calls = mockApi();
+    const officer = vi.mocked(globalThis.fetch).getMockImplementation()!;
+    vi.mocked(globalThis.fetch).mockImplementation(async (input, init) => {
+      const path = new URL(String(input), 'http://x').pathname.replace(/^.*\/edp/, '');
+      if (path === '/manage/roles') return json(200, { data: ROLES });
+      if (path === '/manage/centres') return json(200, page([]));
+      if (path === '/manage/permissions') return json(200, { data: [] });
+      if (path === '/manage/users/u-do' && (init?.method ?? 'GET') === 'GET') return json(200, { data: USER });
+      if (path === '/manage/users/u-do') {
+        calls.push({ method: init!.method!, path, query: new URLSearchParams(), body: JSON.parse(String(init!.body)) });
+        return json(200, { data: USER });
+      }
+      return officer(input, init);
+    });
+    return calls;
+  }
+
+  it('shows the districts for a role with officer.division and sends district_ids', async () => {
+    const calls = mockUsers();
+    renderAt('/manage/users/u-do/edit');
+    const pune = await screen.findByRole('checkbox', { name: /Pune/ });
+    expect(screen.getByRole('heading', { name: 'Districts' })).toBeInTheDocument();
+    expect(pune).toBeChecked();
+    await userEvent.click(screen.getByRole('checkbox', { name: /Satara/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(calls.find((c) => c.method === 'PATCH')?.body).toMatchObject({ district_ids: [PUNE.id, '22222222-2222-4222-8222-222222222222'] }));
+  });
+
+  it('has no districts for a role without officer.division', async () => {
+    const calls = mockUsers();
+    renderAt('/manage/users/u-do/edit');
+    const role = await screen.findByLabelText(/^Role/);
+    await screen.findByRole('checkbox', { name: /Pune/ });
+    await userEvent.selectOptions(role, 'r-coep');
+    expect(screen.queryByRole('heading', { name: 'Districts' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(calls.find((c) => c.method === 'PATCH')?.body).toBeDefined());
+    expect(calls.find((c) => c.method === 'PATCH')?.body).not.toHaveProperty('district_ids');
+  });
+});

@@ -13,6 +13,8 @@ import CentresPage from './pages/manage/CentresPage';
 import CmsPage from './pages/manage/cms/CmsPage';
 import DashboardPage from './pages/manage/DashboardPage';
 import EditFormPage from './pages/manage/EditFormPage';
+import FillStudentFormPage from './pages/manage/FillStudentFormPage';
+import NewStudentPage from './pages/manage/NewStudentPage';
 import ManagePage from './pages/manage/ManagePage';
 import DistrictsPage from './pages/manage/masters/DistrictsPage';
 import DocumentsMasterPage from './pages/manage/masters/DocumentsMasterPage';
@@ -33,6 +35,7 @@ import ActivityPage from './pages/manage/ActivityPage';
 import { ManageHome, NoAccessPage } from './pages/manage/ManageLayout';
 import OverviewPage from './pages/manage/OverviewPage';
 import RolesPage from './pages/manage/RolesPage';
+import { officerRoutes } from './pages/manage/officer/routes';
 
 /* /manage/masters: the first of the masters the user may open. */
 function MastersHome() {
@@ -106,6 +109,23 @@ export default function App() {
             element={
               <RequirePermission can={['students.view', 'batches.view']}>
                 <ApplicantDetailPage />
+              </RequirePermission>
+            }
+          />
+          {/* A student who visits the centre: the account (step 0), then the whole form, filled by the centre. */}
+          <Route
+            path="/manage/students/new"
+            element={
+              <RequirePermission can={['students.create']}>
+                <NewStudentPage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/manage/students/:id/fill"
+            element={
+              <RequirePermission can={['students.create']}>
+                <FillStudentFormPage />
               </RequirePermission>
             }
           />
@@ -278,6 +298,7 @@ export default function App() {
               </RequirePermission>
             }
           />
+          {officerRoutes()}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </SessionProvider>

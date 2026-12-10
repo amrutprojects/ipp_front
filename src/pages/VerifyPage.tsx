@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { api, ApiError } from '../api';
 import { AuthLayout } from '../components/AuthLayout';
+import { useRegistrationOpen } from '../components/RegistrationClosed';
 import { Field, Notice, PasswordInput } from '../components/ui';
 import { serverMessage, toFailure, useLang, type Failure } from '../i18n';
 import { useStudent } from '../session';
@@ -34,6 +35,8 @@ type Problem = { kind: 'format' } | { kind: 'password' } | { kind: 'expired' } |
 export default function VerifyPage() {
   const { user, signIn } = useStudent();
   const { T } = useLang();
+  /* Closed: an account cannot be created again here (the centre makes it). */
+  const registrationOpen = useRegistrationOpen();
   const [params] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
@@ -236,9 +239,15 @@ export default function VerifyPage() {
         )}
       </form>
       <div className="sep" />
-      <p className="center fs13 muted" style={{ margin: 0 }}>
-        {T('मोबाईल क्रमांक चुकीचा आहे?', 'Wrong mobile number?')} <Link to="/register">{T('खाते पुन्हा तयार करा', 'Create the account again')}</Link>
-      </p>
+      {registrationOpen ? (
+        <p className="center fs13 muted" style={{ margin: 0 }}>
+          {T('मोबाईल क्रमांक चुकीचा आहे?', 'Wrong mobile number?')} <Link to="/register">{T('खाते पुन्हा तयार करा', 'Create the account again')}</Link>
+        </p>
+      ) : (
+        <p className="center fs13 muted" style={{ margin: 0 }}>
+          {T('मोबाईल क्रमांक चुकीचा आहे? कृपया आपल्या केंद्राशी संपर्क साधा.', 'Wrong mobile number? Please contact your centre.')}
+        </p>
+      )}
     </AuthLayout>
   );
 }

@@ -6,6 +6,9 @@ import { useManage } from '../../session';
 import type { Centre, ManageUser, Permission, Role } from '../../types';
 import { manageUserIssues, type ManageUserForm } from '../../validation';
 import { ManageShell } from './ManageLayout';
+import DistrictPicker from './officer/DistrictPicker';
+import { useOfficerDistricts } from './officer/hooks';
+import { OFFICER_DISTRICTS_MAX } from './officer/types';
 import { OverrideMatrix, usePermissionCatalogue, type Override } from './PermissionMatrix';
 
 const EMPTY: ManageUserForm = {
@@ -39,6 +42,8 @@ export default function UserFormPage() {
   const [failure, setFailure] = useState('');
   const [loadError, setLoadError] = useState('');
   const [busy, setBusy] = useState(false);
+  /* A Divisional Officer's districts (officer.division): the forms of these districts' batches are theirs to decide. */
+  const [districtIds, setDistrictIds] = useState<string[]>([]);
 
   useEffect(() => {
     let live = true;
@@ -65,6 +70,7 @@ export default function UserFormPage() {
             centre_ids: x.centres.map((c) => c.id),
           });
           setOverrides(Object.fromEntries(x.permissions.map((p) => [p.permission, p.allowed ? 'GRANT' : 'DENY'])));
+          setDistrictIds((x.districts ?? []).map((d) => d.id));
         }
       })
       .catch((e: Error) => live && setLoadError(e.message || 'Could not load the form'));
@@ -75,6 +81,10 @@ export default function UserFormPage() {
 
   const role = roles?.find((r) => r.id === form.role_id);
   const rolePermissions = useMemo(() => new Set<Permission>(role?.permissions ?? []), [role]);
+  /* A Divisional Officer: the role (or the user's own grant) gives officer.division, and the user is not denied it. */
+  const division =
+    !!role && !role.is_super && overrides['officer.division'] !== 'DENY' && (rolePermissions.has('officer.division') || overrides['officer.division'] === 'GRANT');
+  const officerDistricts = useOfficerDistricts(division);
 
   const set = <K extends keyof ManageUserForm>(k: K, v: ManageUserForm[K]) => {
     setForm((f) => ({ ...f, [k]: v }));
@@ -86,6 +96,7 @@ export default function UserFormPage() {
   const save = async () => {
     if (busy) return;
     const local = manageUserIssues(form, !!role?.is_super);
+    if (division && districtIds.length > OFFICER_DISTRICTS_MAX) local.district_ids = `Choose at most ${OFFICER_DISTRICTS_MAX} districts`;
     setErrors(local);
     if (Object.keys(local).length) {
       setFailure('Please correct the highlighted fields.');
@@ -102,6 +113,7 @@ export default function UserFormPage() {
       email: form.email.trim(),
       mobile: form.mobile.replace(/\s+/g, '') || null,
       ...(self ? {} : { role_id: form.role_id, all_centres: form.all_centres, centre_ids: form.centre_ids, permissions }),
+      ...(!self && division ? { district_ids: districtIds } : {}),
     };
     if (!editing) body.password = form.password;
     if (self && before && form.role_id === before.role.id) delete body.role_id;
@@ -215,6 +227,32 @@ export default function UserFormPage() {
                 {self ? <p className="hint">You cannot change your own centres.</p> : null}
               </fieldset>
             )}
+
+            {division ? (
+              <>
+                <h3 className="mt16">Districts</h3>
+                <p className="hint">
+                  A Divisional Officer sees and decides the applications of the batches of these districts. Each district can be assigned to one
+                  officer.
+                </p>
+                <DistrictPicker
+                  id="u-districts"
+                  label="Districts"
+                  options={(officerDistricts.data ?? []).map((d) => ({ id: d.id, label: d.name, sub: d.code }))}
+                  saved={officerDistricts.data ? (before?.districts ?? []).map((d) => ({ id: d.id, label: d.name })) : []}
+                  value={districtIds}
+                  onChange={(ids) => {
+                    setDistrictIds(ids);
+                    if (errors.district_ids) setErrors((e) => ({ ...e, district_ids: '' }));
+                  }}
+                  loading={officerDistricts.isPending}
+                  error={officerDistricts.isError ? (officerDistricts.error as Error).message || 'Could not load the districts' : null}
+                  onRetry={officerDistricts.refetch}
+                  fieldError={errors.district_ids || undefined}
+                  disabled={self}
+                />
+              </>
+            ) : null}
 
             {role && !role.is_super ? (
               <>

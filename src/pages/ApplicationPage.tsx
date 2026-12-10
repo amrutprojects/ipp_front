@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { api, ApiError, openFile } from '../api';
+import { api, ApiError, openFile, type Realm } from '../api';
 import { LangToggle } from '../components/AuthLayout';
 import { DocumentField, kb } from '../components/DocumentField';
 import { StepFields, useFocusWrong, useFormRules } from '../components/FormFields';
@@ -8,7 +8,7 @@ import { SupportMessage } from '../components/SupportMessage';
 import { WelcomeDialog } from '../components/WelcomeDialog';
 import { DocumentsReady, fmtDate, Footer, Header, Modal, Notice, useOptions } from '../components/ui';
 import { buildModel, fallbackView, viewRows, type FormModel } from '../form';
-import { docName, useLang, type Lang } from '../i18n';
+import { docName, useLang, type Lang, type Pick } from '../i18n';
 import { useStudent } from '../session';
 import type { Application, DocumentType, Form, Options, Submitted } from '../types';
 import { checkFields, fileIssue } from '../validation';
@@ -156,19 +156,41 @@ export default function ApplicationPage() {
 
 /* ---------- The three steps ---------- */
 
-function FormWizard({
+/*
+ * Where a draft is read and saved: the student's own (/application), or the one a centre's panel user fills for a student
+ * (/manage/applicants/:id/draft), which answers in the same shapes.
+ */
+export interface DraftEndpoints {
+  base: string;
+  realm: Realm;
+  /* Opens an uploaded document of the draft; by default through its …/link, as the student's portal does. */
+  view?: (code: string) => Promise<void>;
+}
+const STUDENT_DRAFT: DraftEndpoints = { base: '/application', realm: 'student' };
+
+export function FormWizard({
   app,
   options,
   accountId,
   onApp,
   onDone,
+  endpoints = STUDENT_DRAFT,
+  locked,
+  fixedLang,
 }: {
   app: Application;
   options: Options;
+  /* Whose unsaved values this browser keeps (localStorage edp.pending.<accountId>). */
   accountId: string;
   onApp: (a: Application) => void;
   onDone: (message: string) => Promise<void>;
+  endpoints?: DraftEndpoints;
+  /* Fields that cannot be changed here, with the reason (e.g. the centre, which the account keeps). */
+  locked?: Record<string, string>;
+  /* The form's language whatever the toggle says (the panel is in English). */
+  fixedLang?: Lang;
 }) {
+  const { base, realm } = endpoints;
   /* Resume where the student stopped. */
   const [step, setStep] = useState(() => Math.min(Math.max(app.current_step, 1), 3));
   const [form, setForm] = useState<Form>(app.form);
@@ -183,7 +205,9 @@ function FormWizard({
   const [preview, setPreview] = useState(false);
   const [confirmSubmit, setConfirmSubmit] = useState(false);
   const maxStep = app.current_step;
-  const { lang, T } = useLang();
+  const chosenLang = useLang();
+  const lang = fixedLang ?? chosenLang.lang;
+  const T: Pick = fixedLang ? (mr, en) => (fixedLang === 'mr' ? mr : en) : chosenLang.T;
   /* What is asked, under which names and with which choices, in the student's language. */
   const model = useMemo(() => buildModel(options, lang), [options, lang]);
 
@@ -204,7 +228,7 @@ function FormWizard({
         const data = pending.current[s]!;
         delete pending.current[s];
         try {
-          await api<Application>(`/application/steps/${s}`, { method: 'PUT', realm: 'student', body: { complete: false, data } });
+          await api<Application>(`${base}/steps/${s}`, { method: 'PUT', realm, body: { complete: false, data } });
         } catch {
           pending.current[s] = { ...data, ...pending.current[s] };
           writePending(accountId, pending.current);
@@ -222,7 +246,7 @@ function FormWizard({
     } finally {
       inFlight.current = null;
     }
-  }, [accountId]);
+  }, [accountId, base, realm]);
   const NOT_SAVED = 'Your latest changes could not be saved. Check your internet connection and try again.';
   /* An error that belongs to no field: shown at the top of the step, scrolled into view. */
   const fail = (message: string) => {
@@ -273,7 +297,8 @@ function FormWizard({
    * not asked any more is left alone.
    */
   useEffect(() => {
-    const centres = model.get('centre_id') && model.choices('centre_id', form);
+    /* A locked centre is the account's: the server keeps it, so it is never cleared here. */
+    const centres = model.get('centre_id') && !locked?.centre_id && model.choices('centre_id', form);
     if (form.centre_id && centres && !centres.some((c) => c.value === form.centre_id)) {
       setField('centre_id', '');
       rules.setWarning(
@@ -324,7 +349,7 @@ function FormWizard({
         return fail(NOT_SAVED);
       }
       const data = Object.fromEntries(fields.map((f) => [f.key, form[f.key] ?? '']));
-      const res = await api<Application>(`/application/steps/${step}`, { method: 'PUT', realm: 'student', body: { complete: true, data } });
+      const res = await api<Application>(`${base}/steps/${step}`, { method: 'PUT', realm, body: { complete: true, data } });
       setConfirmNext(false);
       onApp(res.data);
       go(step + 1);
@@ -352,7 +377,7 @@ function FormWizard({
     try {
       const fd = new FormData();
       fd.append(code, file);
-      const res = await api<Application>('/application/documents', { method: 'POST', realm: 'student', body: fd });
+      const res = await api<Application>(`${base}/documents`, { method: 'POST', realm, body: fd });
       onApp(res.data);
     } catch (err) {
       setErrors((e) => ({ ...e, [`files.${code}`]: err instanceof ApiError ? (err.fields()[`files.${code}`] ?? err.message) : 'Upload failed' }));
@@ -362,7 +387,7 @@ function FormWizard({
   };
   const remove = async (code: string) => {
     try {
-      const res = await api<Application>(`/application/documents/${code}`, { method: 'DELETE', realm: 'student' });
+      const res = await api<Application>(`${base}/documents/${code}`, { method: 'DELETE', realm });
       onApp(res.data);
     } catch (err) {
       setFailure(err instanceof Error ? err.message : 'Could not remove the file');
@@ -410,7 +435,7 @@ function FormWizard({
         return fail(NOT_SAVED);
       }
       const body = { declaration_accepted: true };
-      res = await api<Submitted>('/application/submit', { method: 'POST', realm: 'student', body });
+      res = await api<Submitted>(`${base}/submit`, { method: 'POST', realm, body });
     } catch (err) {
       submitting.current = false;
       setConfirmSubmit(false);
@@ -473,7 +498,7 @@ function FormWizard({
 
         {step === 1 || step === 2 ? (
           model.step(step).length ? (
-            <StepFields key={step} step={step} model={model} form={form} errors={errors} rules={rules} />
+            <StepFields key={step} step={step} model={model} form={form} errors={errors} rules={rules} locked={locked} />
           ) : (
             <p>{T('या टप्प्यात भरण्यासाठी काही नाही. पुढे जाण्यासाठी Save & Next निवडा.', 'There is nothing to fill in here. Choose Save & Next to go on.')}</p>
           )
@@ -488,6 +513,7 @@ function FormWizard({
             uploading={uploading}
             onUpload={upload}
             onRemove={remove}
+            onView={(code) => void (endpoints.view ? endpoints.view(code) : openFile(`${base}/documents/${code}/file`, realm)).catch(() => undefined)}
             declaration={declaration}
             onDeclaration={(v) => {
               setDeclaration(v);
@@ -592,6 +618,7 @@ function DocumentsStep(props: {
   uploading: string | null;
   onUpload: (code: string, f: File | undefined) => void;
   onRemove: (code: string) => void;
+  onView: (code: string) => void;
   declaration: boolean;
   onDeclaration: (v: boolean) => void;
 }) {
@@ -609,7 +636,7 @@ function DocumentsStep(props: {
             fileError={errors[`files.${t.code}`]}
             uploading={uploading === t.code}
             onUpload={props.onUpload}
-            onView={(code) => void openFile(`/application/documents/${code}/file`, 'student').catch(() => undefined)}
+            onView={props.onView}
             onRemove={props.onRemove}
           />
         ))}

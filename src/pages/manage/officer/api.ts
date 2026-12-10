@@ -1,0 +1,90 @@
+import { api, downloadFile, fetchBlob, type PageMeta } from '../../../api';
+import type {
+  ApplicationDetail,
+  ApplicationListQuery,
+  ApplicationRow,
+  ApprovalSummary,
+  ApproveResult,
+  BatchListQuery,
+  BatchRow,
+  Centre,
+  Chain,
+  ChainChange,
+  ChainState,
+  DashboardFigures,
+  District,
+  HeadOfficeChange,
+  HeadOfficeState,
+  Officer,
+  OfficersResult,
+} from './types';
+
+/*
+ * Every call of the officers' approvals (ipp_api docs/OFFICER_APPROVALS.md): the paths of Sarthi's /ipp-approvals under
+ * /manage/officer, with the panel session. Thin and typed: no state, no UI concerns.
+ */
+const BASE = '/manage/officer';
+const realm = 'manage' as const;
+/* The batch filter offers at most this many pages of 100 batches. */
+const BATCH_OPTION_PAGES = 10;
+
+const documentPath = (id: string, code: string) => `${BASE}/applications/${encodeURIComponent(id)}/documents/${encodeURIComponent(code)}`;
+
+type Query = Record<string, string | number | undefined>;
+
+async function list<T>(path: string, query: Query & { limit: number }) {
+  const { data, meta } = await api<T[]>(path, { realm, query });
+  const items = data ?? [];
+  const fallback: PageMeta = { page: 1, limit: query.limit, total: items.length, totalPages: 1 };
+  return { items, meta: meta ?? fallback };
+}
+const get = async <T>(path: string, query?: Query) => (await api<T>(path, { realm, query })).data;
+const send = async <T>(method: string, path: string, body: unknown) => (await api<T>(path, { realm, method, body })).data;
+
+/* The body of an approval: the reason only when there is one. */
+const withReason = (reason: string | null) => (reason ? { reason } : {});
+
+export const officerApi = {
+  summary: () => get<ApprovalSummary>(`${BASE}/summary`),
+  /* centreCode: the figures of that centre only (within the user's districts, for a Divisional Officer). */
+  dashboard: (centreCode?: string) => get<DashboardFigures>(`${BASE}/dashboard`, { centreCode: centreCode || undefined }),
+  districts: () => get<District[]>(`${BASE}/districts`),
+  /* The centres of the batches, for the filters: codes and names only. */
+  centres: () => get<Centre[]>(`${BASE}/centres`),
+
+  applications: (query: ApplicationListQuery) => list<ApplicationRow>(`${BASE}/applications`, { ...query }),
+  application: (id: string) => get<ApplicationDetail>(`${BASE}/applications/${encodeURIComponent(id)}`),
+  documentBlob: (id: string, code: string, signal?: AbortSignal) => fetchBlob(documentPath(id, code), realm, signal),
+  downloadDocument: (id: string, code: string, fileName: string) => downloadFile(documentPath(id, code), realm, fileName),
+
+  /* A second approval needs its reason (3–500 characters; 422 without it), one for all approved together; null = none. */
+  approve: (ids: string[], reason: string | null) => send<ApproveResult>('POST', `${BASE}/approve`, { ids, ...withReason(reason) }),
+  approveBatch: (batchId: string, reason: string | null) =>
+    send<ApproveResult>('POST', `${BASE}/batches/${encodeURIComponent(batchId)}/approve`, withReason(reason)),
+  /* Both answer 409 NOT_YOURS_TO_DECIDE when the application has moved on in the meantime. */
+  approveOne: (id: string, reason: string | null) =>
+    send<ApplicationDetail>('POST', `${BASE}/applications/${encodeURIComponent(id)}/approve`, withReason(reason)),
+  reject: (id: string, reason: string) => send<ApplicationDetail>('POST', `${BASE}/applications/${encodeURIComponent(id)}/reject`, { reason }),
+
+  batches: (query: BatchListQuery) => list<BatchRow>(`${BASE}/batches`, { ...query }),
+  batch: (id: string) => get<BatchRow>(`${BASE}/batches/${encodeURIComponent(id)}`),
+  batchOptions: async (districtId?: string) => {
+    const all: BatchRow[] = [];
+    for (let page = 1; page <= BATCH_OPTION_PAGES; page++) {
+      const { items, meta } = await list<BatchRow>(`${BASE}/batches`, { page, limit: 100, districtId, sortBy: 'receivedAt', sortOrder: 'DESC' });
+      all.push(...items);
+      if (!items.length || page >= meta.totalPages) break;
+    }
+    return all;
+  },
+
+  officers: () => get<OfficersResult>(`${BASE}/officers`),
+  setOfficerDistricts: (userId: string, districtIds: string[]) =>
+    send<Officer>('PUT', `${BASE}/officers/${encodeURIComponent(userId)}/districts`, { districtIds }),
+
+  headOffice: () => get<HeadOfficeState>(`${BASE}/head-office`),
+  setHeadOffice: (enabled: boolean) => send<HeadOfficeChange>('PUT', `${BASE}/head-office`, { enabled }),
+  chain: () => get<ChainState>(`${BASE}/chain`),
+  /* Super Admin: any of the three levels; the waiting forms of a level switched off move to the next one that is on. */
+  setChain: (change: Partial<Chain>) => send<ChainChange>('PUT', `${BASE}/chain`, change),
+};

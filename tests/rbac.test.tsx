@@ -214,7 +214,7 @@ describe('The sections a user sees', () => {
     renderAt('/manage/activity');
     await screen.findByRole('heading', { name: 'Activity log' });
     await waitFor(() =>
-      expect(navLinks()).toEqual(['Overview', 'Dashboard', 'Applicants', 'Batches', 'Masters', 'Users', 'Roles', 'Settings', 'CMS', 'Activity']),
+      expect(navLinks()).toEqual(['Overview', 'Dashboard', 'Applicants', 'Batches', 'Approvals', 'Masters', 'Users', 'Roles', 'Settings', 'CMS', 'Activity']),
     );
   });
 

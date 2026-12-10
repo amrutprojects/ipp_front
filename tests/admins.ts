@@ -33,10 +33,14 @@ export const ALL_PERMISSIONS: Permission[] = [
   'cms.view',
   'cms.edit',
   'activity.view',
+  'officer.view',
+  'officer.division',
+  'officer.coep',
+  'officer.head_office',
 ];
 
-/* What a view-only account may do: see everything (exports included), change nothing. */
-export const VIEW_PERMISSIONS: Permission[] = ALL_PERMISSIONS.filter((p) => p.endsWith('.view') || p.endsWith('.export'));
+/* What a view-only account may do: see everything (exports included), change nothing. Not an officer's screens. */
+export const VIEW_PERMISSIONS: Permission[] = ALL_PERMISSIONS.filter((p) => (p.endsWith('.view') || p.endsWith('.export')) && !p.startsWith('officer.'));
 
 /*
  * Who a test signs in as: ADMIN = the Super Admin (every permission), VIEWER = a role with the view permissions only, or a role

@@ -3,6 +3,7 @@ import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { api, ApiError } from '../api';
 import { AuthLayout } from '../components/AuthLayout';
 import { CasteEligibility, EligibilityConfirmed, rememberConfirmation, rememberedConfirmation } from '../components/CasteEligibility';
+import { REGISTRATION_CLOSED, RegistrationClosedMessage } from '../components/RegistrationClosed';
 import { Field, Notice, PasswordInput, useOptions } from '../components/ui';
 import { serverMessage, toFailure, useLang, type Failure, type Pick } from '../i18n';
 import { useStudent } from '../session';
@@ -41,8 +42,17 @@ export default function RegisterPage() {
   const [eligible, setEligible] = useState(rememberedConfirmation);
   /* Every active centre: the student registers at one; its technologies and contacts follow. */
   const options = useOptions();
+  /* The server said so on a sign-up (403 REGISTRATION_CLOSED), e.g. closed after this page was opened. */
+  const [closedByServer, setClosedByServer] = useState(false);
 
   if (user) return <Navigate to="/application" replace />;
+  /* Self-registration is closed: students register at their centre. */
+  if (options?.registration_open === false || closedByServer)
+    return (
+      <AuthLayout wide>
+        <RegistrationClosedMessage />
+      </AuthLayout>
+    );
   const errors = { ...(submitted ? check(v, T) : {}), ...serverFields };
 
   const set = (k: keyof Values) => (value: string) => {
@@ -71,6 +81,7 @@ export default function RegisterPage() {
         state: { expiresIn: data.otp_expires_in, resendAfter: data.resend_after, receivedAt: Date.now(), mobileMasked: data.mobile_masked },
       });
     } catch (err) {
+      if (err instanceof ApiError && err.code === REGISTRATION_CLOSED) return setClosedByServer(true);
       if (err instanceof ApiError && err.details.length) setServerFields(err.fields());
       setFailure(toFailure(err, 'SIGNUP_FAILED'));
     } finally {

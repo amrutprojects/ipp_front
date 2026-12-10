@@ -12,6 +12,10 @@ import FollowUpDialog from './FollowUpDialog';
 import { ManageHeader, ManageNav } from './ManageLayout';
 import TrashSection from './TrashSection';
 import DeleteRecordDialog from './DeleteRecordDialog';
+import { fillPath } from './NewStudentPage';
+
+/* A form not submitted yet (any stage before Submitted): the centre can fill and submit it. */
+const isDraft = (r: Applicant) => r.stage !== 'SUBMITTED' && !r.submitted_at;
 import StudentFilters, { dateRangeIssue, filtersFromAddress, NO_FILTERS, sortQuery, type ListFilters } from './StudentFilters';
 
 const LIMIT = 25;
@@ -62,6 +66,8 @@ export default function ManagePage() {
   const canCreateBatch = useCan('batches.create');
   const canDelete = useCan('students.delete');
   const canFollowUp = useCan('followups.create');
+  /* Fill a new form (at the centre): New student, and Continue form for a form not submitted yet. */
+  const canFill = useCan('students.create');
   const canSelect = canApprove || canCreateBatch;
   const [trash, setTrash] = useState(false);
   const [deleting, setDeleting] = useState<Applicant | null>(null);
@@ -256,6 +262,11 @@ export default function ManagePage() {
         <div className="row" style={{ marginBottom: 12 }}>
           <h2 style={{ margin: 0 }}>Student tracking</h2>
           <span className="spacer" />
+          {canFill ? (
+            <Link className="btn sm" to="/manage/students/new" title="Fill the form of a student who visits the centre">
+              + New student
+            </Link>
+          ) : null}
           {canApprove ? (
             <button
               className="btn sm"
@@ -530,6 +541,11 @@ export default function ManagePage() {
                         <Link className="btn ghost sm" to={`/manage/applicants/${encodeURIComponent(r.id)}`} aria-label={`View ${r.name}`}>
                           View
                         </Link>
+                        {canFill && isDraft(r) ? (
+                          <Link className="btn sm" to={fillPath(r.id)} aria-label={`Continue the form of ${r.name}`}>
+                            Continue form
+                          </Link>
+                        ) : null}
                         {canDelete ? (
                           /* Not once the Auditor has approved the form, at any later stage too (the API refuses it as well). */
                           (r as typeof r & { can_delete?: boolean }).can_delete === false ? (

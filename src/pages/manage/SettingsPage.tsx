@@ -2,7 +2,7 @@ import { createContext, Fragment, useContext, useEffect, useRef, useState, type 
 import { api, ApiError } from '../../api';
 import { DEFAULT_SUPPORT_MESSAGE, SupportMessage } from '../../components/SupportMessage';
 import { Field, fmtDate, Notice } from '../../components/ui';
-import { useCan } from '../../session';
+import { useCan, useIsSuper } from '../../session';
 import {
   HELP_FIELDS,
   type BatchSettings,
@@ -21,6 +21,7 @@ import {
 } from '../../validation';
 import { SETTING_TITLE, type RejectionSettings } from '../../returns';
 import LinkSection from './LinkSection';
+import RegistrationSection from './RegistrationSection';
 import { ManageShell } from './ManageLayout';
 
 /*
@@ -570,6 +571,7 @@ const CENTRE_KEY = 'ipp.settings.centre';
 
 export default function SettingsPage() {
   const canSeeLink = useCan('link.view');
+  const isSuper = useIsSuper();
   const [centres, setCentres] = useState<BatchSizes['centres'] | null>(null);
   const [error, setError] = useState('');
   const [centreId, setCentreId] = useState(() => sessionStorage.getItem(CENTRE_KEY) ?? '');
@@ -627,6 +629,8 @@ export default function SettingsPage() {
         </SettingsCentre.Provider>
       ) : null}
       {canSeeLink ? <LinkSection /> : null}
+      {/* Portal-wide, not a centre's: the Super Admin's alone. */}
+      {isSuper ? <RegistrationSection /> : null}
     </ManageShell>
   );
 }

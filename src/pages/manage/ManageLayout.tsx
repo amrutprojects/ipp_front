@@ -3,6 +3,7 @@ import { Navigate, NavLink, useLocation } from 'react-router-dom';
 import { Footer, Header } from '../../components/ui';
 import { useCan, useIsSuper, useManage } from '../../session';
 import type { Admin, Permission } from '../../types';
+import NotificationBell from './NotificationBell';
 
 /* The first page a panel user may open: the Super Admin's overview, else the first section their permissions give. */
 export function homeOf(user: Admin | null): string {
@@ -12,6 +13,8 @@ export function homeOf(user: Admin | null): string {
   if (has('dashboard.view')) return '/manage/dashboard';
   if (has('students.view')) return '/manage';
   if (has('batches.view')) return '/manage/batches';
+  /* The officers (Divisional Officer, COEP, Head Officer): their Approvals dashboard. */
+  if (has('officer.view', 'officer.division', 'officer.coep', 'officer.head_office')) return '/manage/officer';
   if (has('masters.view', 'masters.edit')) return '/manage/masters/lists';
   if (has('technologies.view', 'technologies.edit')) return '/manage/masters/technologies';
   if (has('centres.view', 'centres.edit')) return '/manage/centres';
@@ -59,6 +62,7 @@ export function ManageHeader() {
               </>
             ) : null}
           </span>
+          <NotificationBell />
           <button className="btn light sm" onClick={signOut}>
             Logout
           </button>
@@ -78,6 +82,7 @@ export function ManageNav() {
   const settings = useCan('settings.view', 'settings.edit');
   const cms = useCan('cms.view', 'cms.edit');
   const activity = useCan('activity.view');
+  const approvals = useCan('officer.view', 'officer.division', 'officer.coep', 'officer.head_office');
   /* Center Master keeps its own address, under Masters. */
   const inCentres = useLocation().pathname.startsWith('/manage/centres');
   return (
@@ -90,6 +95,7 @@ export function ManageNav() {
         </NavLink>
       ) : null}
       {batches ? <NavLink to="/manage/batches">Batches</NavLink> : null}
+      {approvals ? <NavLink to="/manage/officer">Approvals</NavLink> : null}
       {masters ? (
         <NavLink to="/manage/masters" className={({ isActive }) => (isActive || inCentres ? 'active' : '')}>
           Masters
