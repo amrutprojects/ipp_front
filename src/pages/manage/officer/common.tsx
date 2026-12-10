@@ -62,17 +62,20 @@ export function OfficerShell({
   className,
   crumbs = [],
   tab,
+  docTitle,
 }: {
   children: ReactNode;
   className?: string;
   crumbs?: Crumb[];
   tab?: Tab;
+  /* The browser tab's title in Sarthi's frame ("<title> — SARTHI Admin"), as Sarthi names the page. */
+  docTitle?: string;
 }) {
   const { user } = useManage();
   if (user && inSarthiFrame(user))
     return (
       <FrameTab.Provider value={tab ?? null}>
-        <SarthiFrame user={user} crumbs={crumbs} className={className}>
+        <SarthiFrame user={user} crumbs={crumbs} className={className} docTitle={docTitle}>
           {children}
         </SarthiFrame>
       </FrameTab.Provider>

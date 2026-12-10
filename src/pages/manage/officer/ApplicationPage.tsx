@@ -52,7 +52,10 @@ export default function OfficerApplicationPage() {
   const rejectTo = a?.canDecide ? a.rejectTo : null;
 
   return (
-    <OfficerShell crumbs={[{ l: 'Applications', to: APPLICATIONS_PATH }, { l: a?.registrationId ?? 'Application' }]}>
+    <OfficerShell
+      crumbs={[{ l: 'Applications', to: APPLICATIONS_PATH }, { l: a?.registrationId ?? 'Application' }]}
+      docTitle={a ? `${a.name} (${a.registrationId})` : 'IPP application'}
+    >
       <PageHead
         title={a ? a.name : 'IPP application'}
         badge={a ? <StageBadge stage={a.stage} label={a.stageLabel} /> : undefined}

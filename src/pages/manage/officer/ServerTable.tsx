@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { PageMeta } from '../../../api';
+import { useInSarthiFrame } from './SarthiFrame';
 
 export interface ServerColumn<T> {
   key: string;
@@ -36,6 +37,7 @@ interface Props<T> {
  */
 export default function ServerTable<T>({ rows, rowKey, columns, meta, page, onPage, sort, onSort, fetching, emptyText = 'No records found', label }: Props<T>) {
   const pages = Math.max(meta?.totalPages ?? 1, 1);
+  const sarthi = useInSarthiFrame();
   const toggle = (key: string) => onSort?.({ sortBy: key, sortOrder: sort?.sortBy === key && sort.sortOrder === 'ASC' ? 'DESC' : 'ASC' });
   return (
     <>
@@ -82,7 +84,29 @@ export default function ServerTable<T>({ rows, rowKey, columns, meta, page, onPa
           </tbody>
         </table>
       </div>
-      {meta && meta.total > 0 ? (
+      {meta && meta.total > 0 && sarthi ? (
+        /* Sarthi's pager (components/tables/ServerTable): "Showing 1–25 of 67" and ‹ 1 / 3 ›. */
+        <div className="sa-tbl-bot">
+          <div className="info">
+            Showing{' '}
+            <b>
+              {(page - 1) * meta.limit + 1}–{Math.min(meta.total, page * meta.limit)}
+            </b>{' '}
+            of <b>{meta.total}</b>
+          </div>
+          <div className="sa-pager" role="navigation" aria-label="Pagination">
+            <button type="button" disabled={page <= 1} onClick={() => onPage(page - 1)} aria-label="Previous page">
+              ‹
+            </button>
+            <button type="button" className="on" aria-current="page">
+              {page} / {pages}
+            </button>
+            <button type="button" disabled={page >= pages} onClick={() => onPage(page + 1)} aria-label="Next page">
+              ›
+            </button>
+          </div>
+        </div>
+      ) : meta && meta.total > 0 ? (
         <div className="pager">
           <span className="muted">
             Showing{' '}

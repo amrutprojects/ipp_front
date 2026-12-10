@@ -3,6 +3,8 @@ import { useLocation } from 'react-router-dom';
 import ApplicationsTable from './ApplicationsTable';
 import BulkBar from './BulkBar';
 import CentreFilter from './CentreFilter';
+import { useInSarthiFrame } from './SarthiFrame';
+import SarthiSelect from './SarthiSelect';
 import { DecisionNotice, LoadProblem, Loading } from './common';
 import { ApproveModal, RejectModal } from './DecisionDialogs';
 import {
@@ -109,6 +111,7 @@ export default function ApplicationsPanel({ summary, batch, defaultView }: Props
   const allDistricts = useOfficerDistricts(!batch && !summary.districts);
   const districts = summary.districts ?? allDistricts.data ?? [];
   const batchOptions = useBatchOptions(districtId || undefined, !batch);
+  const sarthi = useInSarthiFrame();
   const filteredBatch = useBatch(batch ? '' : batchId);
   const chosenBatch = batch ?? filteredBatch.data;
 
@@ -257,16 +260,32 @@ export default function ApplicationsPanel({ summary, batch, defaultView }: Props
                 </select>
               </label>
               <CentreFilter id="ipp-centre" value={centreCode} onChange={(centre) => update({ centre, batch: '' })} />
-              <label htmlFor="ipp-batch">
-                Batch
-                <select id="ipp-batch" className="inp" value={batchId} onChange={(e) => update({ batch: e.target.value })}>
-                  {batchChoices.map((o) => (
-                    <option key={o.value} value={o.value}>
-                      {o.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              {sarthi ? (
+                /* Sarthi's Batch filter: a dropdown with a search box (the label sits beside it, so a click in the list is not the label's). */
+                <div className="sa-fld">
+                  <label htmlFor="ipp-batch">Batch</label>
+                  <SarthiSelect
+                    id="ipp-batch"
+                    label="batch"
+                    options={batchChoices}
+                    value={batchId}
+                    placeholder="All batches"
+                    searchPlaceholder="Search code or name…"
+                    onChange={(v) => update({ batch: v })}
+                  />
+                </div>
+              ) : (
+                <label htmlFor="ipp-batch">
+                  Batch
+                  <select id="ipp-batch" className="inp" value={batchId} onChange={(e) => update({ batch: e.target.value })}>
+                    {batchChoices.map((o) => (
+                      <option key={o.value} value={o.value}>
+                        {o.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
             </>
           )}
         </div>

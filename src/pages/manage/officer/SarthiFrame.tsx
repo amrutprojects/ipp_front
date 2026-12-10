@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useManage } from '../../../session';
 import type { Admin } from '../../../types';
@@ -10,6 +10,10 @@ import { APPLICATIONS_PATH, DASHBOARD_PATH } from './utils';
  * who is signed in and its menu, and the breadcrumbs. Used for a login whose only permissions are the officers' (styles.css:
  * the .sa-… rules, copied from Sarthi's computed styles).
  */
+
+/* True inside Sarthi's frame: parts shared with the panel (the tables' pager) then take Sarthi's look. */
+const InFrame = createContext(false);
+export const useInSarthiFrame = (): boolean => useContext(InFrame);
 
 /* A login that only decides forms (Divisional Officer, COEP, Head Office): Sarthi's frame instead of the panel's. */
 export function inSarthiFrame(user: Admin | null): boolean {
@@ -115,7 +119,19 @@ function UserMenu({ user, onClose, onSignOut }: { user: Admin; onClose: () => vo
 }
 
 /* Sarthi's frame around a page of IPP Approvals. */
-export function SarthiFrame({ user, crumbs, className, children }: { user: Admin; crumbs: Crumb[]; className?: string; children: ReactNode }) {
+export function SarthiFrame({
+  user,
+  crumbs,
+  className,
+  docTitle,
+  children,
+}: {
+  user: Admin;
+  crumbs: Crumb[];
+  className?: string;
+  docTitle?: string;
+  children: ReactNode;
+}) {
   const { signOut } = useManage();
   const navigate = useNavigate();
   const { pathname } = useLocation();
@@ -129,8 +145,8 @@ export function SarthiFrame({ user, crumbs, className, children }: { user: Admin
   const [open, setOpen] = useState(false);
   const [menu, setMenu] = useState(false);
 
-  /* Sarthi's page title: "<page> — SARTHI Admin". */
-  const last = crumbs.length ? crumbs[crumbs.length - 1]!.l : 'IPP Approvals';
+  /* Sarthi's page title: "<page> — SARTHI Admin" (the page's own name, else its last breadcrumb). */
+  const last = docTitle ?? (crumbs.length ? crumbs[crumbs.length - 1]!.l : 'IPP Approvals');
   useEffect(() => {
     const before = document.title;
     document.title = `${last} — SARTHI Admin`;
@@ -222,7 +238,7 @@ export function SarthiFrame({ user, crumbs, className, children }: { user: Admin
         <main className="sa-page">
           <div className={className ? `oa ${className}` : 'oa'}>
             <Crumbs items={crumbs} />
-            {children}
+            <InFrame.Provider value>{children}</InFrame.Provider>
           </div>
         </main>
       </div>

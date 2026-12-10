@@ -4073,3 +4073,150 @@ a.kpi.hero .kpi-t::after {
   padding: 0 14px;
   border-radius: 9px;
 }
+/* Sarthi's pager under a table (components/tables/ServerTable .tbl-bot): joined to the table's card. */
+.sa-page .tbl-wrap:has(+ .sa-tbl-bot) {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  border-bottom: 0;
+}
+.sa-tbl-bot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  background: #fef8f1;
+  border: 1px solid #f0dcc6;
+  border-radius: 0 0 14px 14px;
+  font-size: 14px;
+}
+.sa-tbl-bot .info {
+  font-size: 12.5px;
+  color: #5e4a3b;
+}
+.sa-tbl-bot .info b {
+  font-weight: 650;
+  color: #3a2a1d;
+}
+.sa-pager {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.sa-pager button {
+  min-width: 32px;
+  height: 32px;
+  padding: 0 7px 4px;
+  border: 1px solid #f0dcc6;
+  border-radius: 8px;
+  background: #fef8f1;
+  color: #3a2a1d;
+  font: inherit;
+  font-size: 18px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.sa-pager button:disabled {
+  color: #a8937e;
+  cursor: not-allowed;
+}
+.sa-pager button.on {
+  padding: 0 7px;
+  background: #b5551c;
+  border-color: #b5551c;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: default;
+}
+/* Sarthi's searchable dropdown (components/ui/SearchableSelect), for the Batch filter. */
+.sa-fld {
+  display: grid;
+  /* as the other filters: their label text, then the input 4px below */
+  gap: 4px;
+  min-width: 0;
+  align-content: start;
+}
+.sa-sel {
+  position: relative;
+  min-width: 0;
+}
+.sa-page .filters .sa-sel-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  margin-top: 0;
+  background: #fff;
+  border-color: #d4b08a;
+  text-align: left;
+  cursor: pointer;
+}
+.sa-sel-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sa-sel-chev {
+  flex: 0 0 auto;
+  transform: rotate(90deg);
+  transition: transform 0.12s;
+}
+.sa-sel-chev.open {
+  transform: rotate(-90deg);
+}
+.sa-sel-pop {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  margin-top: 4px;
+  z-index: 150;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid #f0dcc6;
+  border-radius: 14px;
+  box-shadow: 0 12px 40px rgba(70, 35, 10, 0.2);
+  font-size: 14px;
+  font-weight: 400;
+}
+.sa-sel-search {
+  position: relative;
+  padding: 8px;
+  border-bottom: 1px solid #f0dcc6;
+}
+.sa-sel-search svg {
+  position: absolute;
+  left: 18px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #7a6756;
+}
+.sa-page .filters .sa-sel-search .inp {
+  width: 100%;
+  height: 31px;
+  margin-top: 0;
+  padding: 0 9px 0 30px;
+  border-radius: 7px;
+}
+.sa-sel-list {
+  max-height: 260px;
+  overflow-y: auto;
+}
+.sa-sel-opt {
+  padding: 9px 14px;
+  font-size: 13px;
+  line-height: 19.5px;
+  color: #3a2a1d;
+  cursor: pointer;
+}
+.sa-sel-opt.active {
+  background: #fff6ec;
+}
+.sa-sel-none {
+  padding: 9px 14px;
+  font-size: 13px;
+  color: #7a6756;
+}

@@ -51,7 +51,7 @@ export default function OfficerBatchPage() {
   const close = () => setConfirm(false);
 
   return (
-    <OfficerShell crumbs={[{ l: 'Batches', to: BATCHES_PATH }, { l: batch?.code ?? 'Batch' }]}>
+    <OfficerShell crumbs={[{ l: 'Batches', to: BATCHES_PATH }, { l: batch?.code ?? 'Batch' }]} docTitle={batch ? `Batch ${batch.code}` : 'IPP batch'}>
       <PageHead
         title={batch ? batch.name : 'IPP batch'}
         sub={summary.data ? <DecideAs summary={summary.data} /> : undefined}

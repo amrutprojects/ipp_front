@@ -160,7 +160,7 @@ export default function OfficerDashboardPage() {
   const batches = useBatches({ page: 1, limit: 1 });
   const Body = persona === 'COEP' ? CoepDashboard : persona === 'DO' ? DivisionDashboard : HeadOfficeDashboard;
   return (
-    <OfficerShell className="oa-dash" crumbs={[{ l: 'Dashboard' }]} tab="dashboard">
+    <OfficerShell className="oa-dash" crumbs={[{ l: 'Dashboard' }]} tab="dashboard" docTitle={meta.title}>
       <PageHead
         title={meta.title}
         sub={

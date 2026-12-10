@@ -233,13 +233,38 @@ describe('Approvals in the menu', () => {
     /* Sarthi's pills under the title, and its breadcrumbs. */
     expect(links('IPP approvals')).toEqual(['Dashboard', 'Applications', 'Batches']);
     expect(screen.getByRole('link', { name: 'IPP Approvals' })).toHaveAttribute('href', '/manage/officer');
-    await waitFor(() => expect(document.title).toBe('Dashboard — SARTHI Admin'));
+    await waitFor(() => expect(document.title).toBe('COEP Dashboard — SARTHI Admin'));
 
     /* The top bar's user menu: who is signed in, the role, and Sign out. */
     await userEvent.click(screen.getByRole('button', { name: /Program Admin/ }));
     const account = within(screen.getByRole('dialog', { name: 'Account' }));
     expect(account.getByText('Custom', { selector: '.sa-badge' })).toBeInTheDocument();
     expect(account.getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
+  });
+
+  it("in Sarthi's frame the list has Sarthi's pager and a Batch filter with a search box", async () => {
+    const calls = mockApi({ role: ['officer.view', 'officer.division'] });
+    renderAt('/manage/officer/applications');
+    await waitFor(() => expect(document.title).toBe('IPP applications — SARTHI Admin'));
+    const pager = await screen.findByRole('navigation', { name: 'Pagination' });
+    expect(within(pager).getAllByRole('button').map((b) => b.textContent)).toEqual(['‹', '1 / 1', '›']);
+    expect(within(pager).getByRole('button', { name: '1 / 1' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByText(/^Showing/).textContent).toBe('Showing 1–1 of 1');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Batch' }));
+    const search = screen.getByRole('combobox', { name: 'Search batch' });
+    expect(search).toHaveFocus();
+    await waitFor(() =>
+      expect(within(screen.getByRole('listbox', { name: 'batch' })).getAllByRole('option').map((o) => o.textContent)).toEqual(['All batches', 'IPP-B-0001 · Pune 1']),
+    );
+    await userEvent.type(search, 'zzz');
+    expect(screen.getByRole('status')).toHaveTextContent('Nothing matches “zzz”.');
+    await userEvent.clear(search);
+    await userEvent.type(search, 'pune');
+    await userEvent.click(screen.getByRole('option', { name: 'IPP-B-0001 · Pune 1' }));
+    await waitFor(() => expect(lastQuery(calls, '/manage/officer/applications')?.get('batchId')).toBe(BATCH_ID));
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Batch' })).toHaveTextContent('IPP-B-0001 · Pune 1');
   });
 
   it.each<[TestRole, string]>([
