@@ -1,6 +1,6 @@
 ﻿import { useCallback, useEffect, useState } from 'react';
 import { api, type PageMeta } from '../../api';
-import { fmtDate, Notice } from '../../components/ui';
+import { Notice } from '../../components/ui';
 import type { Applicant } from '../../types';
 import ApprovalStageCell from './ApprovalStageCell';
 
@@ -43,8 +43,8 @@ export default function TrashSection({ canEdit, onRestored }: { canEdit: boolean
     {error ? <Notice tone="error">{error}</Notice> : null}
     {done ? <Notice tone="ok">{done}</Notice> : null}
     <div className="toolbar"><input className="inp" type="search" aria-label="Search trash" placeholder="Search name, email, mobile or registration ID" value={search} onChange={(e) => setSearch(e.target.value)} /><span className="muted">{meta ? `${meta.total} records` : ''}</span></div>
-    <div className="tbl-wrap"><table className="tbl"><thead><tr><th>Student</th><th>Mobile</th><th>District</th><th>Centre</th><th>Stage</th><th>Approval stage</th><th>Registration</th><th>Account created</th>{canEdit ? <th>Actions</th> : null}</tr></thead>
-      <tbody>{rows.length ? rows.map((r) => <tr key={r.id}><td><b>{r.name}</b><div className="hint">{r.email}</div></td><td>{r.mobile_number}</td><td>{r.district ?? '—'}</td><td>{r.centre ?? '—'}</td><td>{r.stage_label}</td><td><ApprovalStageCell approval={r.approval} waiting={r.stage === 'SUBMITTED'} /></td><td>{r.registration_id ?? '—'}</td><td>{fmtDate(r.account_created_at)}</td>{canEdit ? <td><button type="button" className="btn sm" aria-label={`Restore ${r.name}`} disabled={!!busy} onClick={() => void restore(r)}>{busy === r.id ? 'Restoring…' : 'Restore'}</button></td> : null}</tr>) : <tr><td colSpan={canEdit ? 9 : 8} className="center muted">{loading ? 'Loading…' : 'No records in trash.'}</td></tr>}</tbody></table></div>
+    <div className="tbl-wrap"><table className="tbl"><thead><tr><th>Student</th><th>Mobile</th><th>District</th><th>Centre</th><th>Stage</th><th>Approval stage</th><th>Registration</th>{canEdit ? <th>Actions</th> : null}</tr></thead>
+      <tbody>{rows.length ? rows.map((r) => <tr key={r.id}><td><b>{r.name}</b><div className="hint">{r.email}</div></td><td>{r.mobile_number}</td><td>{r.district ?? '—'}</td><td>{r.centre ?? '—'}</td><td>{r.stage_label}</td><td><ApprovalStageCell approval={r.approval} waiting={r.stage === 'SUBMITTED'} /></td><td>{r.registration_id ?? '—'}</td>{canEdit ? <td><button type="button" className="btn sm" aria-label={`Restore ${r.name}`} disabled={!!busy} onClick={() => void restore(r)}>{busy === r.id ? 'Restoring…' : 'Restore'}</button></td> : null}</tr>) : <tr><td colSpan={canEdit ? 8 : 7} className="center muted">{loading ? 'Loading…' : 'No records in trash.'}</td></tr>}</tbody></table></div>
     {meta && meta.totalPages > 1 ? <div className="pager"><button type="button" className="btn ghost sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>← Previous</button><span>Page {meta.page} of {meta.totalPages}</span><button type="button" className="btn ghost sm" disabled={page >= meta.totalPages} onClick={() => setPage(page + 1)}>Next →</button></div> : null}
   </section>;
 }

@@ -45,8 +45,8 @@ export const NO_FILTERS: ListFilters = {
   sort: 'NEWEST',
 };
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CHECKS: readonly string[] = ['VERIFIED', 'NOT_VERIFIED'];
 
 /*
@@ -69,6 +69,7 @@ export function filtersFromAddress(params: URLSearchParams): ListFilters {
     centre_id: id('centre_id'),
     documents: check('documents'),
     final: check('final'),
+    /* The date filters are not shown in the panel, but a link with ?created_from= / ?created_to= still filters by them. */
     created_from: day('created_from'),
     created_to: day('created_to'),
     sort: sort ?? NO_FILTERS.sort,
@@ -205,27 +206,6 @@ export default function StudentFilters({
             onChange={(v) => onChange({ final: v as ListFilters['final'] })}
           />
         ) : null}
-        <label title="Students whose account was created on or after this day">
-          Start date (account created)
-          <input
-            className="inp"
-            type="date"
-            value={value.created_from}
-            max={value.created_to || undefined}
-            onChange={(e) => onChange({ created_from: e.target.value })}
-          />
-        </label>
-        <label title="Students whose account was created on or before this day">
-          End date (account created)
-          <input
-            className="inp"
-            type="date"
-            value={value.created_to}
-            min={value.created_from || undefined}
-            onChange={(e) => onChange({ created_to: e.target.value })}
-            aria-invalid={dateRangeIssue(value) ? true : undefined}
-          />
-        </label>
         <label>
           Sort
           <select className="inp" value={value.sort} onChange={(e) => onChange({ sort: e.target.value as StudentSort })}>

@@ -239,7 +239,7 @@ describe('what comes back', () => {
       </MemoryRouter>,
     );
     expect(screen.getByText('With Super Admin (final approval)')).toBeInTheDocument();
-    expect(screen.getByText(/^Moved from Head Office \(Super One\) · /)).toBeInTheDocument();
+    expect(screen.getByText('Moved from Head Office (Super One)')).toBeInTheDocument();
     expect(batchPlaces(BATCH)).toBe('Divisional Officer 1 · Super Admin 1');
   });
 });

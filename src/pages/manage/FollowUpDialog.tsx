@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, ApiError } from '../../api';
-import { Field, fmtDate, Modal, Notice } from '../../components/ui';
+import { Field, Modal, Notice } from '../../components/ui';
 import { FOLLOW_UP_NOTE_MAX, type Applicant, type FollowUp, type FollowUpChoice, type FollowUpStatus } from '../../types';
 
 /*
@@ -184,8 +184,7 @@ export default function FollowUpDialog({
                 <div className="row">
                   <span className={`badge fu-${f.status}`}>{f.status_label}</span>
                   <span className="hint">
-                    {fmtDate(f.at)}
-                    {f.by ? ` · ${f.by}` : ''}
+                    {f.by ?? ''}
                   </span>
                 </div>
                 {f.note ? <p className="fu-note-full">{f.note}</p> : null}

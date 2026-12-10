@@ -35,7 +35,7 @@ function cardOf(r: { key: string; custom: boolean }): (typeof CARDS)[number] {
   return QUALIFICATION.has(r.key) ? 'Qualification' : 'Basic Details';
 }
 const STAGE_LABEL: Record<Stage, string> = {
-  VERIFIED: 'Signed up online – form not started',
+  VERIFIED: 'Form not started',
   CENTRE_ADDED: 'Added at the centre – form not started',
   BASIC_DONE: 'Step 1 filled (Basic Details)',
   MAIN_DONE: 'Step 2 filled (Main Form)',

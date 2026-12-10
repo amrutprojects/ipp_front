@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../../api';
-import { Field, fmtDate, Modal, Notice, PasswordInput } from '../../components/ui';
+import { Field, Modal, Notice, PasswordInput } from '../../components/ui';
 import { useManage } from '../../session';
 import type { ManageUser, Role } from '../../types';
 import { passwordIssue } from '../../validation';
@@ -166,15 +166,13 @@ export default function UsersPage() {
               <th>Role</th>
               <th>Centres</th>
               <th>Status</th>
-              <th>Last login</th>
-              <th>Created</th>
               <th>Actions</th>
             </tr>
           </thead>
           <tbody>
             {rows.length === 0 ? (
               <tr>
-                <td colSpan={11} className="center muted" style={{ padding: 28 }}>
+                <td colSpan={9} className="center muted" style={{ padding: 28 }}>
                   {loading ? 'Loading…' : 'No users yet.'}
                 </td>
               </tr>
@@ -201,12 +199,6 @@ export default function UsersPage() {
                     <td data-label="Centres">{centresText(u)}</td>
                     <td data-label="Status">
                       <span className={`badge ${u.is_active ? 'active' : 'inactive'}`}>{u.is_active ? 'Active' : 'Inactive'}</span>
-                    </td>
-                    <td className="nowrap" data-label="Last login">
-                      {fmtDate(u.last_login_at)}
-                    </td>
-                    <td className="nowrap" data-label="Created">
-                      {fmtDate(u.created_at)}
                     </td>
                     <td className="stack-actions">
                       {/* Not oneself: nobody deactivates or deletes their own account. */}

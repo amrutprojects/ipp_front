@@ -1,13 +1,13 @@
 import { Fragment, useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api, ApiError, downloadFile } from '../../api';
-import { Field, fmtDate, Notice } from '../../components/ui';
+import { Field, Notice } from '../../components/ui';
 import { useCan } from '../../session';
 import type { ApplicantDetail, ApprovalEvent, BatchDetail } from '../../types';
 import ApprovalHistory from './ApprovalHistory';
 import ApprovalStageCell from './ApprovalStageCell';
 import { batchPlaces } from './BatchesPage';
-import { batchDates, deliveryLabel, NO_PLAN, otherCentreText, planChanges, planOf, technologyLabel } from './batchPlan';
+import { deliveryLabel, NO_PLAN, otherCentreText, planChanges, planOf, technologyLabel } from './batchPlan';
 import BatchPlanFields, { checkPlan, useTechnologies } from './BatchPlanFields';
 import { CapacityBlock } from './BatchCapacity';
 import { BatchRunCell, BatchRunHistory } from './BatchRun';
@@ -169,12 +169,12 @@ export default function BatchDetailPage() {
       </p>
       <p className="hint" style={{ marginTop: 0 }}>
         District: <b>{batch.district?.name ?? '—'}</b> · Centre: <b>{batch.centre.name ?? '—'}</b>
-        {batch.centre.code ? ` (${batch.centre.code})` : ''} · Created {fmtDate(batch.created_at)}
-        {batch.created_by ? ` by ${batch.created_by}` : ''} · Last changed {fmtDate(batch.updated_at)}
+        {batch.centre.code ? ` (${batch.centre.code})` : ''}
+        {batch.created_by ? ` · Created by ${batch.created_by}` : ''}
         {batch.updated_by ? ` by ${batch.updated_by}` : ''}
       </p>
       <p className="hint" style={{ marginTop: 0 }}>
-        Code: <b className="mono">{batch.code || '—'}</b> · Dates: <b>{batchDates(batch)}</b> · Delivery mode: <b>{deliveryLabel(batch)}</b> ·
+        Code: <b className="mono">{batch.code || '—'}</b> · Delivery mode: <b>{deliveryLabel(batch)}</b> ·
         Technology: <b>{technologyLabel(batch)}</b>
         {otherCentre ? ` · ${otherCentre}` : ''}
       </p>

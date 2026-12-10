@@ -426,12 +426,12 @@ describe('Create batch: dates, delivery mode and technology', () => {
 });
 
 describe('Batches: code, dates, delivery mode and technology', () => {
-  it('shows the code under the name, the dates and the delivery mode in the list', async () => {
+  it('shows the code under the name and the delivery mode in the list, no dates', async () => {
     const online: Batch = { ...BATCH, id: 'b2', name: 'Pune Batch 2', code: 'IPP-B-0008', end_date: null, delivery_mode: 'ONLINE' };
     mockApi({ batches: [BATCH, online, { ...OLD, id: 'b3', name: 'Old Batch' }] });
     renderAt('/manage/batches');
     const cells = (r: HTMLElement) => within(r).getAllByRole('cell').map((c) => c.textContent);
-    expect(cells(await screen.findByRole('row', { name: /Pune Batch 1/ })).slice(1, 13)).toEqual([
+    expect(cells(await screen.findByRole('row', { name: /Pune Batch 1/ })).slice(1, 12)).toEqual([
       'Pune Batch 1IPP-B-0007',
       'Pune',
       'Pune CentrePUN',
@@ -444,14 +444,13 @@ describe('Batches: code, dates, delivery mode and technology', () => {
       /* Batch status: absent from this (older) answer. */
       '—',
       '—',
-      '01/12/2026 – 01/03/2027',
       'Blended',
     ]);
-    expect(cells(row(/Pune Batch 2/)).slice(11, 13)).toEqual(['From 01/12/2026', 'Online']);
+    expect(cells(row(/Pune Batch 2/)).slice(11, 12)).toEqual(['Online']);
     /* An older API leaves them out. */
     const old = cells(row(/Old Batch/));
     expect(old[1]).toBe('Old Batch');
-    expect(old.slice(11, 13)).toEqual(['—', '—']);
+    expect(old.slice(11, 12)).toEqual(['—']);
   });
 
   it('shows them on the batch page, with the technology each student chose', async () => {
@@ -460,7 +459,7 @@ describe('Batches: code, dates, delivery mode and technology', () => {
     expect(await screen.findByRole('heading', { name: 'Pune Batch 1' })).toBeInTheDocument();
     const line = screen.getByText('IPP-B-0007').closest('p')!;
     expect(line).toHaveTextContent(
-      'Code: IPP-B-0007 · Dates: 01/12/2026 – 01/03/2027 · Delivery mode: Blended · Technology: Web Design (T03) · 2 of 30 students chose another center',
+      'Code: IPP-B-0007 · Delivery mode: Blended · Technology: Web Design (T03) · 2 of 30 students chose another center',
     );
     const technologyOf = (name: RegExp) => within(row(name)).getByText('Technology').nextElementSibling!.textContent;
     expect(technologyOf(/Asha Kulkarni/)).toBe('Data Analytics');
@@ -499,7 +498,6 @@ describe('Batches: code, dates, delivery mode and technology', () => {
     await userEvent.selectOptions(screen.getByLabelText(/^Delivery mode/), 'OFFLINE');
     await userEvent.click(screen.getByRole('button', { name: 'Save details' }));
     expect(await screen.findByText('Batch details saved.')).toBeInTheDocument();
-    expect(screen.getByText('08/12/2026 – 01/03/2027')).toBeInTheDocument();
     expect(screen.getByLabelText('Start date')).toHaveValue('2026-12-08');
 
     setDate(screen.getByLabelText('End date'), '');
@@ -543,7 +541,7 @@ describe('Batches: code, dates, delivery mode and technology', () => {
     const calls = mockApi({ detail: { ...OLD, members: [OLD_MEMBER] }, patch: () => json(200, { data: { ...OLD, name: 'Pune Batch One', members: [OLD_MEMBER] } }) });
     renderAt('/manage/batches/b1');
     expect(await screen.findByRole('heading', { name: 'Pune Batch 1' })).toBeInTheDocument();
-    expect(screen.getByText(/^Code:/)).toHaveTextContent('Code: — · Dates: — · Delivery mode: — · Technology: —');
+    expect(screen.getByText(/^Code:/)).toHaveTextContent('Code: — · Delivery mode: — · Technology: —');
     expect(screen.queryByText(/chose another center/)).not.toBeInTheDocument();
     expect(within(row(/Asha Kulkarni/)).getByText('Technology').nextElementSibling).toHaveTextContent('—');
     expect(screen.getByLabelText('Start date')).toHaveValue('');

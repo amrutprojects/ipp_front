@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../api';
-import { fmtDate, Notice } from '../../components/ui';
+import { Notice } from '../../components/ui';
 import { useCan } from '../../session';
 import type { Centre } from '../../types';
 import { CENTRE_DELETE_NOTE } from './CentresPage';
@@ -47,8 +47,6 @@ export default function CentreDetailPage() {
         ['Contact Number', centre.contactNumber ?? '—'],
         ['Email', centre.email ?? '—'],
         ['Status', centre.isActive ? 'Active' : 'Inactive'],
-        ['Created', fmtDate(centre.createdAt)],
-        ['Last updated', fmtDate(centre.updatedAt)],
       ]
     : [];
 

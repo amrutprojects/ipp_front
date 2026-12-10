@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError } from '../../api';
-import { Field, fmtDate, Modal, Notice } from '../../components/ui';
+import { Field, Modal, Notice } from '../../components/ui';
 import type { Permission, PermissionModule, Role } from '../../types';
 import { ManageShell } from './ManageLayout';
 import { ConfirmDelete } from './masters/shared';
@@ -137,7 +137,6 @@ export default function RolesPage() {
               <th>Permissions</th>
               <th>Users</th>
               <th>Status</th>
-              <th>Last changed</th>
               <th>Actions</th>
             </tr>
           </thead>
@@ -163,7 +162,6 @@ export default function RolesPage() {
                   <td>
                     <span className={`badge ${r.is_active ? 'active' : 'inactive'}`}>{r.is_active ? 'Active' : 'Inactive'}</span>
                   </td>
-                  <td className="nowrap">{fmtDate(r.updated_at)}</td>
                   <td>
                     {r.is_super ? (
                       <span className="hint">Cannot be changed</span>

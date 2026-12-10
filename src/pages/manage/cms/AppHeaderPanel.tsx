@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, ApiError } from '../../../api';
 import { logoSrc, showAppHeader, type HeaderLogo } from '../../../appHeader';
-import { Field, fmtDate, Notice } from '../../../components/ui';
+import { Field, Notice } from '../../../components/ui';
 import { messageOf } from '../masters/shared';
 import type { LandingDoc } from './cmsTypes';
 import LogoCard, { FAVICON, type LogoSlotText } from './LogoCard';
@@ -184,7 +184,7 @@ export default function AppHeaderPanel({ canEdit }: { canEdit: boolean }) {
         <div className="row" style={{ gap: 8, marginTop: 12 }}>
           <span className="hint">
             {saved.updated_at
-              ? `Saved ${fmtDate(saved.updated_at)}${saved.updated_by ? ` by ${saved.updated_by}` : ''}`
+              ? `Saved${saved.updated_by ? ` by ${saved.updated_by}` : ''}`
               : 'Not saved yet: the built-in texts are shown'}
           </span>
           <span className="spacer" />

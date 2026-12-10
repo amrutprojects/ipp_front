@@ -24,7 +24,6 @@ const OPTIONS: ListFilterOptions = {
   technologies: [],
   centres: [],
   stages: [
-    { code: 'VERIFIED', label: 'Signed up online – form not started' },
     { code: 'AUDITOR', label: 'Submitted: with the Auditor' },
   ],
   follow_ups: [{ code: 'CALLED', label: 'First call done' }],
@@ -113,14 +112,12 @@ describe('Export to Excel of the student list', () => {
 
     await userEvent.selectOptions(bar.getByLabelText('District'), 'Pune');
     await userEvent.selectOptions(bar.getByLabelText('Stage of application'), 'AUDITOR');
-    fireEvent.change(bar.getByLabelText('Start date (account created)'), { target: { value: '2026-12-01' } });
     await userEvent.selectOptions(bar.getByLabelText('Sort'), 'Alphabetically (Z-A)');
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Filter by follow-up' }), 'CALLED');
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search' }), 'आशा');
     const expected = {
       district_id: DISTRICT,
       application_stage: 'AUDITOR',
-      created_from: '2026-12-01',
       follow_up: 'CALLED',
       search: 'आशा',
       sortBy: 'name',
@@ -198,18 +195,6 @@ describe('Export to Excel of the student list', () => {
     await filterBar();
     await userEvent.click(await screen.findByRole('button', { name: 'Export to Excel' }));
     expect(await screen.findByText('Could not reach the server. Check your internet connection and try again.')).toBeInTheDocument();
-  });
-
-  it('sends nothing while the end date is before the start date', async () => {
-    const { exports } = mockApi();
-    saving();
-    renderPage();
-    const bar = await filterBar();
-    fireEvent.change(bar.getByLabelText('Start date (account created)'), { target: { value: '2026-12-09' } });
-    fireEvent.change(bar.getByLabelText('End date (account created)'), { target: { value: '2026-12-01' } });
-    await userEvent.click(screen.getByRole('button', { name: 'Export to Excel' }));
-    expect(await screen.findAllByText('End date must be on or after the start date')).not.toHaveLength(0);
-    expect(exports).toHaveLength(0);
   });
 
   it('is there for a view-only login too', async () => {

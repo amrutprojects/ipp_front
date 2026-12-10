@@ -173,100 +173,16 @@ describe('welcomeIssues and helpIssues', () => {
 });
 
 describe('Settings (tracking panel)', () => {
-  it('is linked from the nav and loads the portal settings with a preview and who changed them last', async () => {
-    mockApi();
+  it('is linked from the nav and shows only the batch size: the other centre settings are not edited here', async () => {
+    const calls = mockApi();
     renderAt('/manage/settings');
-    const support = await section('Support contact');
+    const batch = await section('Batch size');
     expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/manage/settings');
-    expect(within(support).getByLabelText(/^Message/)).toHaveValue(SETTINGS.message);
-    expect(within(support).getByLabelText(/^Email/)).toHaveValue('help@example.com');
-    expect(within(support).getByLabelText(/^Mobile/)).toHaveValue('+91 90000 00000');
-    expect(within(support).getByText('Use {email} and {mobile} where the email and mobile number should appear.')).toBeInTheDocument();
-    const preview = within(support).getByRole('group', { name: 'Preview' });
-    expect(preview).toHaveTextContent('For help write to help@example.com or call +91 90000 00000.');
-    expect(within(preview).getByRole('link', { name: 'help@example.com' })).toHaveAttribute('href', 'mailto:help@example.com');
-    expect(within(support).getByText(/^Last updated .* by Program Admin$/)).toBeInTheDocument();
-
-    /* The congratulations popup and the Help button: saved values in their boxes, never saved yet in the note below. */
-    const welcome = await section('Welcome message');
-    expect(within(welcome).getByLabelText(/^Title/)).toHaveValue(WELCOME.title);
-    expect(within(welcome).getByLabelText(/^Message/)).toHaveValue(WELCOME.message);
-    expect(within(welcome).getByLabelText(/^Button label/)).toHaveValue('Start my form');
-    expect(within(welcome).getByRole('checkbox', { name: 'Show this popup to students' })).toBeChecked();
-    expect(within(welcome).getByText('Not saved yet: the portal is using its default wording.')).toBeInTheDocument();
-
-    const help = await section('Help button');
-    expect(within(help).getByLabelText('Field 1 name')).toHaveValue('Contact Number');
-    expect(within(help).getByLabelText('Field 1 value')).toHaveValue('9000000001');
-    expect(within(help).getByLabelText('Field 2 name')).toHaveValue('Email ID');
-    expect(within(help).getByLabelText('Field 2 value')).toHaveValue('help@example.com');
-    /* Four lines are always offered, filled in or not. */
-    expect(within(help).getByLabelText('Field 4 name')).toHaveValue('');
-    expect(within(help).queryByLabelText('Field 5 name')).not.toBeInTheDocument();
-  });
-
-  it('updates the preview live, resets to the default text and saves the right PUT body', async () => {
-    const calls = mockApi();
-    renderAt('/manage/settings');
-    const support = await section('Support contact');
-    const message = within(support).getByLabelText(/^Message/);
-    await userEvent.clear(message);
-    await userEvent.type(message, 'Ask us at {{email}');
-    expect(within(support).getByRole('group', { name: 'Preview' })).toHaveTextContent('Ask us at help@example.com');
-    await userEvent.click(within(support).getByRole('button', { name: 'Reset to default text' }));
-    expect(message).toHaveValue(DEFAULT_SUPPORT_MESSAGE);
-    await userEvent.clear(within(support).getByLabelText(/^Mobile/));
-    await userEvent.type(within(support).getByLabelText(/^Mobile/), ' 9876543210 ');
-    await userEvent.click(within(support).getByRole('button', { name: 'Save' }));
-    expect(await within(support).findByText('Support contact saved.')).toBeInTheDocument();
-    const put = calls.find((c) => c.method === 'PUT')!;
-    expect(put.url).toMatch(/\/edp\/manage\/centres\/c1\/settings\/support$/);
-    expect(put.body).toEqual({ message: DEFAULT_SUPPORT_MESSAGE, email: 'help@example.com', mobile: '9876543210' });
-    expect(within(support).getByLabelText(/^Mobile/)).toHaveValue('9876543210');
-  });
-
-  it('saves the congratulations popup students see once their account is created', async () => {
-    const calls = mockApi();
-    renderAt('/manage/settings');
-    const welcome = await section('Welcome message');
-    const title = within(welcome).getByLabelText(/^Title/);
-    await userEvent.clear(title);
-    await userEvent.type(title, '  Congratulations, you are registered!  ');
-    expect(within(welcome).getByRole('group', { name: 'Preview' })).toHaveTextContent('Congratulations, you are registered!');
-
-    await userEvent.click(within(welcome).getByRole('button', { name: 'Save' }));
-    expect(await within(welcome).findByText('Welcome message saved.')).toBeInTheDocument();
-    const put = calls.find((c) => c.method === 'PUT')!;
-    expect(put.url).toMatch(/\/edp\/manage\/centres\/c1\/settings\/welcome$/);
-    expect(put.body).toEqual({
-      enabled: true,
-      title: 'Congratulations, you are registered!',
-      message: WELCOME.message,
-      button_label: 'Start my form',
-    });
-  });
-
-  it('saves the Help button: four name and value lines, blank ones and all', async () => {
-    const calls = mockApi();
-    renderAt('/manage/settings');
-    const help = await section('Help button');
-    await userEvent.type(within(help).getByLabelText('Field 3 name'), 'WhatsApp');
-    await userEvent.type(within(help).getByLabelText('Field 3 value'), ' 9876543210 ');
-    await userEvent.click(within(help).getByRole('button', { name: 'Save' }));
-    expect(await within(help).findByText('Help button saved.')).toBeInTheDocument();
-    const put = calls.find((c) => c.method === 'PUT')!;
-    expect(put.url).toMatch(/\/edp\/manage\/centres\/c1\/settings\/help$/);
-    expect(put.body).toEqual({
-      enabled: true,
-      title: 'Need help?',
-      intro: HELP.intro,
-      fields: [
-        { label: 'Contact Number', value: '9000000001' },
-        { label: 'Email ID', value: 'help@example.com' },
-        { label: 'WhatsApp', value: '9876543210' },
-        { label: '', value: '' },
-      ],
-    });
+    expect(within(batch).getByLabelText(/^Number of students in one batch/)).toHaveValue(30);
+    for (const gone of ['Support contact', 'Welcome message', 'Help button', 'Enable Rejection Email Notification and Resubmission', 'Student self-registration'])
+      expect(screen.queryByRole('region', { name: gone })).not.toBeInTheDocument();
+    /* Their saved rows are not loaded or changed from this page. */
+    expect(calls.some((c) => /\/settings\/(support|welcome|help|rejection)$/.test(c.url))).toBe(false);
   });
 
   it('saves the batch size, an exact whole number from 1 to 100', async () => {
@@ -275,7 +191,7 @@ describe('Settings (tracking panel)', () => {
     const batch = await section('Batch size');
     const size = within(batch).getByLabelText(/^Number of students in one batch \(exact, 1–100\)/);
     expect(size).toHaveValue(30);
-    expect(within(batch).getByText(/^Last updated .* by Program Admin$/)).toBeInTheDocument();
+    expect(within(batch).getByText('Last updated by Program Admin')).toBeInTheDocument();
 
     for (const bad of ['0', '101', '2.5']) {
       await userEvent.clear(size);
@@ -295,73 +211,27 @@ describe('Settings (tracking panel)', () => {
     expect(size).toHaveValue(25);
   });
 
-  it('gives the program support address as the example email', async () => {
-    mockApi();
-    renderAt('/manage/settings');
-    expect(await section('Help button')).toHaveTextContent('Email ID / support@sumago.ai.');
-  });
-
-  it('refuses a half-filled Help line before sending anything', async () => {
-    const calls = mockApi();
-    renderAt('/manage/settings');
-    const help = await section('Help button');
-    await userEvent.type(within(help).getByLabelText('Field 3 value'), '9876543210');
-    await userEvent.click(within(help).getByRole('button', { name: 'Save' }));
-    expect(within(help).getByText('Field name is required when a value is given')).toBeInTheDocument();
-    expect(calls.some((c) => c.method === 'PUT')).toBe(false);
-  });
-
-  it('checks the form before sending and shows server field errors (422) at their fields', async () => {
-    let answer = json(422, {
-      message: 'Validation failed',
-      error: { code: 'VALIDATION_ERROR', details: [{ field: 'body.email', message: 'Email is required because the message uses {email}' }] },
-    });
-    const calls = mockApi({ put: () => answer });
-    renderAt('/manage/settings');
-    const support = await section('Support contact');
-    const email = within(support).getByLabelText(/^Email/);
-    await userEvent.clear(email);
-    await userEvent.click(within(support).getByRole('button', { name: 'Save' }));
-    expect(within(support).getByText('Email is required because the message uses {email}')).toBeInTheDocument();
-    expect(calls.some((c) => c.method === 'PUT')).toBe(false);
-
-    await userEvent.type(email, 'other@example.com');
-    await userEvent.click(within(support).getByRole('button', { name: 'Save' }));
-    expect(await within(support).findByText('Email is required because the message uses {email}')).toBeInTheDocument();
-    expect(within(support).getByText('Please correct the highlighted fields.')).toBeInTheDocument();
-
-    answer = json(403, { message: VIEW_ONLY });
-    await userEvent.click(within(support).getByRole('button', { name: 'Save' }));
-    expect(await within(support).findByText(VIEW_ONLY)).toBeInTheDocument();
-  });
-
-  it('shows one centre at a time: the chosen centre’s settings load from its own endpoints and save there', async () => {
+  it('shows one centre at a time: the chosen centre’s batch size loads from its own endpoint and saves there', async () => {
     const calls = mockApi();
     renderAt('/manage/settings');
     const picker = await screen.findByRole('combobox', { name: /^Centre/ });
     await waitFor(() => expect(within(picker).getAllByRole('option').map((o) => o.textContent)).toEqual(['Baramati Centre', 'Nashik Centre']));
     expect(picker).toHaveValue('c1');
     expect(within(await section('Batch size')).getByLabelText(/^Number of students in one batch/)).toHaveValue(30);
-    for (const row of ['batch', 'support', 'welcome', 'help', 'rejection'])
-      expect(calls.some((c) => c.method === 'GET' && c.url.endsWith(`/manage/centres/c1/settings/${row}`))).toBe(true);
-    /* No settings of the whole portal any more. */
-    expect(calls.some((c) => /\/manage\/settings\/(batch|support|welcome|help|rejection)$/.test(c.url))).toBe(false);
+    expect(calls.some((c) => c.method === 'GET' && c.url.endsWith('/manage/centres/c1/settings/batch'))).toBe(true);
 
     await userEvent.selectOptions(picker, 'c2');
-    await waitFor(() => expect(calls.some((c) => c.url.endsWith('/manage/centres/c2/settings/support'))).toBe(true));
-    const support = await section('Support contact');
-    await waitFor(() => expect(within(support).getByLabelText(/^Message/)).toHaveValue('Nashik office: write to {email}.'));
-    expect(within(await section('Batch size')).getByLabelText(/^Number of students in one batch/)).toHaveValue(25);
-    for (const row of ['batch', 'support', 'welcome', 'help', 'rejection'])
-      expect(calls.some((c) => c.method === 'GET' && c.url.endsWith(`/manage/centres/c2/settings/${row}`))).toBe(true);
+    await waitFor(() => expect(calls.some((c) => c.url.endsWith('/manage/centres/c2/settings/batch'))).toBe(true));
+    const batch = await section('Batch size');
+    await waitFor(() => expect(within(batch).getByLabelText(/^Number of students in one batch/)).toHaveValue(25));
     /* The choice is kept for the visit. */
     expect(sessionStorage.getItem('ipp.settings.centre')).toBe('c2');
 
-    await userEvent.click(within(support).getByRole('button', { name: 'Save' }));
-    expect(await within(support).findByText('Support contact saved.')).toBeInTheDocument();
+    await userEvent.click(within(batch).getByRole('button', { name: 'Save' }));
+    expect(await within(batch).findByText('Batch size saved.')).toBeInTheDocument();
     const put = calls.find((c) => c.method === 'PUT')!;
-    expect(put.url).toMatch(/\/edp\/manage\/centres\/c2\/settings\/support$/);
-    expect(put.body).toEqual({ message: 'Nashik office: write to {email}.', email: 'nashik@example.com', mobile: null });
+    expect(put.url).toMatch(/\/edp\/manage\/centres\/c2\/settings\/batch$/);
+    expect(put.body).toEqual({ size: 25 });
   });
 
   it('a login of one centre sees its name, no centre to choose', async () => {
@@ -395,25 +265,12 @@ describe('Settings (tracking panel)', () => {
     expect(screen.queryByRole('region', { name: 'Batch size' })).not.toBeInTheDocument();
   });
 
-  it('a viewer sees every setting read-only, with the View only note and no Save', async () => {
+  it('a viewer sees the batch size read-only, with no Save', async () => {
     const calls = mockApi({ role: 'VIEWER' });
     renderAt('/manage/settings');
-    const support = await section('Support contact');
-    expect(within(support).getByLabelText(/^Message/)).toHaveAttribute('readonly');
-    expect(within(support).getByLabelText(/^Email/)).toHaveAttribute('readonly');
-    expect(within(support).getByLabelText(/^Mobile/)).toHaveAttribute('readonly');
-    expect(screen.getByRole('link', { name: 'Settings' })).toBeInTheDocument();
-    expect(within(support).getByText(/^View only: /)).toBeInTheDocument();
-    expect(within(support).getByRole('group', { name: 'Preview' })).toHaveTextContent('For help write to help@example.com');
+    const batch = await section('Batch size');
+    expect(within(batch).getByLabelText(/^Number of students in one batch/)).toBeDisabled();
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Reset to default text' })).not.toBeInTheDocument();
-
-    const welcome = await section('Welcome message');
-    expect(within(welcome).getByLabelText(/^Title/)).toHaveAttribute('readonly');
-    expect(within(welcome).getByRole('checkbox', { name: 'Show this popup to students' })).toBeDisabled();
-    const help = await section('Help button');
-    expect(within(help).getByLabelText('Field 1 value')).toHaveAttribute('readonly');
-    expect(within(await section('Batch size')).getByLabelText(/^Number of students in one batch/)).toBeDisabled();
     expect(calls.every((c) => c.method === 'GET')).toBe(true);
   });
 });

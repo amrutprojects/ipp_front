@@ -209,8 +209,8 @@ describe('Tracking panel: one student', () => {
 
   it.each<[string, Partial<ApplicantDetail['account']>, string]>([
     /* No OTP in the panel: an online sign-up without a form is "form not started", OTP verified or not. */
-    ['signed up online, OTP not verified', { email_verified_at: null }, 'Signed up online – form not started'],
-    ['signed up online, no form yet', {}, 'Signed up online – form not started'],
+    ['signed up online, OTP not verified', { email_verified_at: null }, 'Form not started'],
+    ['signed up online, no form yet', {}, 'Form not started'],
     ['added at the centre, no form yet', { added_at_centre: true }, 'Added at the centre – form not started'],
   ])('a student %s shows where they are', async (_, account, label) => {
     const d = detail();

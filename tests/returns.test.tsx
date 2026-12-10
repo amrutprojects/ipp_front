@@ -28,20 +28,15 @@ afterEach(() => {
 /* ------------------------------------------------------------------------------------------------------------ Settings */
 
 describe('Settings: Enable Rejection Email Notification and Resubmission', () => {
-  it('is shown off until saved, and an ADMIN switches it on', async () => {
+  it('is no longer on the Settings page: the saved setting stays and is not loaded or changed there', async () => {
     localStorage.setItem('edp.manage.token', 'manage-token');
     const calls: Call[] = [];
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const url = String(input);
-      const method = init?.method ?? 'GET';
-      const body = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
-      calls.push({ method, url, body });
+      calls.push({ method: init?.method ?? 'GET', url, body: undefined });
       if (url.endsWith('/manage/me')) return json(200, { data: { id: 'm1', name: 'Program Admin', email: 'admin@example.com', ...access('ADMIN') } });
       if (url.endsWith('/manage/settings/batch-sizes')) return json(200, { data: { centres: [{ centre_id: 'c1', name: 'Baramati Centre', size: 30 }] } });
-      if (url.endsWith('/manage/centres/c1/settings/rejection'))
-        return method === 'PUT'
-          ? json(200, { data: { ...(body as object), updated_at: '2026-11-26T10:00:00Z', updated_by: 'Program Admin' } })
-          : json(200, { data: { enabled: false, updated_at: null, updated_by: null } });
+      if (url.endsWith('/manage/centres/c1/settings/batch')) return json(200, { data: { size: 30, updated_at: null, updated_by: null } });
       return json(404, { message: 'not mocked' });
     });
     render(
@@ -49,15 +44,9 @@ describe('Settings: Enable Rejection Email Notification and Resubmission', () =>
         <App />
       </MemoryRouter>,
     );
-    const card = await screen.findByRole('region', { name: SETTING_TITLE });
-    const toggle = await within(card).findByRole('checkbox', { name: SETTING_TITLE });
-    expect(toggle).not.toBeChecked();
-    expect(within(card).getByText('Not saved yet: switched off.')).toBeInTheDocument();
-    await userEvent.click(toggle);
-    await userEvent.click(within(card).getByRole('button', { name: 'Save' }));
-    expect(await within(card).findByText('Setting saved.')).toBeInTheDocument();
-    expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ enabled: true });
-    expect(within(card).getByRole('checkbox', { name: SETTING_TITLE })).toBeChecked();
+    expect(await screen.findByRole('region', { name: 'Batch size' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: SETTING_TITLE })).not.toBeInTheDocument();
+    expect(calls.some((c) => c.url.endsWith('/settings/rejection'))).toBe(false);
   });
 });
 

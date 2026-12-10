@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react';
 import { api, ApiError } from '../../api';
-import { ddmmyyyy, Field, fmtDate, Modal, Notice, PasswordInput } from '../../components/ui';
+import { Field, Modal, Notice, PasswordInput } from '../../components/ui';
 import type { Batch, BatchDetail, BatchRunEntry } from '../../types';
 
 /*
@@ -11,16 +11,6 @@ import type { Batch, BatchDetail, BatchRunEntry } from '../../types';
  */
 
 type Action = 'START' | 'END';
-
-/* "1 Dec 2026 – 28 Feb 2027", the batch's planned dates; '' when it has none. */
-const planned = (b: Batch) =>
-  b.start_date && b.end_date
-    ? `${ddmmyyyy(b.start_date)} – ${ddmmyyyy(b.end_date)}`
-    : b.start_date
-      ? `from ${ddmmyyyy(b.start_date)}`
-      : b.end_date
-        ? `until ${ddmmyyyy(b.end_date)}`
-        : '';
 
 /* The batch's flag: Not started, Ready to start, Ongoing, Ended. */
 export function runLabel(b: Batch): { label: string; tone: string } {
@@ -37,13 +27,12 @@ export function BatchRunCell({ batch, canEdit, onChanged }: { batch: Batch; canE
   const run = batch.run;
   if (!run) return <span className="muted">—</span>;
   const { label, tone } = runLabel(batch);
-  const dates = planned(batch);
   return (
     <div className="run-cell">
       <span className={`badge run-${tone}`}>{label}</span>
       {run.status === 'NOT_STARTED' ? (
         run.ready ? (
-          <div className="hint">{dates ? `Planned ${dates}` : 'No planned dates'}</div>
+          <div className="hint">Every student is final approved: the batch can start.</div>
         ) : (
           <div className="hint" id={whyId}>
             {run.ready_reason ||
@@ -53,16 +42,12 @@ export function BatchRunCell({ batch, canEdit, onChanged }: { batch: Batch; canE
       ) : (
         <>
           <div className="hint">
-            Started {fmtDate(run.started_at)}
-            {run.started_by ? ` · ${run.started_by}` : ''}
+            Started{run.started_by ? ` · ${run.started_by}` : ''}
           </div>
           {run.status === 'ENDED' ? (
             <div className="hint">
-              Ended {fmtDate(run.ended_at)}
-              {run.ended_by ? ` · ${run.ended_by}` : ''}
+              Ended{run.ended_by ? ` · ${run.ended_by}` : ''}
             </div>
-          ) : dates ? (
-            <div className="hint">Planned {dates}</div>
           ) : null}
         </>
       )}
@@ -298,9 +283,7 @@ export function BatchRunHistory({ runs }: { runs: BatchRunEntry[] | undefined })
             <thead>
               <tr>
                 <th>What</th>
-                <th>Date and time</th>
                 <th>By</th>
-                <th>Recorded</th>
               </tr>
             </thead>
             <tbody>
@@ -311,9 +294,7 @@ export function BatchRunHistory({ runs }: { runs: BatchRunEntry[] | undefined })
                       {r.action === 'START' ? 'Batch started' : 'Batch ended'}
                     </span>
                   </td>
-                  <td className="nowrap">{fmtDate(r.at)}</td>
                   <td>{r.by}</td>
-                  <td className="nowrap hint">{fmtDate(r.recorded_at)}</td>
                 </tr>
               ))}
             </tbody>

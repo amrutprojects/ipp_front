@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import type { Applicant, Application, CentreRef, Form, Options, Permission } from '../src/types';
@@ -213,6 +213,15 @@ describe('Student tracking: New student', () => {
     expect(screen.queryByRole('link', { name: 'Continue the form of Ravi Kale' })).not.toBeInTheDocument();
   });
 
+  it('the Super Admin adds no student: no New student, and its page sends back to Student tracking', async () => {
+    mockApi({ role: 'ADMIN' });
+    await renderAt('/manage/students/new');
+    expect(await screen.findByRole('heading', { name: 'Student tracking' })).toBeInTheDocument();
+    await screen.findByText('Asha Pawar');
+    expect(screen.queryByRole('link', { name: /New student/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /account details/ })).not.toBeInTheDocument();
+  });
+
   it('the pages are closed to a user without the permission', async () => {
     mockApi({ role: STUDENTS_VIEW, centres: [BARAMATI] });
     await renderAt('/manage/students/new');
@@ -424,16 +433,13 @@ describe('Student portal while self-registration is closed', () => {
 });
 
 describe('Settings: Student self-registration', () => {
-  it('the Super Admin switches it off and on', async () => {
+  it('is not in Settings, not even for the Super Admin', async () => {
     const calls = mockApi({ role: 'ADMIN', registration: { open: true } });
     await renderAt('/manage/settings');
-    const card = (await screen.findByRole('heading', { name: 'Student self-registration' })).closest('section')!;
-    const toggle = await within(card as HTMLElement).findByRole('switch', { name: 'Students can register themselves on the portal' });
-    expect(toggle).toBeChecked();
-    await userEvent.click(toggle);
-    expect(await within(card as HTMLElement).findByText(/Student self-registration is off/)).toBeInTheDocument();
-    expect(toggle).not.toBeChecked();
-    expect(calls.filter((c) => c.method === 'PUT' && c.url.endsWith('/manage/settings/registration')).map((c) => c.body)).toEqual([{ open: false }]);
+    await screen.findByRole('heading', { name: 'Settings of a centre' });
+    await waitFor(() => expect(calls.some((c) => c.url.endsWith('/manage/settings/batch-sizes'))).toBe(true));
+    expect(screen.queryByRole('heading', { name: 'Student self-registration' })).not.toBeInTheDocument();
+    expect(calls.some((c) => c.url.endsWith('/manage/settings/registration'))).toBe(false);
   });
 
   it('is not shown to anyone else, even with the settings permissions', async () => {

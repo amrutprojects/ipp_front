@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, type PageMeta } from '../../api';
-import { fmtDate } from '../../components/ui';
 import { useCan } from '../../session';
 
 /* One notification of a panel user (GET /manage/notifications): e.g. every student of a batch is final approved. */
@@ -147,8 +146,7 @@ function Bell() {
                     </span>
                     <span className="bell-body">{n.body}</span>
                     <span className="bell-when">
-                      {n.batch ? `${n.batch.code} · ` : ''}
-                      {fmtDate(n.createdAt)}
+                      {n.batch ? n.batch.code : ''}
                     </span>
                   </button>
                 </li>

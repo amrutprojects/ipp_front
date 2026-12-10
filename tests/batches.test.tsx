@@ -552,9 +552,7 @@ describe('Batches (tracking panel)', () => {
       'Where it is now',
       'Batch status',
       'Rejected',
-      'Dates',
       'Delivery',
-      'Created',
       'Actions',
     ]);
     expect(within(pune).getAllByRole('cell').slice(1, 11).map((c) => c.textContent)).toEqual([

@@ -21,7 +21,7 @@ export default function ApprovalStageCell({
   approval: a,
   waiting,
   batch = true,
-  dates = true,
+  dates = false,
 }: {
   approval: Approval | null;
   waiting: boolean;

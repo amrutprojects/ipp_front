@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { NavLink, useParams } from 'react-router-dom';
 import { api, ApiError } from '../../../api';
-import { fmtDate, Notice } from '../../../components/ui';
+import { Notice } from '../../../components/ui';
 import { useCan } from '../../../session';
 import { ManageShell } from '../ManageLayout';
 import { messageOf } from '../masters/shared';
@@ -168,7 +168,7 @@ export default function CmsPage() {
                 {dirty
                   ? 'Unsaved changes'
                   : saved.updated_at
-                    ? `Saved ${fmtDate(saved.updated_at)}${saved.updated_by ? ` by ${saved.updated_by}` : ''}`
+                    ? `Saved${saved.updated_by ? ` by ${saved.updated_by}` : ''}`
                     : 'Not saved yet: the page uses its default texts'}
               </span>
               <span className="spacer" />

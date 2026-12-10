@@ -5,7 +5,7 @@ import { useApprovalSummary, useBatches, useDebouncedSearch, useExistingPage, us
 import { BATCH_STATUS_LABEL, BATCH_STATUS_TONE } from './labels';
 import ServerTable, { type ServerColumn, type ServerSort } from './ServerTable';
 import { BATCH_STATUSES, type BatchRow, type BatchSort } from './types';
-import { batchPath, centreParam, fmt, fmtDateTime } from './utils';
+import { batchPath, centreParam, fmt } from './utils';
 
 const PAGE_SIZE = 25;
 const SORTS: readonly BatchSort[] = ['receivedAt', 'name'];
@@ -13,15 +13,9 @@ const SORTS: readonly BatchSort[] = ['receivedAt', 'name'];
 /* As sent: not started, ongoing since …, ended on …; "—" when the API does not say. */
 export function BatchStatusCell({ batch }: { batch: BatchRow }) {
   if (!batch.status) return <>—</>;
-  const when = batch.status === 'ONGOING' ? batch.startedAt : batch.status === 'ENDED' ? batch.endedAt : null;
   return (
     <>
       <Badge tone={BATCH_STATUS_TONE[batch.status]}>{BATCH_STATUS_LABEL[batch.status]}</Badge>
-      {when ? (
-        <div className="muted fs12">
-          {batch.status === 'ONGOING' ? 'Since' : 'On'} {fmtDateTime(when)}
-        </div>
-      ) : null}
     </>
   );
 }
@@ -61,7 +55,6 @@ const COLUMNS: ServerColumn<BatchRow>[] = [
     ),
   },
   { key: 'toDecide', label: 'To decide', render: (b) => (b.toDecide ? <b>{fmt(b.toDecide)}</b> : '0') },
-  { key: 'receivedAt', label: 'Received', sortKey: 'receivedAt', render: (b) => fmtDateTime(b.receivedAt) },
   {
     key: 'actions',
     label: 'Actions',

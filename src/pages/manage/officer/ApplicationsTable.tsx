@@ -6,7 +6,7 @@ import { useShowNames, type RowSelection } from './hooks';
 import { eventKind, eventLabel, isRejection, whoLabel } from './labels';
 import ServerTable, { type ServerColumn, type ServerSort } from './ServerTable';
 import type { ApplicationRow } from './types';
-import { applicationPath, batchPath, fmtDateTime, type ListState } from './utils';
+import { applicationPath, batchPath, type ListState } from './utils';
 
 /* Ticked when every application of the page that can be chosen is, half-ticked when some are. */
 function PageCheckbox({ rows, selection }: { rows: ApplicationRow[]; selection: RowSelection }) {
@@ -41,7 +41,6 @@ function Standing({ row }: { row: ApplicationRow }) {
         <div className="fs12 mt4">
           {eventLabel(e.event)} {eventKind(e.event) === 'RECEIVED' ? null : <span className="muted">by {whoLabel(e, names)}</span>}
           {isRejection(e) && e.reason ? <div className="oa-danger">“{e.reason}”</div> : null}
-          <div className="muted">{fmtDateTime(e.at)}</div>
         </div>
       ) : null}
     </div>

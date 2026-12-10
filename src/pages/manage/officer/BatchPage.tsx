@@ -7,7 +7,7 @@ import { ApproveModal } from './DecisionDialogs';
 import { useApprovalSummary, useBatch, useDecisions, useShowNames } from './hooks';
 import { approveManyQuestion, auditorLabel, batchDecisionStages, chainOf, plural, titleCase } from './labels';
 import type { BatchRow } from './types';
-import { BATCHES_PATH, fmt, fmtDateTime, fmtDay, isStatus } from './utils';
+import { BATCHES_PATH, fmt, isStatus } from './utils';
 
 function BatchData({ batch }: { batch: BatchRow }) {
   const names = useShowNames();
@@ -27,10 +27,7 @@ function BatchData({ batch }: { batch: BatchRow }) {
         <KvList
           rows={[
             { label: 'Students', value: `${fmt(batch.students)} (batch size ${fmt(batch.size)})` },
-            { label: 'Starts', value: fmtDay(batch.startDate) },
-            { label: 'Ends', value: fmtDay(batch.endDate) },
             { label: 'Sent by', value: auditorLabel(batch.sentBy, names) },
-            { label: 'Received', value: fmtDateTime(batch.receivedAt) },
             { label: 'Where they are now', value: <StageCounts stages={batch.stages} /> },
           ]}
         />

@@ -1,9 +1,9 @@
 ﻿import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api, ApiError, downloadFile, type PageMeta } from '../../api';
-import { fmtDate, Notice } from '../../components/ui';
+import { Notice } from '../../components/ui';
 import { type Applicant, type FollowUpStatus, type ListFilterOptions, type Summary } from '../../types';
-import { useCan } from '../../session';
+import { useCan, useIsSuper } from '../../session';
 import ApprovalStageCell from './ApprovalStageCell';
 import ApproveDialog, { type ApproveTarget } from './ApproveDialog';
 import { addPicks, isBatch, pickBlocked, pickedCentre, pickedDistrict, sizeFor, toPick, type BatchPick } from './batchPicks';
@@ -72,6 +72,8 @@ export default function ManagePage() {
   const canFollowUp = useCan('followups.create') && canSeeFollowUps;
   /* Fill a new form (at the centre): New student, and Continue form for a form not submitted yet. */
   const canFill = useCan('students.create');
+  /* A new student is added by their centre's login, never by the Super Admin (who may still continue a form). */
+  const canAdd = canFill && !useIsSuper();
   const canSelect = canApprove || canCreateBatch;
   const [trash, setTrash] = useState(false);
   const [deleting, setDeleting] = useState<Applicant | null>(null);
@@ -263,7 +265,7 @@ export default function ManagePage() {
         <div className="row" style={{ marginBottom: 12 }}>
           <h2 style={{ margin: 0 }}>Student tracking</h2>
           <span className="spacer" />
-          {canFill ? (
+          {canAdd ? (
             <Link className="btn sm" to="/manage/students/new" title="Fill the form of a student who visits the centre">
               + New student
             </Link>
@@ -450,12 +452,7 @@ export default function ManagePage() {
                 <th>Details</th>
                 <th>Stage</th>
                 <th>Approval stage</th>
-                <th>Account created</th>
-                <th>Step 1</th>
-                <th>Step 2</th>
-                <th>Submitted</th>
                 <th>Registration</th>
-                <th>Last activity</th>
                 <th className="sticky-end">Follow-up</th>
               </tr>
             </thead>
@@ -530,14 +527,7 @@ export default function ManagePage() {
                       ) : null}
                       {blocked(r)?.show ? <div className="hint">{blocked(r)!.reason}</div> : null}
                     </td>
-                    <td className="nowrap">{fmtDate(r.account_created_at)}</td>
-                    <td className="nowrap">{fmtDate(r.basic_completed_at)}</td>
-                    <td className="nowrap">{fmtDate(r.main_completed_at)}</td>
-                    <td className="nowrap">
-                      {fmtDate(r.submitted_at)}
-                    </td>
                     <td className="nowrap mono">{r.registration_id ?? '—'}</td>
-                    <td className="nowrap">{fmtDate(r.last_activity_at)}</td>
                     <td className="sticky-end">
                       <div className="fu-cell">
                         <Link className="btn ghost sm" to={`/manage/applicants/${encodeURIComponent(r.id)}`} aria-label={`View ${r.name}`}>
@@ -619,7 +609,6 @@ export default function ManagePage() {
                                 {r.follow_up.note}
                               </div>
                             ) : null}
-                            <div className="hint">{fmtDate(r.follow_up.at)}</div>
                           </div>
                         ) : (
                           <span className="muted fs13">Not followed up</span>

@@ -6,7 +6,7 @@ import { Callout, Card, LoadProblem } from './common';
 import { useChain, useWrite } from './hooks';
 import { chainText, plural } from './labels';
 import type { Chain, ChainChange } from './types';
-import { errorText, fmtDateTime, isStatus } from './utils';
+import { errorText, isStatus } from './utils';
 
 type Level = keyof Chain;
 
@@ -133,8 +133,7 @@ export function ApprovalChainCard() {
       ) : null}
       {q.data.updatedAt ? (
         <div className="muted fs12">
-          Last changed {fmtDateTime(q.data.updatedAt)}
-          {q.data.updatedBy ? ` by ${q.data.updatedBy}` : ''}.
+          Last changed{q.data.updatedBy ? ` by ${q.data.updatedBy}` : ''}.
         </div>
       ) : null}
       {asking && ask ? (

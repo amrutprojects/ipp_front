@@ -34,7 +34,6 @@ const SUMMARY = {
   total: 9,
   counts: { VERIFIED: 1, CENTRE_ADDED: 0, BASIC_DONE: 0, MAIN_DONE: 1, SUBMITTED: 7 },
   stages: [
-    { code: 'VERIFIED', label: 'Signed up online – form not started', count: 1 },
     { code: 'BASIC_DONE', label: 'Step 1 filled (Basic Details)', count: 0 },
     { code: 'MAIN_DONE', label: 'Step 2 filled (Main Form)', count: 1 },
     { code: 'SUBMITTED', label: 'Form submitted', count: 7 },
@@ -48,7 +47,6 @@ const OPTIONS = {
   centres: [],
   technologies: [],
   stages: [
-    { code: 'VERIFIED', label: 'Signed up online – form not started' },
     { code: 'AUDITOR', label: 'Submitted: with the Auditor' },
     { code: 'WITH_CANDIDATE', label: 'Sent back to the candidate' },
     { code: 'BATCH', label: 'Approved: waiting for a batch' },
@@ -107,7 +105,6 @@ describe('Auditor dashboard (/manage/dashboard)', () => {
         .map((l) => l.textContent),
     ).toEqual([
       '9All students',
-      '1Signed up online – form not started',
       '0Step 1 filled (Basic Details)',
       '1Step 2 filled (Main Form)',
       '7Form submitted',
@@ -133,7 +130,6 @@ describe('Auditor dashboard (/manage/dashboard)', () => {
     expect(rowsOf('Technology')).toEqual(['Data Analytics & Business Intelligence7']);
     expect(rowsOf('Centre')).toEqual(['Nashik Center7']);
     expect(rowsOf('Stage of application')).toEqual([
-      'Signed up online – form not started1',
       'Submitted: with the Auditor0',
       'Sent back to the candidate1',
       'Approved: waiting for a batch1',
@@ -205,6 +201,7 @@ describe('Student tracking opened from a link', () => {
     expect(from('application_stage=BATCH').stage).toBe('BATCH');
     expect(from('application_stage=SUBMITTED').stage).toBe('SUBMITTED');
     expect(from('application_stage=NOPE&district_id=not-an-id&documents=MAYBE')).toEqual(NO_FILTERS);
+    /* The date filters are not shown, but a link's dates still filter. */
     expect(from('created_from=2026-12-01&created_to=2026-12-31')).toEqual({ ...NO_FILTERS, created_from: '2026-12-01', created_to: '2026-12-31' });
     expect(from('created_from=1-12-2026&created_to=yesterday')).toEqual(NO_FILTERS);
     expect(from('sort=NAME_ASC').sort).toBe('NAME_ASC');

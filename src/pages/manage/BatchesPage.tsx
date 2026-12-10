@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, type PageMeta } from '../../api';
-import { fmtDate, Notice } from '../../components/ui';
+import { Notice } from '../../components/ui';
 import type { Batch, BatchPlace } from '../../types';
 import { CapacityBadge } from './BatchCapacity';
-import { batchDates, deliveryLabel } from './batchPlan';
+import { deliveryLabel } from './batchPlan';
 import { BatchRunCell } from './BatchRun';
 import { ManageShell } from './ManageLayout';
 import { useCan } from '../../session';
@@ -109,16 +109,14 @@ export default function BatchesPage() {
               <th>Where it is now</th>
               <th>Batch status</th>
               <th>Rejected</th>
-              <th>Dates</th>
               <th>Delivery</th>
-              <th>Created</th>
               <th>Actions</th>
             </tr>
           </thead>
           <tbody>
             {rows.length === 0 ? (
               <tr>
-                <td colSpan={15} className="center muted" style={{ padding: 28 }}>
+                <td colSpan={13} className="center muted" style={{ padding: 28 }}>
                   {loading ? 'Loading…' : query ? 'No batches match.' : 'No batches yet.'}
                 </td>
               </tr>
@@ -147,12 +145,7 @@ export default function BatchesPage() {
                     <BatchRunCell batch={b} canEdit={canEdit} onChanged={() => void load()} />
                   </td>
                   <td>{b.rejected ? <span className="badge do-REJECTED">{b.rejected}</span> : '—'}</td>
-                  <td className="nowrap">{batchDates(b)}</td>
                   <td>{deliveryLabel(b)}</td>
-                  <td className="nowrap">
-                    {fmtDate(b.created_at)}
-                    {b.created_by ? <div className="hint">{b.created_by}</div> : null}
-                  </td>
                   <td>
                     <Link className="btn ghost sm" to={`/manage/batches/${encodeURIComponent(b.id)}`} aria-label={`View ${b.name}`}>
                       View

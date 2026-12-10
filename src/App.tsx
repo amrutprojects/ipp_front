@@ -31,7 +31,7 @@ import RegisterPage from './pages/RegisterPage';
 import ResetPasswordPage from './pages/ResetPasswordPage';
 import VerifyPage from './pages/VerifyPage';
 import { LangProvider } from './i18n';
-import { RequireManage, RequirePermission, RequireStudent, SessionProvider, useCan, useManage } from './session';
+import { RequireManage, RequirePermission, RequireStudent, SessionProvider, useCan, useIsSuper, useManage } from './session';
 import { ManageHome, NoAccessPage } from './pages/manage/ManageLayout';
 import OverviewPage from './pages/manage/OverviewPage';
 import RolesPage from './pages/manage/RolesPage';
@@ -39,6 +39,11 @@ import { officerRoutes } from './pages/manage/officer/routes';
 import { useAppHeader } from './appHeader';
 
 /* /manage/masters: the first of the masters the user may open. */
+/* New student is the centre's: the Super Admin is sent back to Student tracking. */
+function NotForSuper({ children }: { children: JSX.Element }) {
+  return useIsSuper() ? <Navigate to="/manage" replace /> : children;
+}
+
 function MastersHome() {
   const { user, loading } = useManage();
   const masters = useCan('masters.view', 'masters.edit');
@@ -141,7 +146,9 @@ export default function App() {
             path="/manage/students/new"
             element={
               <RequirePermission can={['students.create']}>
-                <NewStudentPage />
+                <NotForSuper>
+                  <NewStudentPage />
+                </NotForSuper>
               </RequirePermission>
             }
           />
