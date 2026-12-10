@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import { api } from '../../api';
 import { Notice } from '../../components/ui';
 import type { Overview } from '../../types';
-import { ActivityTable } from './ActivityPage';
 import { ManageShell } from './ManageLayout';
 
 function Tile({ label, value, sub, to }: { label: string; value: number; sub?: string; to?: string }) {
@@ -27,7 +26,7 @@ function Tile({ label, value, sub, to }: { label: string; value: number; sub?: s
   );
 }
 
-/* The Super Admin's dashboard (GET /manage/overview): centres, users, roles, students per centre, the latest activity. */
+/* The Super Admin's dashboard (GET /manage/overview): centres, users, roles and students per centre. */
 export default function OverviewPage() {
   const [data, setData] = useState<Overview | null>(null);
   const [error, setError] = useState('');
@@ -89,11 +88,6 @@ export default function OverviewPage() {
               </table>
             </section>
           </div>
-          <h3 className="mt16">Recent activity</h3>
-          <ActivityTable items={data.recent_activity} />
-          <p className="mt8">
-            <Link to="/manage/activity">All activity →</Link>
-          </p>
         </>
       )}
     </ManageShell>

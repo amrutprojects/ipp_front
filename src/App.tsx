@@ -32,7 +32,6 @@ import ResetPasswordPage from './pages/ResetPasswordPage';
 import VerifyPage from './pages/VerifyPage';
 import { LangProvider } from './i18n';
 import { RequireManage, RequirePermission, RequireStudent, SessionProvider, useCan, useManage } from './session';
-import ActivityPage from './pages/manage/ActivityPage';
 import { ManageHome, NoAccessPage } from './pages/manage/ManageLayout';
 import OverviewPage from './pages/manage/OverviewPage';
 import RolesPage from './pages/manage/RolesPage';
@@ -315,14 +314,8 @@ export default function App() {
               </RequirePermission>
             }
           />
-          <Route
-            path="/manage/activity"
-            element={
-              <RequirePermission can={['activity.view']}>
-                <ActivityPage />
-              </RequirePermission>
-            }
-          />
+          {/* The activity log is no longer shown in the panel: its old address opens the user's first page. */}
+          <Route path="/manage/activity" element={<Navigate to="/manage/home" replace />} />
           {officerRoutes()}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

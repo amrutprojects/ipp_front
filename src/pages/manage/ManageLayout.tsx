@@ -20,7 +20,6 @@ export function homeOf(user: Admin | null): string {
   if (has('centres.view', 'centres.edit')) return '/manage/centres';
   if (has('settings.view', 'settings.edit', 'batches.size')) return '/manage/settings';
   if (has('cms.view', 'cms.edit')) return '/manage/cms';
-  if (has('activity.view')) return '/manage/activity';
   return '/manage/no-access';
 }
 
@@ -56,7 +55,6 @@ const ICONS = {
     'M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z',
   ],
   cms: ['M4 4h16v16H4z', 'M4 9h16', 'M9 9v11'],
-  activity: ['M22 12h-4l-3 9L9 3l-3 9H2'],
   menu: ['M3 6h18', 'M3 12h18', 'M3 18h18'],
   close: ['M18 6 6 18', 'm6 6 12 12'],
   chevL: ['m15 18-6-6 6-6'],
@@ -147,7 +145,6 @@ export function ManageNav() {
   const masters = useCan('masters.view', 'masters.edit', 'technologies.view', 'technologies.edit', 'centres.view', 'centres.edit');
   const settings = useCan('settings.view', 'settings.edit', 'batches.size');
   const cms = useCan('cms.view', 'cms.edit');
-  const activity = useCan('activity.view');
   const approvals = useCan('officer.view', 'officer.division', 'officer.coep', 'officer.head_office');
   /* Center Master keeps its own address, under Masters. */
   const inCentres = useLocation().pathname.startsWith('/manage/centres');
@@ -163,7 +160,6 @@ export function ManageNav() {
       {isSuper ? <Item to="/manage/roles" icon="roles" label="Roles" /> : null}
       {settings ? <Item to="/manage/settings" icon="settings" label="Settings" /> : null}
       {cms ? <Item to="/manage/cms" icon="cms" label="CMS" /> : null}
-      {activity ? <Item to="/manage/activity" icon="activity" label="Activity" /> : null}
     </nav>
   );
 }

@@ -187,9 +187,8 @@ describe('Tracking panel login', () => {
     await userEvent.click(screen.getByRole('button', { name: /log ?in/i }));
     expect(await screen.findByRole('heading', { name: 'Overview' })).toBeInTheDocument();
     expect(where()).toBe('/manage/overview');
-    /* Recent activity: who did what, without the When column. */
-    const activity = (await screen.findByRole('heading', { name: 'Recent activity' })).nextElementSibling as HTMLElement;
-    expect(within(activity).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['User', 'Action', 'Record', 'IP']);
+    /* No activity log on the Overview. */
+    expect(screen.queryByRole('heading', { name: 'Recent activity' })).not.toBeInTheDocument();
   });
 });
 
@@ -204,7 +203,8 @@ describe('The first page of a user (/manage/home)', () => {
     [['centres.view'], '/manage/centres'],
     [['settings.view'], '/manage/settings'],
     [['cms.edit'], '/manage/cms'],
-    [['activity.view'], '/manage/activity'],
+    /* The activity log is not shown in the panel any more. */
+    [['activity.view'], '/manage/no-access'],
     [[], '/manage/no-access'],
   ])('%j → %s', (role, page) => {
     expect(homeOf(adminOf(role))).toBe(page);
@@ -224,27 +224,26 @@ describe('The first page of a user (/manage/home)', () => {
 describe('The sections a user sees', () => {
   beforeEach(() => localStorage.setItem('edp.manage.token', 'manage-token'));
 
-  it('the Super Admin: every one, with Overview, Users and Roles', async () => {
+  it('the Super Admin: every one, with Overview, Users and Roles; no Activity', async () => {
     mockApi();
-    renderAt('/manage/activity');
-    await screen.findByRole('heading', { name: 'Activity log' });
+    renderAt('/manage/overview');
+    await screen.findByRole('heading', { name: 'Overview' });
     await waitFor(() =>
-      expect(navLinks()).toEqual(['Overview', 'Dashboard', 'Applicants', 'Batches', 'Approvals', 'Masters', 'Users', 'Roles', 'Settings', 'CMS', 'Activity']),
+      expect(navLinks()).toEqual(['Overview', 'Dashboard', 'Applicants', 'Batches', 'Approvals', 'Masters', 'Users', 'Roles', 'Settings', 'CMS']),
     );
   });
 
-  it('the activity names a record by the start of its id, and a setting by its whole name', async () => {
+  it('the old Activity address opens the user’s first page', async () => {
     mockApi();
     renderAt('/manage/activity');
-    expect(await screen.findByText('user abcdef12')).toBeInTheDocument();
-    expect(screen.getByText('setting officer_chain')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Overview' })).toBeInTheDocument();
+    expect(where()).toBe('/manage/overview');
   });
 
   it('a role: only the sections of its permissions; never Overview, Users or Roles', async () => {
     mockApi({ role: ['students.view', 'technologies.view', 'activity.view'] });
-    renderAt('/manage/activity');
-    await screen.findByRole('heading', { name: 'Activity log' });
-    await waitFor(() => expect(navLinks()).toEqual(['Applicants', 'Masters', 'Activity']));
+    renderAt('/manage/masters/technologies');
+    await waitFor(() => expect(navLinks()).toEqual(['Applicants', 'Masters']));
     /* Masters opens on the one master it may see. */
     await userEvent.click(screen.getByRole('link', { name: 'Masters' }));
     await waitFor(() => expect(where()).toBe('/manage/masters/technologies'));
@@ -252,8 +251,8 @@ describe('The sections a user sees', () => {
   });
 
   it('the header shows the role, the username and the user’s centres', async () => {
-    mockApi({ admin: { ...adminOf(['activity.view']), username: 'officer.pune', centres: [{ id: 'c1', name: 'Pune Centre', code: 'PUN' }], all_centres: false } });
-    renderAt('/manage/activity');
+    mockApi({ admin: { ...adminOf([]), username: 'officer.pune', centres: [{ id: 'c1', name: 'Pune Centre', code: 'PUN' }], all_centres: false } });
+    renderAt('/manage/no-access');
     const who = await screen.findByText((_, el) => !!el?.classList.contains('who') && !!el.textContent?.includes('officer.pune'));
     expect(who).toHaveTextContent('Customofficer.pune PUN');
     expect(within(who).getByTitle('Pune Centre')).toHaveTextContent('PUN');
@@ -273,8 +272,8 @@ describe('Pages a user may not open', () => {
   ])('%s (%s) sends the user to their first page', async (path) => {
     mockApi({ role: ['activity.view'] });
     renderAt(path);
-    expect(await screen.findByRole('heading', { name: 'Activity log' })).toBeInTheDocument();
-    expect(where()).toBe('/manage/activity');
+    expect(await screen.findByRole('heading', { name: 'No access' })).toBeInTheDocument();
+    expect(where()).toBe('/manage/no-access');
   });
 
   it('without a session: the login page', async () => {
@@ -441,10 +440,10 @@ describe('Roles (the Super Admin’s)', () => {
   });
 });
 
-describe('Overview and Activity (the Super Admin’s)', () => {
+describe('Overview (the Super Admin’s)', () => {
   beforeEach(() => localStorage.setItem('edp.manage.token', 'manage-token'));
 
-  it('the overview: centres, users, roles, students by centre and the latest activity', async () => {
+  it('the overview: centres, users, roles and students by centre; no activity', async () => {
     mockApi();
     renderAt('/manage/overview');
     expect(await screen.findByText('2 active · 1 inactive')).toBeInTheDocument();
@@ -453,22 +452,7 @@ describe('Overview and Activity (the Super Admin’s)', () => {
     const pune = screen.getByRole('row', { name: /Pune Centre \(PUN\)/ });
     expect(within(pune).getByRole('link', { name: '12' })).toHaveAttribute('href', '/manage?centre_id=c1');
     expect(screen.getByRole('row', { name: /No centre/ })).toHaveTextContent('2');
-    expect(screen.getByRole('row', { name: /User create/ })).toHaveTextContent('Program Admin · admin');
-    expect(screen.getByRole('link', { name: 'All activity →' })).toHaveAttribute('href', '/manage/activity');
-  });
-
-  it('the activity log: searched', async () => {
-    const calls = mockApi({ role: ['activity.view'] });
-    renderAt('/manage/activity');
-    const line = await screen.findByRole('row', { name: /User create/ });
-    expect(line).toHaveTextContent('user abcdef12');
-    expect(line).toHaveTextContent('10.0.0.1');
-    /* No When column. */
-    expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['User', 'Action', 'Record', 'IP']);
-    await userEvent.type(screen.getByRole('textbox', { name: 'Search the activity' }), 'batch');
-    await waitFor(() => {
-      const last = calls.filter((c) => c.path === '/manage/activity').pop()!;
-      expect(Object.fromEntries(last.query)).toEqual({ page: '1', limit: '50', search: 'batch' });
-    });
+    expect(screen.queryByRole('row', { name: /User create/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'All activity →' })).not.toBeInTheDocument();
   });
 });
