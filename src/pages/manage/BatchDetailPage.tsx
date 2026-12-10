@@ -207,7 +207,11 @@ export default function BatchDetailPage() {
           <h3 id="batch-details-title" style={{ marginTop: 0 }}>
             Batch details
           </h3>
+          {batch.details_locked ? (
+            <p className="hint">An officer has approved students of this batch: its details can no longer be changed. It can still be started.</p>
+          ) : null}
           <form onSubmit={(e) => void save(e)} noValidate>
+            <fieldset className="plain-fieldset" disabled={!!batch.details_locked}>
             <div className="grid">
               <Field id="batch-edit-name" label="Batch name" error={errors.name}>
                 <input id="batch-edit-name" className="inp" maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />
@@ -233,11 +237,14 @@ export default function BatchDetailPage() {
                 failed={technologiesFailed}
               />
             </div>
-            <div className="actions">
-              <button type="submit" className="btn" disabled={busy}>
-                {busy ? 'Saving…' : 'Save details'}
-              </button>
-            </div>
+            {batch.details_locked ? null : (
+              <div className="actions">
+                <button type="submit" className="btn" disabled={busy}>
+                  {busy ? 'Saving…' : 'Save details'}
+                </button>
+              </div>
+            )}
+            </fieldset>
           </form>
         </section>
       ) : null}

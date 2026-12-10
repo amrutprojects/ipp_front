@@ -596,7 +596,7 @@ export default function ManagePage() {
                             className="icon-btn"
                             onClick={() => setFollowing(r)}
                             aria-label={`Follow-up: ${r.name}`}
-                            title={canFollowUp ? 'Add a follow-up' : 'Follow-up history'}
+                            title={canFollowUp && r.approval?.stage !== 'APPROVED' ? 'Add a follow-up' : 'Follow-up history'}
                           >
                             <FollowUpIcon />
                           </button>
@@ -641,7 +641,7 @@ export default function ManagePage() {
         </>}
       {deleting ? <DeleteRecordDialog applicant={deleting} onClose={() => setDeleting(null)} onDone={() => { setPicks((prev) => prev.filter((p) => p.id !== deleting.id)); setSelected((prev) => { const next = new Set(prev); next.delete(deleting.id); return next; }); setDeleting(null); setDone('Record moved to trash.'); void load(); }} /> : null}
       {following ? (
-        <FollowUpDialog applicant={following} onClose={closeFollowUp} onSaved={() => void load()} readOnly={!canFollowUp} />
+        <FollowUpDialog applicant={following} onClose={closeFollowUp} onSaved={() => void load()} readOnly={!canFollowUp || following.approval?.stage === 'APPROVED'} />
       ) : null}
       {batching && picks.length ? (
         <CreateBatchDialog

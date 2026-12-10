@@ -191,7 +191,7 @@ export default function OfficerDashboardPage() {
             <CentreBreakdown figures={figures.data} />
           </div>
           <p className="dash-note">
-            Click a figure or a bar to open its list. Attendance, assessments and their scores, certification and placement are not recorded yet:
+            Click a figure or a bar to open its list. Assessments and their scores, certification and placement are not recorded yet:
             they show 0.
           </p>
         </>

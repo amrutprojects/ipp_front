@@ -510,6 +510,16 @@ describe('Batches: code, dates, delivery mode and technology', () => {
     ]);
   });
 
+  it('once an officer has approved students of it, the details cannot be changed', async () => {
+    const calls = mockApi({ detail: { ...DETAIL, details_locked: true } });
+    renderAt('/manage/batches/b1');
+    expect(await screen.findByText('An officer has approved students of this batch: its details can no longer be changed. It can still be started.')).toBeInTheDocument();
+    for (const field of [screen.getByLabelText(/Batch name/), screen.getByLabelText('Start date'), screen.getByLabelText('End date'), screen.getByLabelText(/^Delivery mode/), screen.getByLabelText(/^Technology/)])
+      expect(field).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Save details' })).not.toBeInTheDocument();
+    expect(sent(calls, 'PATCH')).toEqual([]);
+  });
+
   it('shows what the API refuses at the fields of the batch page', async () => {
     mockApi({
       patch: () =>

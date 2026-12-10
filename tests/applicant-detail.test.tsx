@@ -479,16 +479,31 @@ describe('Tracking panel: one student', () => {
     expect(within(docs).getByRole('button', { name: 'Verify Photo' })).toBeEnabled();
   });
 
-  it('after the final approval nothing can be verified or approved, and the form cannot be edited', async () => {
+  it('after the final approval nothing can be verified or approved, the form cannot be edited, and no follow-up is added', async () => {
     mockApi(() =>
       json(200, {
         data: detail({ documents: twoDocuments(), can_edit: false, approval: { ...NOT_APPROVED, stage: 'APPROVED', stage_label: 'Final approved' } }),
       }),
     );
     renderAt(`/manage/applicants/${ID}`);
-    expect(await screen.findByRole('button', { name: 'Add follow-up' })).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'Documents' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add follow-up' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^(Verify|Undo|Approve)/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Edit form' })).not.toBeInTheDocument();
+  });
+
+  it('with the officers (Divisional Officer, COEP, Head Office) the form and its documents cannot be changed', async () => {
+    for (const stage of ['DIVISION', 'COEP', 'HEAD_OFFICE'] as const) {
+      mockApi(() => json(200, { data: detail({ documents: twoDocuments(), can_edit: false, approval: { ...NOT_APPROVED, stage, stage_label: 'With the officers' } }) }));
+      const { unmount } = renderAt(`/manage/applicants/${ID}`);
+      expect(await screen.findByText('With the officers: it can be edited once it is rejected back to the Auditor.')).toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: 'Edit form' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /^(Verify|Undo)/ })).not.toBeInTheDocument();
+      /* Follow-ups are still added while the form is with the officers. */
+      expect(screen.getByRole('button', { name: 'Add follow-up' })).toBeInTheDocument();
+      unmount();
+      vi.restoreAllMocks();
+    }
   });
 
   it('a viewer sees what is verified, by whom and when, without a way to change anything', async () => {

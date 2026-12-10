@@ -5785,3 +5785,11 @@ a.kpi.hero .kpi-t::after {
 .auth-docs p {
   color: #f1f2fc;
 }
+
+/* A fieldset that only groups (and disables) its fields: no border or padding of its own. */
+.plain-fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}

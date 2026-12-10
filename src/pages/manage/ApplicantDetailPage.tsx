@@ -265,6 +265,8 @@ export default function ApplicantDetailPage() {
   /* With the Auditor (not sent back to the candidate): can be approved once every uploaded document is verified. */
   const withCandidate = !!returns.data?.open;
   const withAuditor = submitted && !detail.approval?.stage && !withCandidate;
+  /* With the Divisional Officer, COEP, Head Office or the Super Admin's final step: nobody edits it or its documents until it is rejected back. */
+  const withOfficers = !!detail.approval?.stage && detail.approval.stage !== 'BATCH' && detail.approval.stage !== 'APPROVED';
   /* What the follow-up dialog needs to know about the student (it is shared with the list). */
   const applicant: Applicant = {
     id: account.id,
@@ -319,6 +321,8 @@ export default function ApplicantDetailPage() {
             <Link className="btn ghost sm" to={`/manage/applicants/${encodeURIComponent(account.id)}/edit`}>
               Edit form
             </Link>
+          ) : canEditForm && withOfficers ? (
+            <span className="hint">With the officers: it can be edited once it is rejected back to the Auditor.</span>
           ) : null}
           {canApprove && withAuditor ? (
             <button
@@ -489,7 +493,7 @@ export default function ApplicantDetailPage() {
                         <DocumentCheckCell
                           accountId={account.id}
                           doc={doc}
-                          editable={(canVerify || canEditForm) && detail.approval?.stage !== 'APPROVED'}
+                          editable={(canVerify || canEditForm) && detail.approval?.stage !== 'APPROVED' && !withOfficers}
                           onSaved={(saved) =>
                             setDetail((cur) =>
                               cur?.account.id === account.id
@@ -554,7 +558,8 @@ export default function ApplicantDetailPage() {
       </Card>
       {canSeeFollowUps ? (
       <Card title="Follow-ups">
-        {canFollowUp ? (
+        {/* No new follow-up once the student is finally approved; the earlier ones stay. */}
+        {canFollowUp && detail.approval?.stage !== 'APPROVED' ? (
           <div className="row">
             <span className="spacer" />
             <button type="button" className="btn sm" onClick={() => setFollowing(true)}>
@@ -596,7 +601,7 @@ export default function ApplicantDetailPage() {
           }}
         />
       ) : null}
-      {following && canFollowUp ? <FollowUpDialog applicant={applicant} onClose={() => setFollowing(false)} onSaved={loadHistory} /> : null}
+      {following && canFollowUp && detail.approval?.stage !== 'APPROVED' ? <FollowUpDialog applicant={applicant} onClose={() => setFollowing(false)} onSaved={loadHistory} /> : null}
     </ManageShell>
   );
 }

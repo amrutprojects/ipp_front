@@ -610,6 +610,8 @@ export interface BatchMember {
 }
 export interface BatchDetail extends Batch {
   members: BatchMember[];
+  /* An officer has approved students of it: its name, centre, dates, mode and technology can no longer be changed. */
+  details_locked?: boolean;
   /* Every start and end, oldest first (absent from an older API). */
   runs?: BatchRunEntry[];
 }
@@ -780,7 +782,10 @@ export interface CentreTechnologies {
   centre: string;
   centre_code: string;
   district: string;
+  /* Ticked: offered to the centre's students. */
   codes: string[];
+  /* Every technology the centre has, ticked or not (an unticked one stays in its list); absent from an older API. */
+  own_codes?: string[];
 }
 /* GET /manage/documents. */
 export interface MasterDocument {

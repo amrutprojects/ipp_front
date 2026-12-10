@@ -79,9 +79,13 @@ function CentreTechnologiesSection({ version, onAdded }: { version: number; onAd
     setCodes((list) => (on ? [...list, code] : list.filter((x) => x !== code)));
     clearNotes();
   };
-  /* What may be ticked: the user's choices (every one for the Super Admin), active ones, and what the centre has now. */
+  /*
+   * What may be ticked: every technology the centre has (ticked or not: unticking keeps it here), what is ticked now, and the
+   * user's other active choices (every one for the Super Admin).
+   */
+  const own = centre?.own_codes ?? [];
   const offered = technologies.filter(
-    (t) => codes.includes(t.value) || (t.is_active && (choices === null || choices.includes(t.value))),
+    (t) => codes.includes(t.value) || own.includes(t.value) || (t.is_active && (choices === null || choices.includes(t.value))),
   );
   const replaceCentre = (next: CentreTechnologies) =>
     setCentres((list) => list?.map((c) => (c.centre_id === next.centre_id ? next : c)) ?? null);
@@ -153,8 +157,8 @@ function CentreTechnologiesSection({ version, onAdded }: { version: number; onAd
     <section className="card" aria-labelledby="centre-tech-title" style={{ marginTop: 24 }}>
       <h2 id="centre-tech-title">Centre-wise technologies</h2>
       <p className="sub">
-        Each centre offers its own technologies: a student of the centre, and its auditor filling in the form, chooses from these
-        only. A centre with none offers none.
+        Each centre offers its own technologies: a student of the centre, and its auditor filling in the form, chooses from the
+        ticked ones only. An unticked technology stays in the centre's list and can be ticked again.
       </p>
       {error ? <Notice tone="error">{error}</Notice> : null}
       {done ? <Notice tone="ok">{done}</Notice> : null}

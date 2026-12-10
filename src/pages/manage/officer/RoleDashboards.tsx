@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Card } from './common';
 import type { Chain, DashboardFigures } from './types';
 import { applicationsPath, batchesPath, fmt } from './utils';
-import { HBars, MeterList, MonthLine, PairBars, TargetMeter, type Series } from './DashboardCharts';
+import { HBars, MeterList, PairBars, TargetMeter, type Series } from './DashboardCharts';
 
 /*
  * The dashboards of the Head Office, the COEP and the Divisional Officer. Their figures come from GET /dashboard; what
@@ -131,7 +131,7 @@ function Placement() {
   );
 }
 
-/* Applications, Approved, Batches, Avg. attendance, Certified, Placed. */
+/* Applications, Approved, Batches, Certified, Placed (attendance is not shown). */
 function ProgrammeTiles({ figures, centre }: FiguresProps) {
   return (
     <div className="dash-kpis mb14">
@@ -156,7 +156,6 @@ function ProgrammeTiles({ figures, centre }: FiguresProps) {
         to={batchesPath({ centre })}
         open={opens(figures, 'batches', figures.batches.total, 'the batches')}
       />
-      <Tile label="Avg. attendance" value={`${NOT_RECORDED}%`} sub="Not recorded yet" />
       <Tile label="Certified" value={NOT_RECORDED} sub="Not recorded yet" />
       <Tile label="Placed" value={NOT_RECORDED} sub="Not recorded yet" hero />
     </div>
@@ -212,7 +211,7 @@ export function DivisionDashboard({ figures, centre, chain }: FiguresProps) {
   );
 }
 
-/* Training, assessment and certification: ongoing batches, candidates in training, courses, attendance, certification. */
+/* Training, assessment and certification: ongoing batches, candidates in training, courses, certification. */
 export function CoepDashboard({ figures, centre }: FiguresProps) {
   const pending = Math.max(0, figures.inTraining - NOT_RECORDED);
   /* In training: final approved, in an ongoing batch. Pending: of them, not certified (certification is not recorded: all). */
@@ -256,12 +255,6 @@ export function CoepDashboard({ figures, centre }: FiguresProps) {
           ) : (
             <p className="muted fs12 oa-m0">No course yet: courses appear when IPP sends batches.</p>
           )}
-        </Card>
-        <Card title="Attendance by month">
-          <MonthLine
-            label="Attendance by month"
-            points={['Month 1', 'Month 2', 'Month 3'].map((label) => ({ label, value: NOT_RECORDED }))}
-          />
         </Card>
         <Card title="Certification status">
           <MeterList

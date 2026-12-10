@@ -415,6 +415,19 @@ describe('Masters: technologies by permission', () => {
     expect(writes(calls)).toEqual([['PUT', '/manage/technologies/centres/c1', { codes: [] }]]);
   });
 
+  it('an unticked technology stays in the centre\'s list, unticked, and is ticked again from there', async () => {
+    const satara = { ...CENTRE_TECH[1]!, codes: ['T03'], own_codes: ['T01', 'T03'] };
+    const calls = mockApi({ role: ['technologies.view', 'technologies.edit'], centres: [satara], choices: ['T01', 'T03'] });
+    renderAt('/manage/masters/technologies');
+    const section = await screen.findByRole('region', { name: 'Centre-wise technologies' });
+    const data = await within(section).findByRole('checkbox', { name: /T01 Data Analytics/ });
+    expect(data).not.toBeChecked();
+    expect(within(section).getByRole('checkbox', { name: /T03 Web Design/ })).toBeChecked();
+    await userEvent.click(data);
+    await userEvent.click(within(section).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(writes(calls)).toEqual([['PUT', '/manage/technologies/centres/c2', { codes: ['T03', 'T01'] }]]));
+  });
+
   it("an auditor: their one centre is shown at once, with only their centres' technologies to tick", async () => {
     const calls = mockApi({ role: ['technologies.view', 'technologies.edit'], centres: [CENTRE_TECH[1]!], choices: ['T03', 'T09'] });
     renderAt('/manage/masters/technologies');
