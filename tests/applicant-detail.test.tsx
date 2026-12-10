@@ -407,6 +407,22 @@ describe('Tracking panel: one student', () => {
     expect(calls.some((u) => u.endsWith(`/manage/applicants/${ID}/approve`))).toBe(true);
   });
 
+  it('a centre login without followups.view has no follow-ups at all (no card, no button, no request the API would refuse)', async () => {
+    const centre: TestRole = ['dashboard.view', 'students.view', 'students.create', 'students.edit', 'documents.view', 'documents.verify', 'approval.approve', 'approval.return', 'batches.view', 'batches.create', 'batches.edit'];
+    const calls = mockApi(() => json(200, { data: detail() }), centre);
+    const page = renderAt(`/manage/applicants/${ID}`);
+    await screen.findByRole('region', { name: 'Documents' });
+    await findSignedInRole('Custom');
+    expect(screen.queryByRole('region', { name: 'Follow-ups' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Could not load the follow-ups.')).not.toBeInTheDocument();
+    expect(calls.filter((u) => u.includes('/follow-ups'))).toEqual([]);
+    page.unmount();
+
+    renderAt('/manage');
+    expect(await screen.findByText('Kavya Jadhav')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Follow-up:/ })).not.toBeInTheDocument();
+  });
+
   it('each action follows its own permission: documents.verify verifies, but does not approve, edit or add follow-ups', async () => {
     mockApi(() => json(200, { data: detail({ documents: twoDocuments() }) }), ['students.view', 'documents.view', 'documents.verify', 'followups.view']);
     renderAt(`/manage/applicants/${ID}`);
@@ -418,7 +434,7 @@ describe('Tracking panel: one student', () => {
   });
 
   it('approval.approve and students.edit: Approve, Edit form, and verifying as part of editing', async () => {
-    mockApi(() => json(200, { data: detail({ documents: twoDocuments() }) }), ['students.view', 'students.edit', 'approval.approve', 'followups.create']);
+    mockApi(() => json(200, { data: detail({ documents: twoDocuments() }) }), ['students.view', 'students.edit', 'approval.approve', 'followups.view', 'followups.create']);
     renderAt(`/manage/applicants/${ID}`);
     expect(await screen.findByRole('button', { name: 'Approve' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Edit form' })).toBeInTheDocument();

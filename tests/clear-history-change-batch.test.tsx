@@ -373,7 +373,7 @@ describe('Clear history and Change batch on a batch page', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Clear history of Returned Student' }));
     const dialog = screen.getByRole('alertdialog', { name: 'Clear the approval history of Returned Student?' });
     expect(dialog).toHaveTextContent(
-      'The approval and rejection history of Returned Student will be cleared in IPP and Sarthi. The records are kept for audit and this cannot be undone here. The student keeps the same stage, batch, details and documents.',
+      'The approval and rejection history of Returned Student will be cleared, for the officers too. The records are kept for audit and this cannot be undone here. The student keeps the same stage, batch, details and documents.',
     );
     /* Cancel sends nothing. */
     await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));

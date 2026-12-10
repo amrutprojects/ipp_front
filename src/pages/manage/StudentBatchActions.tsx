@@ -92,7 +92,7 @@ export function ClearHistoryDialog({ id, name, onClose, onDone }: { id: string; 
     <Modal alert title={`Clear the approval history of ${name}?`} onClose={() => !busy && onClose()}>
       {error ? <Notice tone="error">{error}</Notice> : null}
       <p>
-        The approval and rejection history of <b>{name}</b> will be cleared in IPP and Sarthi. The records are kept for audit and this cannot be
+        The approval and rejection history of <b>{name}</b> will be cleared, for the officers too. The records are kept for audit and this cannot be
         undone here. The student keeps the same stage, batch, details and documents.
       </p>
       <div className="actions">
@@ -165,7 +165,7 @@ export function ChangeBatchDialog({ id, name, onClose, onDone }: { id: string; n
         {error ? <Notice tone="error">{error}</Notice> : null}
         <p>
           <b>{name}</b> leaves {data.current.name} ({data.current.code}) and joins <b>{to.name}</b> ({to.code}), at {centreText(to)}. The
-          stage and the approval history stay as they are; Sarthi gets the new batch.
+          stage and the approval history stay as they are; the officers see the new batch.
         </p>
         <div className="actions">
           <button

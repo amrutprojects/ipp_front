@@ -65,7 +65,9 @@ export default function ManagePage() {
   const canApprove = useCan('approval.approve');
   const canCreateBatch = useCan('batches.create');
   const canDelete = useCan('students.delete');
-  const canFollowUp = useCan('followups.create');
+  /* Follow-ups need their view permission (the API refuses their history and statuses without it), e.g. not a centre login. */
+  const canSeeFollowUps = useCan('followups.view');
+  const canFollowUp = useCan('followups.create') && canSeeFollowUps;
   /* Fill a new form (at the centre): New student, and Continue form for a form not submitted yet. */
   const canFill = useCan('students.create');
   const canSelect = canApprove || canCreateBatch;
@@ -598,15 +600,17 @@ export default function ManagePage() {
                             </Link>
                           </div>
                         ) : null}
-                        <button
-                          type="button"
-                          className="icon-btn"
-                          onClick={() => setFollowing(r)}
-                          aria-label={`Follow-up: ${r.name}`}
-                          title={canFollowUp ? 'Add a follow-up' : 'Follow-up history'}
-                        >
-                          <FollowUpIcon />
-                        </button>
+                        {canSeeFollowUps ? (
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            onClick={() => setFollowing(r)}
+                            aria-label={`Follow-up: ${r.name}`}
+                            title={canFollowUp ? 'Add a follow-up' : 'Follow-up history'}
+                          >
+                            <FollowUpIcon />
+                          </button>
+                        ) : null}
                         {r.follow_up ? (
                           <div className="fu-latest">
                             <span className={`badge fu-${r.follow_up.status}`}>{r.follow_up.status_label}</span>

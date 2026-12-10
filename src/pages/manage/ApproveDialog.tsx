@@ -152,7 +152,7 @@ export default function ApproveDialog({
             again && n > 1
               ? `${again} of these forms ${again === 1 ? 'was' : 'were'} rejected before, so this is a second approval. `
               : ''
-          }Why you approve it again${n > 1 ? ' (the same reason is kept for each form)' : ''}: shown in the approval history and sent to Sarthi. ${typed.length}/${APPROVAL_REASON_MAX}`}
+          }Why you approve it again${n > 1 ? ' (the same reason is kept for each form)' : ''}: shown in the approval history, also to the officers. ${typed.length}/${APPROVAL_REASON_MAX}`}
         >
           <textarea
             id="approve-reason"

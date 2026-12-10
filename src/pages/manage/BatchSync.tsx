@@ -10,10 +10,16 @@ import type { Batch } from '../../types';
  */
 export default function BatchSync({ batch, onRetried }: { batch: Batch; onRetried: () => void }) {
   const canEdit = useCan('link.manage', 'batches.edit');
+  /*
+   * What waits for Sarthi or was refused is told only to who sees the connection (Settings → Sarthi connection, which also
+   * says whether it is on). Others, e.g. a centre, see where the students are; with the link off the officers decide in IPP
+   * and nothing is sent, so "waiting to be sent" would mislead them.
+   */
+  const canSeeLink = useCan('link.view');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const sync = batch.sync;
-  if (!sync) return null;
+  if (!sync || (sync.status !== 'SENT' && !canSeeLink)) return null;
 
   const retry = async () => {
     if (busy) return;

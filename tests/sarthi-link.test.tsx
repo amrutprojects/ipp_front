@@ -229,6 +229,23 @@ describe('whether Sarthi has a batch', () => {
     expect(writes(calls)).toEqual([['POST', '/manage/link/retry', { batch_id: 'b1' }]]);
   });
 
+  it('a centre login (no link.view) is told only what was sent: nothing waits or fails for it, and it cannot try again', async () => {
+    mockApi({
+      role: ['batches.view', 'batches.create', 'batches.edit', 'students.view'],
+      batches: [
+        { ...BATCH, sync: { status: 'WAITING', error: null, sent_at: null } },
+        { ...BATCH, id: 'b2', name: 'Failed', sync: { status: 'FAILED', error: 'DISTRICT_UNKNOWN: Pune', sent_at: null } },
+        { ...BATCH, id: 'b3', name: 'Sent', sync: { status: 'SENT', error: null, sent_at: '2026-11-26T13:14:00Z' } },
+      ],
+    });
+    renderAt('/manage/batches');
+    expect(await screen.findByText(/^Sent to Sarthi · /)).toBeInTheDocument();
+    expect(screen.queryByText('Waiting to be sent to Sarthi')).not.toBeInTheDocument();
+    expect(screen.queryByText('Not sent to Sarthi')).not.toBeInTheDocument();
+    expect(screen.queryByText('DISTRICT_UNKNOWN: Pune')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /to Sarthi again/ })).not.toBeInTheDocument();
+  });
+
   it('a viewer does not try again; an older API says nothing', async () => {
     mockApi({ role: 'VIEWER', batches: [{ ...BATCH, sync: { status: 'WAITING', error: null, sent_at: null } }, { ...BATCH, id: 'b2', name: 'Old', sync: undefined }] });
     renderAt('/manage/batches');

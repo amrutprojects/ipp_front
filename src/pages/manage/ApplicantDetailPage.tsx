@@ -206,7 +206,9 @@ export default function ApplicantDetailPage() {
   const canReturn = useCan('approval.return');
   const canVerify = useCan('documents.verify');
   const canManageChanges = useCan('batch_changes.manage');
-  const canFollowUp = useCan('followups.create');
+  /* Follow-ups need their view permission (the API refuses their history and statuses without it), e.g. not a centre login. */
+  const canSeeFollowUps = useCan('followups.view');
+  const canFollowUp = useCan('followups.create') && canSeeFollowUps;
 
   useEffect(() => {
     let live = true;
@@ -241,8 +243,8 @@ export default function ApplicantDetailPage() {
   }, [id]);
   const loaded = !!detail;
   useEffect(() => {
-    if (loaded) loadHistory();
-  }, [loaded, loadHistory]);
+    if (loaded && canSeeFollowUps) loadHistory();
+  }, [loaded, canSeeFollowUps, loadHistory]);
   /* Sent back to the candidate (ReturnToCandidate.tsx). */
   const returns = useReturns(id, loaded);
 
@@ -569,6 +571,7 @@ export default function ApplicantDetailPage() {
         </div>
         <p className="hint mt8">* Mandatory.</p>
       </Card>
+      {canSeeFollowUps ? (
       <Card title="Follow-ups">
         {canFollowUp ? (
           <div className="row">
@@ -603,6 +606,7 @@ export default function ApplicantDetailPage() {
           </div>
         )}
       </Card>
+      ) : null}
       {approving && canApprove ? (
         <ApproveDialog
           target={{ kind: 'one', applicant }}
