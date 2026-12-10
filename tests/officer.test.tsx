@@ -524,7 +524,7 @@ describe('The Super Admin decides only at SUPER_ADMIN', () => {
     mockApi({ summary: readOnlySummary(), rows: [row({ canDecide: false })] });
     renderAt('/manage/officer/applications');
     await screen.findByRole('link', { name: 'Asha Patil' });
-    expect(screen.getByText('Head Office approval is on: the Head Officer gives the final approval. While it is off, the Super Admin does.')).toBeInTheDocument();
+    expect(screen.getByText('Head Office approval is on: the Head Officer gives the final approval.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Approve/ })).not.toBeInTheDocument();
   });
 });
@@ -562,13 +562,31 @@ describe('The approval chain (Super Admin)', () => {
     expect(await screen.findByRole('switch', { name: 'COEP approval' })).toHaveAttribute('aria-checked', 'false');
   });
 
-  it('Head Office off: the Super Admin is the final level, in Sarthi’s words', async () => {
-    mockApi();
+  it('Head Office off: the COEP gives the final approval and the forms waiting with Head Office are final approved', async () => {
+    const calls = mockApi();
     renderAt('/manage/officer/officers');
     await userEvent.click(await screen.findByRole('switch', { name: 'Head Office approval' }));
-    expect(screen.getByRole('alertdialog', { name: 'Switch Head Office approval off' })).toHaveTextContent(
-      'Off: the Super Admin gives the final approval. The applications that wait for Head Office move to the Super Admin now.',
+    const dialog = screen.getByRole('alertdialog', { name: 'Switch Head Office approval off' });
+    expect(dialog).toHaveTextContent(
+      'Off: the COEP gives the final approval. Forms waiting with Head Office are final approved now, and their batches go back to their Auditor to be started.',
     );
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Switch off' }));
+    await waitFor(() => expect(writes(calls)).toEqual([['PUT', '/manage/officer/chain', { headOffice: false }]]));
+    expect(await screen.findByText(/Approval chain saved: Auditor → Divisional Officer → COEP. 3 waiting applications moved./)).toBeInTheDocument();
+  });
+
+  it('any two levels can be off, never all three: the only level on cannot be switched off', async () => {
+    mockApi();
+    renderAt('/manage/officer/officers');
+    for (const name of ['Divisional Officer approval', 'Head Office approval']) {
+      await userEvent.click(await screen.findByRole('switch', { name }));
+      await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Switch off' }));
+      await waitFor(() => expect(screen.getByRole('switch', { name })).toHaveAttribute('aria-checked', 'false'));
+    }
+    expect(await screen.findByText(/Approval chain saved: Auditor → COEP./)).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: 'COEP approval' })).toBeDisabled();
+    expect(screen.getByText('The only level that is on: it cannot be switched off.')).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: 'Head Office approval' })).toBeEnabled();
   });
 
   it('the dashboard leaves out a level that is off', async () => {

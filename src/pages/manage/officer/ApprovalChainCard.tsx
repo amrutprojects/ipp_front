@@ -10,14 +10,16 @@ import { errorText, isStatus } from './utils';
 
 type Level = keyof Chain;
 
-/* Who is named where a level's forms go: "the COEP", "Head Office", "the Super Admin". */
-const WHO = { division: 'the Divisional Officer', coep: 'the COEP', headOffice: 'Head Office', superAdmin: 'the Super Admin' } as const;
-/* The level after `level` that is on (the final one is never off). */
-function nextOf(level: Level, chain: Chain): string {
-  if (level === 'division' && chain.coep) return WHO.coep;
-  if (level === 'headOffice') return WHO.superAdmin;
-  return chain.headOffice ? WHO.headOffice : WHO.superAdmin;
-}
+/* Who is named where a level's forms go: "the COEP", "Head Office". */
+const WHO = { division: 'the Divisional Officer', coep: 'the COEP', headOffice: 'Head Office' } as const;
+const ORDER: Level[] = ['division', 'coep', 'headOffice'];
+/* The level after `level` that is on, or null: `level` is the last one on, its approval the final one. */
+const nextOf = (level: Level, chain: Chain): Level | null => ORDER.slice(ORDER.indexOf(level) + 1).find((l) => chain[l]) ?? null;
+/* The level before `level` that is on, or null. */
+const previousOf = (level: Level, chain: Chain): Level | null =>
+  [...ORDER.slice(0, ORDER.indexOf(level))].reverse().find((l) => chain[l]) ?? null;
+/* Whether `level` is the only one on (it cannot be switched off). */
+const onlyOn = (level: Level, chain: Chain): boolean => chain[level] && ORDER.every((l) => l === level || !chain[l]);
 
 const LEVELS: { level: Level; name: string; on: string; off: string }[] = [
   {
@@ -30,37 +32,36 @@ const LEVELS: { level: Level; name: string; on: string; off: string }[] = [
     level: 'coep',
     name: 'COEP approves',
     on: 'On: the COEP decides after the Divisional Officer.',
-    off: 'Off: the COEP is skipped; the forms go straight to the final approval.',
+    off: 'Off: the COEP is skipped. While Head Office is off too, the Divisional Officer gives the final approval.',
   },
   {
     level: 'headOffice',
-    name: 'Head Office gives the final approval',
-    on: 'On: the Head Officer gives the final approval. The Super Admin sees every application and does not decide.',
-    off: 'Off: the Super Admin gives the final approval. The Head Officer sees the applications and does not decide.',
+    name: 'Head Office approves',
+    on: 'On: the Head Officer gives the final approval.',
+    off: 'Off: the Head Office is skipped; the COEP gives the final approval, and the batch goes back to its Auditor to be started.',
   },
 ];
 
-/* The question before a switch, in Sarthi's words: what moves where. */
+/* The question before a switch: what moves where. */
 function question(level: Level, next: boolean, chain: Chain): { title: string; message: string; confirm: string } {
   const name = level === 'division' ? 'Divisional Officer' : level === 'coep' ? 'COEP' : 'Head Office';
   const title = `Switch ${name} approval ${next ? 'on' : 'off'}`;
   const confirm = next ? 'Switch on' : 'Switch off';
-  if (level === 'headOffice')
-    return {
-      title,
-      confirm,
-      message: next
-        ? 'On: the Head Officer gives the final approval. The applications that wait for the Super Admin move to Head Office now.'
-        : 'Off: the Super Admin gives the final approval. The applications that wait for Head Office move to the Super Admin now.',
-    };
-  if (!next) return { title, confirm, message: `Off: ${WHO[level]} is skipped. Forms waiting with ${WHO[level]} will move to ${nextOf(level, chain)}.` };
-  return { title, confirm, message: `On: ${WHO[level]} decides again. The forms approved by the level below from now on go to ${WHO[level]}.` };
+  if (next) return { title, confirm, message: `On: ${WHO[level]} decides again. The forms approved by the level below from now on go to ${WHO[level]}.` };
+  const after = nextOf(level, chain);
+  if (after) return { title, confirm, message: `Off: ${WHO[level]} is skipped. Forms waiting with ${WHO[level]} will move to ${WHO[after]}.` };
+  const before = previousOf(level, chain);
+  return {
+    title,
+    confirm,
+    message: `Off: ${before ? WHO[before] : 'the level before'} gives the final approval. Forms waiting with ${WHO[level]} are final approved now, and their batches go back to their Auditor to be started.`,
+  };
 }
 
 /*
- * The Super Admin's card (Sarthi's Head Office approval card, with the officer levels): which levels decide the forms. A
- * level that is off is skipped and the forms that wait there move to the next level that is on. The Auditor and the final
- * level are never skipped. Hidden from anyone else, and when the API does not offer it (403, 404).
+ * The Super Admin's card: which officers' levels decide the forms. A level that is off is skipped and the forms that wait
+ * there move to the next level that is on; the last level that is on gives the final approval. At least one stays on: its
+ * switch cannot be turned off. Hidden from anyone else, and when the API does not offer it (403, 404).
  */
 export function ApprovalChainCard() {
   const isSuper = useIsSuper();
@@ -87,6 +88,7 @@ export function ApprovalChainCard() {
       <div className="oa-chain">
         {LEVELS.map((l) => {
           const on = chain[l.level];
+          const last = onlyOn(l.level, chain);
           return (
             <div key={l.level} className="oa-chain-row">
               <div>
@@ -94,6 +96,7 @@ export function ApprovalChainCard() {
                 <div className="muted fs12">
                   <div>{l.on}</div>
                   <div>{l.off}</div>
+                  {last ? <div>The only level that is on: it cannot be switched off.</div> : null}
                 </div>
               </div>
               <button
@@ -102,7 +105,7 @@ export function ApprovalChainCard() {
                 aria-checked={on}
                 aria-label={l.level === 'headOffice' ? 'Head Office approval' : l.level === 'coep' ? 'COEP approval' : 'Divisional Officer approval'}
                 className={on ? 'switch on' : 'switch'}
-                disabled={set.isPending}
+                disabled={set.isPending || last}
                 onClick={() => setAsking({ level: l.level, next: !on })}
               >
                 <span className="switch-track" aria-hidden="true" />
@@ -115,14 +118,8 @@ export function ApprovalChainCard() {
       <div aria-live="polite">
         {done ? (
           <Callout tone="ok">
-            {done.level === 'headOffice'
-              ? `Head Office approval is ${done.result.headOffice ? 'on' : 'off'}. `
-              : `Approval chain saved: ${chainText(done.result)}. `}
-            {done.result.moved
-              ? `${plural(done.result.moved, 'waiting application')} moved${done.level === 'headOffice' ? ` to ${done.result.headOffice ? 'Head Office' : 'the Super Admin'}` : ''}.`
-              : done.level === 'headOffice'
-                ? 'No application was waiting for the final approval.'
-                : 'No application was waiting at that level.'}
+            {`Approval chain saved: ${chainText(done.result)}. `}
+            {done.result.moved ? `${plural(done.result.moved, 'waiting application')} moved.` : 'No application was waiting at that level.'}
           </Callout>
         ) : null}
       </div>

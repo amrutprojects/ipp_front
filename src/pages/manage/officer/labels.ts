@@ -59,30 +59,33 @@ export const DECIDER: Partial<Record<Stage, string>> = {
  * The chain of a summary; an API that does not send it has every level on, Head Office as its switch says. */
 export const chainOf = (summary: { chain?: Chain; headOfficeEnabled: boolean }): Chain =>
   summary.chain ?? { division: true, coep: true, headOffice: summary.headOfficeEnabled };
-/* The final level: the Head Office while it is on, else the Super Admin. */
-export const finalStage = (chain: Chain): Stage => (chain.headOffice ? 'HEAD_OFFICE' : 'SUPER_ADMIN');
-/* The levels in order, as they are now: AUDITOR, DIVISION?, COEP?, the final one. */
-export const chainStages = (chain: Chain): Stage[] => [
-  'AUDITOR',
-  ...(chain.division ? (['DIVISION'] as const) : []),
-  ...(chain.coep ? (['COEP'] as const) : []),
-  finalStage(chain),
-];
+/* The officers' levels that are on, in order (the API keeps at least one on; the Super Admin otherwise, as it does). */
+const levelsOn = (chain: Chain): Stage[] => {
+  const on: Stage[] = [
+    ...(chain.division ? (['DIVISION'] as const) : []),
+    ...(chain.coep ? (['COEP'] as const) : []),
+    ...(chain.headOffice ? (['HEAD_OFFICE'] as const) : []),
+  ];
+  return on.length ? on : ['SUPER_ADMIN'];
+};
+/* The final level: the last level that is on (COEP while the Head Office is off, ...). */
+export const finalStage = (chain: Chain): Stage => levelsOn(chain)[levelsOn(chain).length - 1];
+/* The levels in order, as they are now: AUDITOR, then the officers' levels that are on. */
+export const chainStages = (chain: Chain): Stage[] => ['AUDITOR', ...levelsOn(chain)];
 
 /*
  * Where a decision at a stage sends the application, for the lists (the detail says it itself: approveTo / rejectTo).
  * The API decides; this only words the confirmation.
  */
+const RANK: Partial<Record<Stage, number>> = { DIVISION: 1, COEP: 2, HEAD_OFFICE: 3, SUPER_ADMIN: 3 };
 export function stageAfterApproval(stage: Stage, chain: Chain): Stage | null {
-  if (stage === 'DIVISION') return chain.coep ? 'COEP' : finalStage(chain);
-  if (stage === 'COEP') return finalStage(chain);
-  if (stage === 'HEAD_OFFICE' || stage === 'SUPER_ADMIN') return 'APPROVED';
-  return null;
+  const rank = RANK[stage];
+  if (rank === undefined) return null;
+  return levelsOn(chain).find((s) => (RANK[s] ?? 0) > rank) ?? 'APPROVED';
 }
 /*
  * The approval confirmation names the next approval authority, from the stage an approval sends the application to
- * (stageAfterApproval: COEP after the Divisional Officer; the Head Officer after the COEP, or the Super Admin while
- * Head Office approval is off). After the Head Office or the Super Admin it is the final approval.
+ * (stageAfterApproval: the next level that is on). After the last level that is on it is the final approval.
  */
 const NEXT_AUTHORITY: Partial<Record<Stage, string>> = {
   COEP: 'the COEP for further review and approval',
@@ -132,9 +135,9 @@ export function batchDecisionStages(mine: readonly Stage[], counts: Partial<Reco
 
 /* Back to the level below that is on (the Auditor at the bottom). */
 export function stageAfterRejection(stage: Stage, chain: Chain): Stage | null {
-  const below: Stage[] = stage === 'DIVISION' ? [] : stage === 'COEP' ? ['DIVISION'] : stage === 'HEAD_OFFICE' || stage === 'SUPER_ADMIN' ? ['COEP', 'DIVISION'] : [];
-  if (stage === 'AUDITOR' || stage === 'APPROVED') return null;
-  return below.find((s) => (s === 'DIVISION' ? chain.division : chain.coep)) ?? 'AUDITOR';
+  const rank = RANK[stage];
+  if (rank === undefined) return null;
+  return [...levelsOn(chain)].reverse().find((s) => (RANK[s] ?? 0) < rank) ?? 'AUDITOR';
 }
 
 /* "Auditor → Divisional Officer → COEP → Head Office" */
@@ -149,7 +152,7 @@ const EVENT_LABEL: Record<string, string> = {
   CORRECTED: 'Corrected by the IPP Auditor',
   APPROVED: 'Approved',
   REJECTED: 'Rejected',
-  MOVED: 'Moved: Head Office approval was switched',
+  MOVED: 'Moved: an approval level was switched off',
 };
 /* IPP records its own moves as APPROVE, REJECT and MOVE: the same steps. */
 const SAME_AS: Record<string, string> = { APPROVE: 'APPROVED', REJECT: 'REJECTED', MOVE: 'MOVED' };

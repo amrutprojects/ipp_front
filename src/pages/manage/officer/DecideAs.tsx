@@ -20,8 +20,8 @@ export function DecideAs({ summary }: { summary: ApprovalSummary }) {
 }
 
 /*
- * Why the user only reads, or has nothing to decide yet. The Super Admin decides only while Head Office approval is off;
- * the Head Officer decides only while it is on.
+ * Why the user only reads, or has nothing to decide yet. The Head Officer decides only while Head Office approval is on;
+ * while it is off, the COEP gives the final approval.
  */
 export function ReadOnlyNote({ summary }: { summary: ApprovalSummary }) {
   const division = useCan('officer.division');
@@ -39,8 +39,8 @@ export function ReadOnlyNote({ summary }: { summary: ApprovalSummary }) {
       {!finalLevel
         ? 'Your role sees the applications but does not decide on them.'
         : summary.headOfficeEnabled
-          ? 'Head Office approval is on: the Head Officer gives the final approval. While it is off, the Super Admin does.'
-          : 'Head Office approval is off: the Super Admin gives the final approval.'}
+          ? 'Head Office approval is on: the Head Officer gives the final approval.'
+          : 'Head Office approval is off: the last officer level that is on gives the final approval.'}
     </Callout>
   );
 }
