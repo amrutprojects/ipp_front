@@ -364,6 +364,24 @@ describe('Settings (tracking panel)', () => {
     expect(put.body).toEqual({ message: 'Nashik office: write to {email}.', email: 'nashik@example.com', mobile: null });
   });
 
+  it('a login of one centre sees its name, no centre to choose', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/manage/me'))
+        return json(200, { data: { id: 'm1', name: 'Centre Auditor', email: 'centre@example.com', ...access(['batches.size']) } });
+      if (url.endsWith('/manage/settings/batch-sizes')) return json(200, { data: { centres: [CENTRES[0]] } });
+      if (url.endsWith('/manage/centres/c1/settings/batch'))
+        return json(200, { data: { size: 30, updated_at: null, updated_by: null, district_required: true } });
+      return json(404, { message: 'not mocked' });
+    });
+    renderAt('/manage/settings');
+    expect(await screen.findByText('Baramati Centre')).toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: /^Centre/ })).not.toBeInTheDocument();
+    /* "Batches: Set the batch size" alone: the batch size, editable, and none of the other settings. */
+    expect(within(await section('Batch size')).getByLabelText(/^Number of students in one batch/)).toBeEnabled();
+    expect(screen.queryByRole('region', { name: 'Support contact' })).not.toBeInTheDocument();
+  });
+
   it('says so when the user has no centre', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = String(input);

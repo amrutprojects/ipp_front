@@ -619,6 +619,11 @@ export default function SettingsPage() {
         {error ? <Notice tone="error">{error}</Notice> : null}
         {!centres ? (
           error ? null : <div className="loading">Loading…</div>
+        ) : centres.length === 1 ? (
+          /* One centre (a centre's own login): nothing to choose, only its name. */
+          <p>
+            Centre: <strong>{centres[0]!.name}</strong>
+          </p>
         ) : centres.length ? (
           <Field id="settings-centre" label="Centre">
             <select id="settings-centre" className="inp" style={{ maxWidth: 360 }} value={centreId} onChange={(e) => choose(e.target.value)}>
