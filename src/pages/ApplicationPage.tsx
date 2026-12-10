@@ -454,7 +454,9 @@ export function FormWizard({
     setConfirmSubmit(false);
     setPreview(false);
     setBusy(false);
-    await onDone(`Your form has been submitted successfully. Registration ID: ${res.data.registration_id}.`);
+    /* The student reads "your form"; the centre's staff, filling it for the student, "the student's form". */
+    const whose = realm === 'student' ? 'Your form' : "The student's form";
+    await onDone(`${whose} has been submitted successfully. Registration ID: ${res.data.registration_id}.`);
   };
 
   return (

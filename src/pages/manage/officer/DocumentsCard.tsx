@@ -5,7 +5,7 @@ import { Badge, Callout, ForWhom, Wrap } from './common';
 import { useShowNames } from './hooks';
 import { auditorLabel } from './labels';
 import type { ApplicationDocument, DocumentFile } from './types';
-import { errorText, fileSize, fmtDateTime } from './utils';
+import { errorText, fileSize } from './utils';
 
 type UploadedDocument = ApplicationDocument & { file: DocumentFile };
 const isUploaded = (d: ApplicationDocument): d is UploadedDocument => !!d.file;
@@ -60,11 +60,7 @@ function VerifiedMark({ doc }: { doc: ApplicationDocument }) {
   return (
     <>
       <Badge tone="green">Verified</Badge>
-      {doc.verifiedBy || doc.verifiedAt ? (
-        <div className="muted fs12">
-          {doc.verifiedBy ? `by ${auditorLabel(doc.verifiedBy, names)}` : ''} {doc.verifiedAt ? fmtDateTime(doc.verifiedAt) : ''}
-        </div>
-      ) : null}
+      {doc.verifiedBy ? <div className="muted fs12">by {auditorLabel(doc.verifiedBy, names)}</div> : null}
     </>
   );
 }

@@ -132,11 +132,12 @@ export function useWrite<V, R>(write: (vars: V) => Promise<R>): Write<V, R> {
 /*
  * Whether the screens name who decided. Officers (a user whose permissions are only the officers') see the role only:
  * "Approved by COEP", not "Approved by Keshav Mahale (COEP)", as in Sarthi's IPP workspace. The Super Admin and the panel's
- * staff see the name with the role.
+ * staff see the name with the role. "Final approved candidates: View" (every role has it) does not make an officer panel staff.
  */
+const OFFICERS_TOO = new Set(['final_approved.view']);
 export function useShowNames(): boolean {
   const user = useManage().user;
-  return !!user && (user.is_super || user.permissions.some((p) => !p.startsWith('officer.')));
+  return !!user && (user.is_super || user.permissions.some((p) => !p.startsWith('officer.') && !OFFICERS_TOO.has(p)));
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

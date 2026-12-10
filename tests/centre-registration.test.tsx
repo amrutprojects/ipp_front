@@ -311,6 +311,8 @@ describe('Fill the form (steps 1–3, on the panel endpoints)', () => {
     await screen.findByRole('heading', { name: 'Fill the form – Kavya Jadhav' });
     expect(screen.getByRole('heading', { name: /Step 1 of 3 – Basic Details/ })).toBeInTheDocument();
     expect(screen.getByLabelText(/^Father Name/)).toHaveValue('Suresh Jadhav');
+    /* No OTP: the centre made this account. */
+    if (screen.queryByLabelText(/^Email/)) expect(screen.getByLabelText(/^Email/)).toHaveAccessibleDescription("The account's email ID; it cannot be changed.");
 
     await userEvent.click(screen.getByRole('button', { name: /Save & Next/ }));
     await userEvent.click(await screen.findByRole('button', { name: 'Yes, save & next' }));

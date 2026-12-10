@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { EditsCard, FormCards, HistoryCard, SummaryCard } from './ApplicationRecord';
+import { EditsCard, FormCards, SummaryCard } from './ApplicationRecord';
 import { Callout, DecisionNotice, LoadProblem, Loading, OfficerShell, PageHead, StageBadge } from './common';
 import { ApproveModal, RejectModal } from './DecisionDialogs';
 import DocumentsCard from './DocumentsCard';
@@ -133,7 +133,6 @@ export default function OfficerApplicationPage() {
             </div>
             <div className="oa-col">
               <DocumentsCard applicationId={a.id} documents={a.documentList} />
-              <HistoryCard history={a.history} />
               <EditsCard edits={a.edits} />
             </div>
           </div>

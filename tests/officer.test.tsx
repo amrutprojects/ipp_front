@@ -442,6 +442,31 @@ describe('Read only: officer.view alone', () => {
     expect(screen.queryByRole('button', { name: 'Reject' })).not.toBeInTheDocument();
     /* An officer sees the role, not the name, of who decided. */
     expect(screen.getByRole('region', { name: 'Application' })).not.toHaveTextContent('Auditor One');
+    /* No dates or times on a student's page: who, not when (the fixture has them on submission, approval, verification and history). */
+    const page = document.querySelector('main')!;
+    expect(page).not.toHaveTextContent(/\d{1,2}\/\d{1,2}\/\d{4}|\d{1,2} (Nov|Dec)[a-z]* 2026/);
+    expect(page).not.toHaveTextContent(/\d{1,2}:\d{2}/);
+    expect(screen.getByRole('region', { name: 'Application' })).toHaveTextContent('Approved by the IPP AuditorIPP Auditor');
+    expect(screen.getByRole('region', { name: 'Application' })).not.toHaveTextContent(/^Submitted/m);
+  });
+
+  it('an officer login sees no approval history and no names, also with "Final approved candidates: View"', async () => {
+    /* The approval history is on nobody's Approvals page, the Super Admin's neither. */
+    const history = [event({ event: 'APPROVED', from: 'DIVISION', to: 'COEP', by: 'Prasad Pawar', role: 'Divisional Officer' }), event()];
+    mockApi({ role: ['officer.view', 'officer.coep', 'final_approved.view'], detail: detail({ history }) });
+    renderAt('/manage/officer/applications/app-1');
+    expect(await screen.findByRole('heading', { name: /Asha Patil/ })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'History' })).not.toBeInTheDocument();
+    expect(document.querySelector('main')).not.toHaveTextContent('Prasad Pawar');
+    expect(screen.getByRole('region', { name: 'Application' })).not.toHaveTextContent('Auditor One');
+  });
+
+  it('the Super Admin sees no approval history there either', async () => {
+    const history = [event({ event: 'APPROVED', from: 'DIVISION', to: 'COEP', by: 'Prasad Pawar', role: 'Divisional Officer' }), event()];
+    mockApi({ detail: detail({ history }) });
+    renderAt('/manage/officer/applications/app-1');
+    expect(await screen.findByRole('heading', { name: /Asha Patil/ })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'History' })).not.toBeInTheDocument();
   });
 });
 

@@ -327,12 +327,12 @@ export function StepFields({
       case 'father_name':
       case 'mother_name':
         return field(f, textInput(f));
-      /* Read-only: the email ID the account was created and verified with (the API ignores any other value). */
+      /* Read-only: the email ID the account was created with (the API ignores any other value); no OTP: the centre may have made it. */
       case 'email':
         return field(f, <input id="f-email" className="inp" type="email" value={form.email ?? ''} readOnly aria-readonly="true" />, {
           hint: T(
-            'आपल्या खात्याचा ईमेल आयडी (OTP ने पडताळलेला); तो बदलता येत नाही.',
-            'The email ID of your account (verified with the OTP); it cannot be changed.',
+            'खात्याचा ईमेल आयडी; तो बदलता येत नाही.',
+            "The account's email ID; it cannot be changed.",
           ),
         });
       case 'date_of_birth':

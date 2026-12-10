@@ -1,9 +1,9 @@
 import { Link } from 'react-router-dom';
-import { Card, KvList, Timeline, Wrap, type TimelineItem } from './common';
+import { Card, KvList, Wrap } from './common';
 import { useShowNames } from './hooks';
-import { auditorLabel, eventKind, eventLabel, isRejection, stageMove, whoLabel } from './labels';
-import type { ApplicationDetail, ApplicationEdit, ApplicationField, ApprovalEvent } from './types';
-import { batchPath, fieldText, fmtDateTime } from './utils';
+import { auditorLabel } from './labels';
+import type { ApplicationDetail, ApplicationEdit, ApplicationField } from './types';
+import { batchPath, fieldText } from './utils';
 
 /* The parts of an application's page that only show what was recorded (Sarthi's ApplicationRecord). */
 
@@ -24,11 +24,8 @@ export function SummaryCard({ application: a }: { application: ApplicationDetail
           { label: 'Centre', value: a.centre ?? '—' },
           { label: 'Technology', value: a.technology ?? '—' },
           { label: 'Batch', value: <Link to={batchPath(a.batch.id)}>{`${a.batch.code} · ${a.batch.name}`}</Link> },
-          { label: 'Submitted', value: fmtDateTime(a.submittedAt) },
-          {
-            label: 'Approved by the IPP Auditor',
-            value: a.auditor.approvedAt ? `${fmtDateTime(a.auditor.approvedAt)}${names && a.auditor.by ? `, ${a.auditor.by}` : ''}` : '—',
-          },
+          /* No dates or times on a student's page: who, not when. */
+          { label: 'Approved by the IPP Auditor', value: a.auditor.approvedAt ? auditorLabel(a.auditor.by, names) : '—' },
           { label: "Auditor's approval reason", value: a.auditor.reason ?? '—' },
         ]}
       />
@@ -71,7 +68,7 @@ export function EditsCard({ edits }: { edits: ApplicationEdit[] }) {
                 <th scope="col">Field</th>
                 <th scope="col">Before</th>
                 <th scope="col">After</th>
-                <th scope="col">Corrected</th>
+                <th scope="col">Corrected by</th>
               </tr>
             </thead>
             <tbody>
@@ -88,10 +85,7 @@ export function EditsCard({ edits }: { edits: ApplicationEdit[] }) {
                       <Wrap min={90}>{c.to}</Wrap>
                     </td>
                     <td className="fs12">
-                      <Wrap min={110}>
-                        {fmtDateTime(e.at)}
-                        {e.by ? <div className="muted">by {auditorLabel(e.by, names)}</div> : null}
-                      </Wrap>
+                      <Wrap min={110}>{auditorLabel(e.by, names)}</Wrap>
                     </td>
                   </tr>
                 )),
@@ -101,44 +95,6 @@ export function EditsCard({ edits }: { edits: ApplicationEdit[] }) {
         </div>
       ) : (
         <span className="muted">The Auditor has corrected nothing in this form.</span>
-      )}
-    </Card>
-  );
-}
-
-const STATE: Record<string, TimelineItem['state']> = { APPROVED: 'done', REJECTED: 'fail' };
-
-/* Why: a rejection's reason (in red), or an approval's. */
-function Reason({ event: e }: { event: ApprovalEvent }) {
-  if (!e.reason) return null;
-  const rejected = isRejection(e);
-  return (
-    <span className={rejected ? 'oa-block oa-danger' : 'oa-block'}>
-      {rejected ? 'Rejection reason' : 'Approval reason'}: <em>“{e.reason}”</em>
-    </span>
-  );
-}
-
-/* Newest first, as the API sends it. */
-export function HistoryCard({ history }: { history: ApprovalEvent[] }) {
-  const names = useShowNames();
-  return (
-    <Card title="History">
-      {history.length ? (
-        <Timeline
-          items={history.map((e) => ({
-            title: `${eventLabel(e.event)} · ${stageMove(e)}`,
-            state: STATE[eventKind(e.event)] ?? '',
-            sub: (
-              <>
-                <Reason event={e} />
-                {whoLabel(e, names)} · {fmtDateTime(e.at)}
-              </>
-            ),
-          }))}
-        />
-      ) : (
-        <span className="muted">Nothing is recorded yet.</span>
       )}
     </Card>
   );
