@@ -5793,3 +5793,133 @@ a.kpi.hero .kpi-t::after {
   padding: 0;
   min-width: 0;
 }
+
+/* A dialog is above the page's own bars (top bar, sidebars, the bell's list), so its heading is never hidden under them. */
+.backdrop {
+  z-index: 200;
+}
+
+/*
+ * The permission tables of Roles and Users on a phone: each module (or each permission of a user) is a card, its boxes in a
+ * row, each named by its action, instead of a table wider than the screen.
+ */
+@media (max-width: 640px) {
+  .tbl-wrap:has(> .perm-matrix) {
+    border: 0;
+    background: none;
+    overflow: visible;
+  }
+  table.perm-matrix,
+  .perm-matrix tbody,
+  .perm-matrix tr,
+  .perm-matrix td {
+    display: block;
+    width: auto;
+  }
+  .perm-matrix thead {
+    display: none;
+  }
+  .perm-matrix tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 18px;
+    padding: 12px 14px;
+    margin-bottom: 10px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: #fff;
+  }
+  .perm-matrix td,
+  .perm-matrix tr:last-child td {
+    padding: 0;
+    border: 0;
+    text-align: left;
+  }
+  .perm-matrix td:first-child,
+  .perm-matrix td.perm-name {
+    flex-basis: 100%;
+  }
+  .perm-matrix td.perm-none {
+    display: none;
+  }
+  .perm-matrix td[data-label] {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .perm-matrix td[data-label]::before {
+    content: attr(data-label);
+    font-size: 13px;
+    color: var(--text-2);
+  }
+  .perm-matrix input[type='checkbox'] {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+/* A role's permissions (Roles → Add / Edit): cards at every width, two in a row on a wide screen. */
+.tbl-wrap:has(> .perm-cards) {
+  border: 0;
+  background: none;
+  overflow: visible;
+}
+table.perm-cards,
+.perm-cards tbody,
+.perm-cards tr,
+.perm-cards td {
+  display: block;
+  width: auto;
+}
+.perm-cards thead {
+  display: none;
+}
+.perm-cards tr {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+  padding: 12px 14px;
+  margin-bottom: 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fff;
+}
+.perm-cards td,
+.perm-cards tr:last-child td {
+  padding: 0;
+  border: 0;
+  text-align: left;
+}
+.perm-cards td:first-child {
+  flex-basis: 100%;
+}
+.perm-cards td.perm-none {
+  display: none;
+}
+.perm-cards td[data-label] {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.perm-cards td[data-label]::before {
+  content: attr(data-label);
+  font-size: 13px;
+  color: var(--text-2);
+}
+.perm-cards input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+}
+@media (min-width: 900px) {
+  .perm-cards tbody {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .perm-cards tr {
+    margin-bottom: 0;
+    align-content: flex-start;
+  }
+}

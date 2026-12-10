@@ -22,7 +22,8 @@ const ACTIONS = (modules: PermissionModule[]) => [...new Set(modules.flatMap((m)
 
 /*
  * A role's permissions: one row per module, one column per action (a cell only where the module has that action). "All" of a
- * row ticks or clears the module.
+ * row ticks or clears the module. Each module is a card, every box named by its action (data-label, styles.css): sixteen
+ * actions are wider than any screen as table columns.
  */
 export function PermissionMatrix({
   modules,
@@ -44,7 +45,7 @@ export function PermissionMatrix({
   };
   return (
     <div className="tbl-wrap">
-      <table className="tbl perm-matrix">
+      <table className="tbl perm-matrix perm-cards">
         <thead>
           <tr>
             <th>Module</th>
@@ -66,7 +67,7 @@ export function PermissionMatrix({
                   <b>{m.label}</b>
                   {m.centre_wise ? <span className="hint"> · own centres</span> : null}
                 </td>
-                <td className="center">
+                <td className="center" data-label="All">
                   <input
                     type="checkbox"
                     aria-label={`All of ${m.label}`}
@@ -78,7 +79,7 @@ export function PermissionMatrix({
                 {actions.map((a) => {
                   const action = m.actions.find((x) => x.action === a);
                   return (
-                    <td key={a} className="center">
+                    <td key={a} className={action ? 'center' : 'center perm-none'} data-label={action ? action.label : undefined}>
                       {action ? (
                         <input
                           type="checkbox"
@@ -140,10 +141,10 @@ export function OverrideMatrix({
               const result = own === 'GRANT' ? true : own === 'DENY' ? false : fromRole;
               return (
                 <tr key={a.key}>
-                  <td>{i === 0 ? <b>{m.label}</b> : null}</td>
-                  <td>{a.label}</td>
-                  <td className="center">{fromRole ? '✓' : '—'}</td>
-                  <td>
+                  <td className={i === 0 ? undefined : 'perm-none'}>{i === 0 ? <b>{m.label}</b> : null}</td>
+                  <td className="perm-name">{a.label}</td>
+                  <td className="center" data-label="Role gives">{fromRole ? '✓' : '—'}</td>
+                  <td data-label="This user">
                     <select
                       className="inp sm"
                       aria-label={`${m.label}: ${a.label}`}
@@ -156,7 +157,7 @@ export function OverrideMatrix({
                       <option value="DENY">Deny</option>
                     </select>
                   </td>
-                  <td className="center">
+                  <td className="center" data-label="Result">
                     <span className={`badge ${result ? 'active' : 'inactive'}`}>{result ? 'Allowed' : 'No'}</span>
                   </td>
                 </tr>

@@ -1,9 +1,6 @@
+import { useEffect } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
-import ApplicationPage from './pages/ApplicationPage';
 import DocumentViewPage from './pages/DocumentViewPage';
-import ForgotPasswordPage from './pages/ForgotPasswordPage';
-import { StudentLoginGate } from './components/RegistrationClosed';
-import LoginPage from './pages/LoginPage';
 import ApplicantDetailPage from './pages/manage/ApplicantDetailPage';
 import BatchDetailPage from './pages/manage/BatchDetailPage';
 import BatchesPage from './pages/manage/BatchesPage';
@@ -27,16 +24,22 @@ import TechnologiesPage from './pages/manage/masters/TechnologiesPage';
 import SettingsPage from './pages/manage/SettingsPage';
 import UserFormPage from './pages/manage/UserFormPage';
 import UsersPage from './pages/manage/UsersPage';
-import RegisterPage from './pages/RegisterPage';
-import ResetPasswordPage from './pages/ResetPasswordPage';
-import VerifyPage from './pages/VerifyPage';
 import { LangProvider } from './i18n';
-import { RequireManage, RequirePermission, RequireStudent, SessionProvider, useCan, useIsSuper, useManage } from './session';
+import { RequireManage, RequirePermission, SessionProvider, useCan, useIsSuper, useManage } from './session';
 import { ManageHome, NoAccessPage } from './pages/manage/ManageLayout';
 import OverviewPage from './pages/manage/OverviewPage';
 import RolesPage from './pages/manage/RolesPage';
 import { officerRoutes } from './pages/manage/officer/routes';
 import { useAppHeader } from './appHeader';
+import { openWebsite } from './website';
+
+/* The website (public/landing.html): a full page load, as it is not part of this app. */
+function ToWebsite() {
+  useEffect(() => {
+    openWebsite();
+  }, []);
+  return null;
+}
 
 /* /manage/masters: the first of the masters the user may open. */
 /* New student is the centre's: the Super Admin is sent back to Student tracking. */
@@ -55,7 +58,7 @@ function MastersHome() {
   return <Navigate to={to} replace />;
 }
 
-/* edp.sumago.ai: the student portal at /, the tracking panel at /manage. */
+/* The tracking panel at /manage; the website (landing.html) at /. */
 export default function App() {
   /* The header's texts, logos and the favicon (Manage → CMS), for every page, also one without a header. */
   useAppHeader();
@@ -63,42 +66,11 @@ export default function App() {
     <LangProvider>
       <SessionProvider>
         <Routes>
-          <Route path="/" element={<Navigate to="/login" replace />} />
-          <Route
-            path="/login"
-            element={
-              <StudentLoginGate>
-                <LoginPage />
-              </StudentLoginGate>
-            }
-          />
-          <Route path="/register" element={<RegisterPage />} />
-          <Route path="/verify" element={<VerifyPage />} />
-          <Route
-            path="/forgot-password"
-            element={
-              <StudentLoginGate>
-                <ForgotPasswordPage />
-              </StudentLoginGate>
-            }
-          />
-          <Route
-            path="/reset-password"
-            element={
-              <StudentLoginGate>
-                <ResetPasswordPage />
-              </StudentLoginGate>
-            }
-          />
+          {/*
+            Students no longer use the portal (the centre fills in their form): their old addresses (/login, /register, /verify,
+            /forgot-password, /reset-password, /application) and any unknown address open the website. Staff sign in at /manage/login.
+          */}
           <Route path="/document/:token" element={<DocumentViewPage />} />
-          <Route
-            path="/application"
-            element={
-              <RequireStudent>
-                <ApplicationPage />
-              </RequireStudent>
-            }
-          />
           <Route path="/manage/login" element={<ManageLoginPage />} />
           <Route path="/manage/home" element={<ManageHome />} />
           <Route
@@ -324,7 +296,7 @@ export default function App() {
           {/* The activity log is no longer shown in the panel: its old address opens the user's first page. */}
           <Route path="/manage/activity" element={<Navigate to="/manage/home" replace />} />
           {officerRoutes()}
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<ToWebsite />} />
         </Routes>
       </SessionProvider>
     </LangProvider>

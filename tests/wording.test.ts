@@ -10,7 +10,7 @@ const withoutComments = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replac
 
 describe('Wording', () => {
   it('reads the source files, the page and the README', () => {
-    expect(Object.keys(raw)).toEqual(expect.arrayContaining(['../index.html', '../README.md', '../src/App.tsx', '../src/pages/LoginPage.tsx']));
+    expect(Object.keys(raw)).toEqual(expect.arrayContaining(['../index.html', '../README.md', '../src/App.tsx', '../src/pages/manage/ManageLoginPage.tsx']));
   });
 
   it.each(Object.entries(raw))('%s does not show the former name', (file, source) => {

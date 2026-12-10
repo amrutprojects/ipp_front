@@ -157,12 +157,12 @@ function mockApi(start: Application, options: Options = OPTIONS) {
   return calls;
 }
 /* A new page load, so the options are fetched again. */
-async function renderFresh(path: 'application' | 'login' = 'application') {
+async function renderFresh() {
   vi.resetModules();
-  const { default: Page } = path === 'application' ? await import('../src/pages/ApplicationPage') : await import('../src/pages/LoginPage');
+  const { default: Page } = await import('../src/pages/ApplicationPage');
   const { SessionProvider } = await import('../src/session');
   const { LangProvider } = await import('../src/i18n');
-  if (path === 'application') localStorage.setItem('edp.token', 'test-token');
+  localStorage.setItem('edp.token', 'test-token');
   return render(
     <MemoryRouter>
       <LangProvider>
@@ -535,17 +535,6 @@ describe('Documents from the masters', () => {
     expect(screen.getByText('MP4 · max 50MB')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'मराठी' }));
     expect(docLabels()).toEqual(['छायाचित्र *', 'Introduction video (ऐच्छिक)']);
-  });
-
-  it('the sign-in page lists them in the chosen language', async () => {
-    mockApi(draft());
-    await renderFresh('login');
-    const list = await screen.findByRole('region', { name: 'Keep these documents ready' });
-    expect(within(list).getByText('Photo')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'मराठी' }));
-    expect(within(list).getByText('छायाचित्र')).toBeInTheDocument();
-    /* The eligible castes, too. */
-    expect(await screen.findByText('मराठा')).toBeInTheDocument();
   });
 });
 

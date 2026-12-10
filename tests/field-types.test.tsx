@@ -136,8 +136,24 @@ function mockApi(start: Application, opts: Opts = {}) {
 /* A new page load, so the options are fetched again. */
 async function renderFresh(path = '/application') {
   vi.resetModules();
+  /* The student's form is the form page itself (no longer an address of the app); the panel's pages go through the app. */
+  if (path === '/application') {
+    const { default: Page } = await import('../src/pages/ApplicationPage');
+    const { SessionProvider } = await import('../src/session');
+    const { LangProvider } = await import('../src/i18n');
+    localStorage.setItem('edp.token', 'test-token');
+    return render(
+      <MemoryRouter initialEntries={[path]}>
+        <LangProvider>
+          <SessionProvider>
+            <Page />
+          </SessionProvider>
+        </LangProvider>
+      </MemoryRouter>,
+    );
+  }
   const { default: App } = await import('../src/App');
-  localStorage.setItem(path.startsWith('/manage') ? 'edp.manage.token' : 'edp.token', 'test-token');
+  localStorage.setItem('edp.manage.token', 'test-token');
   return render(
     <MemoryRouter initialEntries={[path]}>
       <App />

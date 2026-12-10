@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Navigate, useLocation } from 'react-router-dom';
+import { Navigate } from 'react-router-dom';
 import { api, onUnauthorized, tokens, type Realm } from './api';
 import type { Account, Admin, Permission } from './types';
 
@@ -60,14 +60,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
 export const useStudent = () => useContext(StudentCtx)!;
 export const useManage = () => useContext(ManageCtx)!;
-
-export function RequireStudent({ children }: { children: ReactNode }) {
-  const { user, loading } = useStudent();
-  const location = useLocation();
-  if (loading) return <div className="loading">Loading…</div>;
-  if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
-  return <>{children}</>;
-}
 
 export function RequireManage({ children }: { children: ReactNode }) {
   const { user, loading } = useManage();

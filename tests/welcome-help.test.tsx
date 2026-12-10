@@ -1,7 +1,6 @@
-import { StrictMode } from 'react';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter } from 'react-router-dom';
 import { BASIC_FIELDS, MAIN_FIELDS, type Application, type Form, type HelpContent, type Options, type WelcomeContent } from '../src/types';
 
 const blankForm = () => Object.fromEntries([...BASIC_FIELDS, ...MAIN_FIELDS].map((k) => [k, ''])) as Form;
@@ -97,51 +96,6 @@ afterEach(() => {
 
 describe('The congratulations dialog', () => {
   /* The student's own path: the OTP is verified, the account exists, and the dialog is the first thing they see. */
-  it('opens right after Verify & create account', async () => {
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
-      const url = String(input);
-      if (url.endsWith('/auth/otp-status'))
-        return json(200, { data: { email: 'kavya@example.com', otp_expires_in: 300, resend_after: 300, mobile_masked: '+91XXXXXX5147' } });
-      if (url.endsWith('/auth/verify-otp'))
-        return json(200, {
-          data: {
-            token: 'student-token',
-            expires_at: '2026-12-01T00:00:00Z',
-            account: { id: 'a1', first_name: 'Kavya', last_name: 'Jadhav', email: 'kavya@example.com' },
-          },
-        });
-      if (url.endsWith('/edp/me')) return json(200, { data: { id: 'a1', first_name: 'Kavya', last_name: 'Jadhav', email: 'kavya@example.com' } });
-      if (url.endsWith('/edp/options')) return json(200, { data: { ...OPTIONS, welcome: WELCOME } });
-      if (url.endsWith('/edp/application')) return json(200, { data: DRAFT });
-      return json(404, { message: 'not mocked' });
-    });
-    vi.resetModules();
-    const { default: App } = await import('../src/App');
-    const { rememberSignupPassword } = await import('../src/signup');
-    rememberSignupPassword('kavya@example.com', 'abcdefg1');
-    /* StrictMode and the router flags exactly as main.tsx renders them: effects run twice and navigation is a transition. */
-    render(
-      <StrictMode>
-        <MemoryRouter initialEntries={['/verify?email=kavya%40example.com']} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-          <App />
-        </MemoryRouter>
-      </StrictMode>,
-    );
-    await userEvent.type(await screen.findByLabelText(/^OTP/), '123456');
-    await userEvent.click(screen.getByRole('button', { name: 'Verify & create account' }));
-
-    const dialog = await screen.findByRole('dialog', { name: 'Congratulations, Kavya!' });
-    expect(within(dialog).getByText('Your account is ready. Fill in the form in three steps.')).toBeInTheDocument();
-    /* It waits for the student: the form loading behind it must not take it away. */
-    expect(await screen.findByRole('heading', { name: 'Step 1 of 3 – Basic Details' })).toBeInTheDocument();
-    expect(screen.getByRole('dialog', { name: 'Congratulations, Kavya!' })).toBeInTheDocument();
-
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Step 1 of 3 – Basic Details' })).toBeInTheDocument();
-    /* The whole App, loaded afresh and rendered twice (StrictMode): slower than the default 5 s on a busy machine. */
-  }, 20_000);
-
   it('greets a student arriving from the OTP screen, in the wording set in the tracking panel', async () => {
     mockApi({ ...OPTIONS, welcome: WELCOME });
     await renderApplication(true);
@@ -196,28 +150,6 @@ describe('The Help button', () => {
     expect(button).toHaveFocus();
   });
 
-  it('is there before a student has an account, on the OTP screen', async () => {
-    mockApi({ ...OPTIONS, help: HELP });
-    vi.resetModules();
-    const { default: VerifyPage } = await import('../src/pages/VerifyPage');
-    const { SessionProvider } = await import('../src/session');
-    const { LangProvider } = await import('../src/i18n');
-    render(
-      <MemoryRouter initialEntries={['/verify?email=kavya@example.com']}>
-        <LangProvider>
-          <SessionProvider>
-            <Routes>
-              <Route path="/verify" element={<VerifyPage />} />
-            </Routes>
-          </SessionProvider>
-        </LangProvider>
-      </MemoryRouter>,
-    );
-    expect(await screen.findByRole('heading', { name: 'Verify your mobile number' })).toBeInTheDocument();
-    await userEvent.click(await screen.findByRole('button', { name: 'Help' }));
-    expect(within(screen.getByRole('dialog', { name: 'Need any help?' })).getByRole('link', { name: 'help@example.com' })).toBeInTheDocument();
-  });
-
   it('is not shown when it is switched off, or when no contact detail has been set', async () => {
     mockApi({ ...OPTIONS, help: { ...HELP, enabled: false } });
     const off = await renderApplication(false);
@@ -267,54 +199,6 @@ describe("Each centre's own Welcome, Support and Help", () => {
     expect(textsOf(CENTRED, 'cen4')).toEqual({ support: CENTRED.support, welcome: WELCOME, help: HELP });
     expect(textsOf(CENTRED, null)).toEqual({ support: CENTRED.support, welcome: WELCOME, help: HELP });
     expect(textsOf({ ...CENTRED, centre_settings: undefined }, 'cen1').help).toBe(HELP);
-  });
-
-  it('on the login page, before a centre is known: the defaults, then every centre’s own details under its names', async () => {
-    mockApi(CENTRED);
-    sessionStorage.setItem('edp.casteConfirmed', '1');
-    vi.resetModules();
-    const { default: LoginPage } = await import('../src/pages/LoginPage');
-    const { SessionProvider } = await import('../src/session');
-    render(
-      <MemoryRouter initialEntries={['/login']}>
-        <SessionProvider>
-          <Routes>
-            <Route path="/login" element={<LoginPage />} />
-          </Routes>
-        </SessionProvider>
-      </MemoryRouter>,
-    );
-    await userEvent.click(await screen.findByRole('button', { name: 'Help' }));
-    const panel = screen.getByRole('dialog', { name: 'Need any help?' });
-    /* Identical details are listed once under both names; the ones equal to the defaults, and no details, are not. */
-    expect(within(panel).getAllByRole('heading', { level: 4 }).map((h) => h.textContent)).toEqual(['Pune Centre, Baramati Centre']);
-    const [defaults, pune] = [...panel.querySelectorAll('dl')].map((dl) => within(dl).getAllByRole('definition').map((d) => d.textContent));
-    expect(defaults).toEqual(['+91 90000 00000', 'help@example.com', '9876543210', 'Monday to Friday']);
-    expect(pune).toEqual(['9000000011', 'pune@example.com']);
-    expect(within(panel).getByRole('link', { name: 'pune@example.com' })).toHaveAttribute('href', 'mailto:pune@example.com');
-    sessionStorage.clear();
-  });
-
-  it('on the login page, the centres’ details alone when the defaults have none', async () => {
-    mockApi({ ...CENTRED, help: { ...HELP, fields: [] } });
-    sessionStorage.setItem('edp.casteConfirmed', '1');
-    vi.resetModules();
-    const { default: LoginPage } = await import('../src/pages/LoginPage');
-    const { SessionProvider } = await import('../src/session');
-    render(
-      <MemoryRouter initialEntries={['/login']}>
-        <SessionProvider>
-          <Routes>
-            <Route path="/login" element={<LoginPage />} />
-          </Routes>
-        </SessionProvider>
-      </MemoryRouter>,
-    );
-    await userEvent.click(await screen.findByRole('button', { name: 'Help' }));
-    const panel = screen.getByRole('dialog', { name: 'Need any help?' });
-    /* Nashik's details are the defaults' no longer: it is listed too. */
-    expect(within(panel).getAllByRole('heading', { level: 4 }).map((h) => h.textContent)).toEqual(['Pune Centre, Baramati Centre', 'Nashik Centre']);
-    sessionStorage.clear();
   });
 
   it('a student sees the Welcome and Help of the centre chosen at registration', async () => {

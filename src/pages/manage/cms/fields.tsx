@@ -199,7 +199,7 @@ function One({ def, value, set, path, errors, readOnly }: Common & { def: Def; v
           options: [...RETIRED_CTA_ACTIONS.filter(([v]) => v === cta.action), ...CTA_ACTIONS],
         },
         ...(cta.action === 'url'
-          ? [{ kind: 'text', key: 'url', label: 'Web address', max: 500, hint: 'A full address, e.g. https://ipp.sumago.ai/register' } as Def]
+          ? [{ kind: 'text', key: 'url', label: 'Web address', max: 500, hint: 'A full address, e.g. https://ipp.sumago.ai/landing.html' } as Def]
           : []),
         ...(cta.action === 'section' ? [{ kind: 'select', key: 'section', label: 'Section', options: SECTIONS } as Def] : []),
       ];

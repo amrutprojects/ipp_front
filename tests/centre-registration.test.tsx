@@ -359,77 +359,19 @@ describe('Fill the form (steps 1–3, on the panel endpoints)', () => {
   });
 });
 
-describe('Student portal while self-registration is closed', () => {
-  it('the Register page asks students, in Marathi and English, to visit their centre; no form is shown', async () => {
-    const calls = mockApi({ options: { registration_open: false } });
-    await renderAt('/register');
-    expect(await screen.findByText('Online registration is closed')).toBeInTheDocument();
-    expect(screen.getByText('ऑनलाइन नोंदणी बंद आहे')).toBeInTheDocument();
-    expect(screen.getByText('To register, please visit your centre.')).toBeInTheDocument();
-    expect(screen.getByText('नोंदणीसाठी कृपया आपल्या केंद्राला भेट द्या.')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Create account' })).not.toBeInTheDocument();
-    expect(screen.queryByLabelText(/^Password/)).not.toBeInTheDocument();
-    /* Students do not log in either: no link to the login page. */
-    expect(screen.queryByRole('link', { name: /Login/ })).not.toBeInTheDocument();
-    expect(calls.some((c) => c.url.endsWith('/auth/register'))).toBe(false);
-  });
-
-  it.each(['/login', '/forgot-password', '/reset-password?token=abc'])(
-    '%s says, in Marathi and English, that students do not log in: the centre fills and follows the form',
+describe('The student pages are removed', () => {
+  it.each(['/login', '/register', '/verify', '/forgot-password', '/reset-password?token=abc', '/application', '/', '/no-such-page'])(
+    '%s opens the website',
     async (path) => {
-      const calls = mockApi({ options: { registration_open: false } });
+      mockApi({});
+      const openWebsite = vi.fn();
+      vi.doMock('../src/website', () => ({ openWebsite }));
       await renderAt(path);
-      expect(await screen.findByText('Student login is closed')).toBeInTheDocument();
-      expect(screen.getByText('विद्यार्थी लॉगिन बंद आहे')).toBeInTheDocument();
-      expect(screen.getByText('For anything about your form, please contact your centre.')).toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: 'Login' })).not.toBeInTheDocument();
+      await waitFor(() => expect(openWebsite).toHaveBeenCalledTimes(1));
       expect(screen.queryByLabelText(/^Password/)).not.toBeInTheDocument();
-      expect(screen.queryByRole('link', { name: 'Forgot password?' })).not.toBeInTheDocument();
-      /* Nothing is sent (the reset page may ask about its link while the page loads: the API refuses that too). */
-      expect(calls.some((c) => c.method === 'POST' && c.url.includes('/auth/') && !c.url.endsWith('/check'))).toBe(false);
+      vi.doUnmock('../src/website');
     },
   );
-
-  it('open, the login page links to Register; a sign-up refused as closed shows the message', async () => {
-    mockApi({ options: { registration_open: true }, register: () => json(403, { message: 'Registration is closed', error: { code: 'REGISTRATION_CLOSED' } }) });
-    const view = await renderAt('/login');
-    expect(await screen.findByRole('link', { name: 'Create an account' })).toHaveAttribute('href', '/register');
-    view.unmount();
-
-    await renderAt('/register');
-    await screen.findByRole('button', { name: 'Create account' });
-    await waitFor(() => expect(screen.getByRole('option', { name: /Baramati Centre/ })).toBeInTheDocument());
-    await userEvent.type(screen.getByLabelText(/^First Name/), 'Kavya');
-    await userEvent.type(screen.getByLabelText(/^Last Name/), 'Jadhav');
-    await userEvent.type(screen.getByLabelText(/^Email ID/), 'kavya@example.com');
-    await userEvent.type(screen.getByLabelText(/^Mobile Number/), '9765412345');
-    await userEvent.selectOptions(screen.getByLabelText(/^Center/), 'cen1');
-    await userEvent.type(screen.getByLabelText(/^Password/), 'abcdefg1');
-    await userEvent.type(screen.getByLabelText(/Re-enter Password/), 'abcdefg1');
-    await userEvent.click(screen.getByRole('button', { name: 'Create account' }));
-    expect(await screen.findByText('Online registration is closed')).toBeInTheDocument();
-  });
-
-  it('the sign-in panel follows the setting: register at the centre while closed, the online sign-up while open', async () => {
-    mockApi({ options: { registration_open: false } });
-    const closed = await renderAt('/login');
-    expect(await screen.findByRole('heading', { name: 'Register at your training centre.' })).toBeInTheDocument();
-    expect(screen.getByText('FORM FILLED AT THE CENTRE')).toBeInTheDocument();
-    expect(screen.queryByText('MOBILE OTP VERIFIED')).not.toBeInTheDocument();
-    closed.unmount();
-
-    mockApi({ options: { registration_open: true } });
-    await renderAt('/login');
-    expect(await screen.findByRole('heading', { name: 'Create your account, fill in your form — one portal.' })).toBeInTheDocument();
-    expect(screen.getByText('MOBILE OTP VERIFIED')).toBeInTheDocument();
-  });
-
-  it('when the API does not say it is open, it counts as closed: no Register link', async () => {
-    mockApi({ options: { registration_open: undefined } });
-    await renderAt('/login');
-    expect(await screen.findByText(/Please visit your centre to register/)).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Create an account' })).not.toBeInTheDocument();
-  });
 });
 
 describe('Settings: Student self-registration', () => {
