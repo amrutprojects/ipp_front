@@ -1,37 +1,55 @@
-import { useCallback, useEffect, useState } from 'react';
-import { api } from '../../../api';
-import { Notice } from '../../../components/ui';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { api, apiAll } from '../../../api';
+import { Field, Notice } from '../../../components/ui';
 import { useCan } from '../../../session';
 import type { CentreTechnologies, MasterOption } from '../../../types';
 import { MastersShell } from '../ManageLayout';
 import MasterList from './MasterList';
 import { messageOf, ViewOnlyNotice } from './shared';
 
+/* POST /manage/technologies/centres/:id/technologies: the centre as it is now, the technology's code, and whether it is new. */
+interface Added {
+  centre: CentreTechnologies;
+  code: string;
+  new: boolean;
+}
+
 /*
- * Centre-wise technologies: the technologies a student of a centre may choose. Nothing selected = every active
- * technology ("All technologies"). `version` changes when the technologies themselves changed.
+ * Centre-wise technologies: each centre offers its own, and a student of the centre (and its auditor filling in the form)
+ * chooses from these only; a centre with none offers none. A user of some centres (an auditor) sees only their centres, ticks
+ * only technologies their centres have, and adds new ones to a centre; the Super Admin gives any technology to any centre.
+ * `version` changes when the technologies themselves changed; `onAdded` = a technology was added.
  */
-function CentreTechnologiesSection({ version }: { version: number }) {
+function CentreTechnologiesSection({ version, onAdded }: { version: number; onAdded: () => void }) {
   const canEdit = useCan('technologies.edit');
-  const [districts, setDistricts] = useState<CentreTechnologies[] | null>(null);
+  const [centres, setCentres] = useState<CentreTechnologies[] | null>(null);
+  /* The codes the user may give a centre; null = every technology. */
+  const [choices, setChoices] = useState<string[] | null>(null);
   const [technologies, setTechnologies] = useState<MasterOption[]>([]);
-  const [districtId, setDistrictId] = useState('');
-  const [all, setAll] = useState(true);
+  const [centreId, setCentreId] = useState('');
   const [codes, setCodes] = useState<string[]>([]);
+  const [nameEn, setNameEn] = useState('');
+  const [nameMr, setNameMr] = useState('');
   const [error, setError] = useState('');
-  const [issue, setIssue] = useState('');
+  const [nameIssue, setNameIssue] = useState('');
   const [done, setDone] = useState('');
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      const [d, t] = await Promise.all([
+      const [c, t] = await Promise.all([
         api<CentreTechnologies[]>('/manage/technologies/centres', { realm: 'manage' }),
-        api<MasterOption[]>('/manage/masters/TECHNOLOGY', { realm: 'manage', query: { page: 1, limit: 100 } }),
+        apiAll<MasterOption>('/manage/masters/TECHNOLOGY', { realm: 'manage' }),
       ]);
-      setDistricts(d.data);
-      setTechnologies(t.data);
+      setCentres(c.data);
+      setChoices((c.meta as unknown as { choices?: string[] | null } | undefined)?.choices ?? null);
+      setTechnologies(t);
       setError('');
+      /* One centre (an auditor's): it is the one shown. */
+      if (c.data.length === 1) {
+        setCentreId(c.data[0].centre_id);
+        setCodes(c.data[0].codes);
+      }
     } catch (e) {
       setError(messageOf(e, 'Could not load the centre-wise technologies'));
     }
@@ -40,38 +58,45 @@ function CentreTechnologiesSection({ version }: { version: number }) {
     void load();
   }, [load, version]);
 
-  const district = districts?.find((d) => d.centre_id === districtId);
-  const choose = (id: string) => {
-    const d = districts?.find((x) => x.centre_id === id);
-    setDistrictId(id);
-    setAll(d ? d.all : true);
-    setCodes(d && !d.all ? d.codes : []);
-    setIssue('');
+  const centre = centres?.find((c) => c.centre_id === centreId);
+  const clearNotes = () => {
     setDone('');
+    setNameIssue('');
+  };
+  const choose = (id: string) => {
+    setCentreId(id);
+    setCodes(centres?.find((c) => c.centre_id === id)?.codes ?? []);
+    clearNotes();
   };
   const toggle = (code: string, on: boolean) => {
     setCodes((list) => (on ? [...list, code] : list.filter((x) => x !== code)));
-    setIssue('');
-    setDone('');
+    clearNotes();
   };
-  /* Active ones, plus an inactive one that is still selected. */
-  const offered = technologies.filter((t) => t.is_active || codes.includes(t.value));
+  /* What may be ticked: the user's choices (every one for the Super Admin), active ones, and what the centre has now. */
+  const offered = technologies.filter(
+    (t) => codes.includes(t.value) || (t.is_active && (choices === null || choices.includes(t.value))),
+  );
+  const replaceCentre = (next: CentreTechnologies) =>
+    setCentres((list) => list?.map((c) => (c.centre_id === next.centre_id ? next : c)) ?? null);
 
   const save = async () => {
-    if (!district || busy) return;
-    if (!all && !codes.length) return setIssue('Tick at least one technology, or choose All technologies.');
+    if (!centre || busy) return;
     setBusy(true);
     setError('');
-    setDone('');
-    const wanted = all ? [] : codes;
+    clearNotes();
     try {
-      await api(`/manage/technologies/centres/${encodeURIComponent(district.centre_id)}`, {
+      const res = await api<CentreTechnologies>(`/manage/technologies/centres/${encodeURIComponent(centre.centre_id)}`, {
         method: 'PUT',
         realm: 'manage',
-        body: { codes: wanted },
+        body: { codes },
       });
-      setDistricts((list) => list?.map((d) => (d.centre_id === district.centre_id ? { ...d, all, codes: wanted } : d)) ?? null);
-      setDone(`Technologies of ${district.centre} saved.`);
+      replaceCentre(res.data);
+      setCodes(res.data.codes);
+      setDone(
+        res.data.codes.length
+          ? `Technologies of ${centre.centre} saved.`
+          : `Saved: ${centre.centre} offers no technology now, so its students cannot choose one.`,
+      );
     } catch (e) {
       setError(messageOf(e, 'Could not save the technologies'));
     } finally {
@@ -79,87 +104,123 @@ function CentreTechnologiesSection({ version }: { version: number }) {
     }
   };
 
-  const stateOf = (d: CentreTechnologies) => (d.all ? 'All technologies' : `${d.codes.length} selected`);
+  const add = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!centre || busy) return;
+    clearNotes();
+    if (!nameEn.trim()) return setNameIssue('Enter the name of the technology.');
+    setBusy(true);
+    setError('');
+    try {
+      const res = await api<Added>(`/manage/technologies/centres/${encodeURIComponent(centre.centre_id)}/technologies`, {
+        method: 'POST',
+        realm: 'manage',
+        body: { name_en: nameEn.trim(), ...(nameMr.trim() ? { name_mr: nameMr.trim() } : {}) },
+      });
+      const { centre: next, code } = res.data;
+      replaceCentre(next);
+      /* Ticked as saved, with what was ticked before and not saved yet. */
+      setCodes((list) => [...new Set([...list, code])]);
+      setChoices((list) => (list === null || list.includes(code) ? list : [...list, code]));
+      setDone(
+        res.data.new
+          ? `"${nameEn.trim()}" (${code}) added: ${centre.centre} offers it now.`
+          : `"${nameEn.trim()}" (${code}) was in the Technology master already: ${centre.centre} offers it now.`,
+      );
+      setNameEn('');
+      setNameMr('');
+      /* The new one is in the Technology master now: shown in the list to tick. */
+      setTechnologies(await apiAll<MasterOption>('/manage/masters/TECHNOLOGY', { realm: 'manage' }));
+      onAdded();
+    } catch (err) {
+      setError(messageOf(err, 'Could not add the technology'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
-    <section className="card" aria-labelledby="district-tech-title" style={{ marginTop: 24 }}>
-      <h2 id="district-tech-title">Centre-wise technologies</h2>
+    <section className="card" aria-labelledby="centre-tech-title" style={{ marginTop: 24 }}>
+      <h2 id="centre-tech-title">Centre-wise technologies</h2>
       <p className="sub">
-        The technologies a student can choose depend on the centre the student chose. A centre with nothing selected offers every active
-        technology.
+        Each centre offers its own technologies: a student of the centre, and its auditor filling in the form, chooses from these only.
+        A centre with none offers none.
       </p>
       {error ? <Notice tone="error">{error}</Notice> : null}
       {done ? <Notice tone="ok">{done}</Notice> : null}
-      {!districts && !error ? <div className="loading">Loading…</div> : null}
-      {districts ? (
+      {!centres && !error ? <div className="loading">Loading…</div> : null}
+      {centres && !centres.length ? <Notice tone="info">You have no centre.</Notice> : null}
+      {centres?.length ? (
         <>
           <div className="field" style={{ maxWidth: 420 }}>
-            <label htmlFor="tech-district">Centre</label>
-            <select id="tech-district" className="inp" value={districtId} onChange={(e) => choose(e.target.value)}>
+            <label htmlFor="tech-centre">Centre</label>
+            <select id="tech-centre" className="inp" value={centreId} onChange={(e) => choose(e.target.value)}>
               <option value="">Select centre</option>
-              {districts.map((d) => (
-                <option key={d.centre_id} value={d.centre_id}>
-                  {d.centre} ({d.centre_code}) – {stateOf(d)}
+              {centres.map((c) => (
+                <option key={c.centre_id} value={c.centre_id}>
+                  {c.centre} ({c.centre_code}) – {c.codes.length === 1 ? '1 technology' : c.codes.length ? `${c.codes.length} technologies` : 'none'}
                 </option>
               ))}
             </select>
           </div>
-          {district ? (
-            <fieldset className="field radios" style={{ marginTop: 16 }} disabled={!canEdit}>
-              <legend className="label">Technologies of {district.centre}</legend>
-              <div className="radio-row">
-                <label className="radio">
-                  <input
-                    type="radio"
-                    name="tech-all"
-                    checked={all}
-                    onChange={() => {
-                      setAll(true);
-                      setIssue('');
-                      setDone('');
-                    }}
-                  />
-                  All technologies
-                </label>
-                <label className="radio">
-                  <input
-                    type="radio"
-                    name="tech-all"
-                    checked={!all}
-                    onChange={() => {
-                      setAll(false);
-                      setDone('');
-                    }}
-                  />
-                  Only the ticked ones
-                </label>
-              </div>
-              {all ? null : (
+          {centre ? (
+            <fieldset className="field" style={{ marginTop: 16 }} disabled={!canEdit || busy}>
+              <legend className="label">Technologies of {centre.centre}</legend>
+              {offered.length ? (
                 <div className="check-list">
                   {offered.map((t) => (
                     <label key={t.value} className="check-row">
                       <input type="checkbox" checked={codes.includes(t.value)} onChange={(e) => toggle(t.value, e.target.checked)} />
                       <span>
                         <span className="mono muted fs13">{t.value}</span> {t.name_en}
-                        {t.is_active ? null : <span className="muted"> (inactive)</span>}
+                        {t.is_active ? null : <span className="muted"> (switched off: not offered)</span>}
                       </span>
                     </label>
                   ))}
                 </div>
+              ) : (
+                <p className="muted fs13">No technology yet{canEdit ? ': add one below.' : '.'}</p>
               )}
-              {issue ? (
-                <span className="err" role="alert">
-                  {issue}
-                </span>
-              ) : null}
             </fieldset>
           ) : null}
-          {district && canEdit ? (
-            <div className="actions">
-              <span />
-              <button type="button" className="btn" onClick={() => void save()} disabled={busy}>
-                {busy ? 'Saving…' : 'Save'}
-              </button>
-            </div>
+          {centre && canEdit ? (
+            <>
+              <div className="actions">
+                <span />
+                <button type="button" className="btn" onClick={() => void save()} disabled={busy}>
+                  {busy ? 'Saving…' : 'Save'}
+                </button>
+              </div>
+              <form onSubmit={(e) => void add(e)} noValidate style={{ marginTop: 20 }} aria-labelledby="add-tech-title">
+                <h3 id="add-tech-title" style={{ margin: '0 0 8px' }}>
+                  Add technology to {centre.centre}
+                </h3>
+                <div className="grid">
+                  <Field id="tech-name-en" label="Name (English)" error={nameIssue}>
+                    <input
+                      id="tech-name-en"
+                      className="inp"
+                      value={nameEn}
+                      maxLength={150}
+                      onChange={(e) => {
+                        setNameEn(e.target.value);
+                        clearNotes();
+                      }}
+                      aria-invalid={!!nameIssue || undefined}
+                    />
+                  </Field>
+                  <Field id="tech-name-mr" label="Name (Marathi, optional)" required={false}>
+                    <input id="tech-name-mr" className="inp" value={nameMr} maxLength={150} onChange={(e) => setNameMr(e.target.value)} />
+                  </Field>
+                </div>
+                <div className="actions">
+                  <span className="muted fs13">A name already in the Technology master gives the centre that technology.</span>
+                  <button type="submit" className="btn" disabled={busy}>
+                    {busy ? 'Adding…' : 'Add technology'}
+                  </button>
+                </div>
+              </form>
+            </>
           ) : null}
         </>
       ) : null}
@@ -167,15 +228,25 @@ function CentreTechnologiesSection({ version }: { version: number }) {
   );
 }
 
-/* Masters → Technologies: the technologies themselves (masters.edit), and which of them each centre offers (technologies.edit). */
+/*
+ * Masters → Technologies: the Technology master (masters.view / masters.edit: rename, switch off, delete; never added on its
+ * own), and the technologies of each centre (technologies.view / technologies.edit), where technologies are added.
+ */
 export default function TechnologiesPage() {
   const canEdit = useCan('masters.edit', 'technologies.edit');
+  const seesMaster = useCan('masters.view', 'masters.edit');
   const [version, setVersion] = useState(0);
+  const [added, setAdded] = useState(0);
   return (
     <MastersShell>
       {!canEdit ? <ViewOnlyNotice /> : null}
-      <MasterList kind="TECHNOLOGY" title="Technologies" showCode onChanged={() => setVersion((v) => v + 1)} />
-      <CentreTechnologiesSection version={version} />
+      {seesMaster ? (
+        <>
+          <Notice tone="info">A technology is added to a centre: choose the centre under Centre-wise technologies, then Add technology.</Notice>
+          <MasterList key={added} kind="TECHNOLOGY" title="Technologies" showCode canAdd={false} onChanged={() => setVersion((v) => v + 1)} />
+        </>
+      ) : null}
+      <CentreTechnologiesSection version={version} onAdded={() => setAdded((n) => n + 1)} />
     </MastersShell>
   );
 }

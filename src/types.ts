@@ -184,7 +184,7 @@ export interface Options {
   lists?: Record<string, ListItem[]>;
   educational_statuses?: { code: string; name: string; name_mr?: string | null }[];
   technologies?: TechnologyOption[];
-  /* Only centres with a selection; any other centre offers every technology. */
+  /* The technologies each centre offers (centre-wise); a centre left out offers none. */
   centre_technologies?: Record<string, string[]>;
   /* Contact for queries, shown after submitting: set by the EDP admins on /manage/settings; message may hold {email} / {mobile}. */
   support?: { message: string; email: string | null; mobile: string | null };
@@ -797,14 +797,13 @@ export interface MasterOption {
   is_system: boolean;
   in_use: boolean | number;
 }
-/* GET /manage/technologies/districts; all = every active technology (nothing selected). */
+/* GET /manage/technologies/centres: what each of the user's centres offers (none = none); meta.choices = what the user may give. */
 /* The technologies a centre offers (GET /manage/technologies/centres). */
 export interface CentreTechnologies {
   centre_id: string;
   centre: string;
   centre_code: string;
   district: string;
-  all: boolean;
   codes: string[];
 }
 /* GET /manage/documents. */
@@ -914,6 +913,8 @@ export type Permission =
   | 'documents.verify'
   | 'approval.approve'
   | 'approval.return'
+  /* "Final approved candidates: View": without it a final approved student shows as still with the last officer. */
+  | 'final_approved.view'
   | 'followups.view'
   | 'followups.create'
   | 'batches.view'

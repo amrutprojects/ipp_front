@@ -208,11 +208,11 @@ export interface FormModel {
   said: (key: string, message: string) => string;
 }
 
-/* The technologies a student of this centre may choose: the centre's selection, else every active technology. */
+/* The technologies a student of this centre may choose: the centre's own, active ones (centre-wise: none without a centre). */
 function technologyChoices(o: Options, lang: Lang, centreId: string): Choice[] | null {
   const all = listChoices('TECHNOLOGY', o, lang);
-  const codes = centreId ? o.centre_technologies?.[centreId] : undefined;
-  return all && codes?.length ? all.filter((t) => codes.includes(t.value)) : all;
+  const codes = (centreId && o.centre_technologies?.[centreId]) || [];
+  return all && all.filter((t) => codes.includes(t.value));
 }
 
 /* "72.50%", "8.2 / 10". */

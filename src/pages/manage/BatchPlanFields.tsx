@@ -1,11 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { apiAll } from '../../api';
-import { Field } from '../../components/ui';
+import { Field, useOptions } from '../../components/ui';
 import { DELIVERY_MODE_LABEL, type DeliveryMode, type MasterOption, type TechnologyOption } from '../../types';
 import { isPlanDate, planIssues, plusMonths, type BatchPlan } from './batchPlan';
 
-/* The active technologies, for a batch's technology; null = not loaded. */
-export function useTechnologies(wanted: boolean) {
+/*
+ * The technologies a batch at this centre may have, for its technology; null = not loaded. Centre-wise: the active ones the
+ * centre offers, and `keep` (the batch's own) while the batch stays at its centre.
+ */
+export function useTechnologies(wanted: boolean, centreId: string, keep: string | null = null) {
+  const options = useOptions();
   const [technologies, setTechnologies] = useState<TechnologyOption[] | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -30,7 +34,11 @@ export function useTechnologies(wanted: boolean) {
       window.removeEventListener('focus', load);
     };
   }, [wanted]);
-  return { technologies, failed };
+  const offered = (centreId && options?.centre_technologies?.[centreId]) || [];
+  return {
+    technologies: technologies && options ? technologies.filter((t) => offered.includes(t.code) || t.id === keep) : null,
+    failed,
+  };
 }
 
 /* What is wrong with the plan in this form, whose boxes are named `${id}-start` and `${id}-end`. */
@@ -108,7 +116,7 @@ export default function BatchPlanFields({
         id={`${id}-technology`}
         label="Technology"
         error={errors.technology}
-        hint={failed ? 'Could not load the technologies.' : 'From Masters → Technologies (active ones).'}
+        hint={failed ? 'Could not load the technologies.' : "The centre's technologies (Masters → Technologies)."}
       >
         <select
           id={`${id}-technology`}

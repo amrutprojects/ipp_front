@@ -45,11 +45,16 @@ export default function BatchDetailPage() {
   const canRun = useCan('batches.run');
   const canManageChanges = useCan('batch_changes.manage');
   const { centres } = useActiveCentres();
-  const { technologies, failed: technologiesFailed } = useTechnologies(canEdit);
   const [batch, setBatch] = useState<BatchDetail | null>(null);
   const [loadError, setLoadError] = useState('');
   const [name, setName] = useState('');
   const [centreId, setCentreId] = useState('');
+  /* The centre's technologies; the batch's own too while it stays at its centre. */
+  const { technologies, failed: technologiesFailed } = useTechnologies(
+    canEdit,
+    centreId,
+    batch && centreId === batch.centre.id ? (batch.technology?.id ?? null) : null,
+  );
   const [plan, setPlan] = useState(NO_PLAN);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState('');

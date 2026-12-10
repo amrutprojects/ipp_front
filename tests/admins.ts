@@ -12,6 +12,7 @@ export const ALL_PERMISSIONS: Permission[] = [
   'documents.verify',
   'approval.approve',
   'approval.return',
+  'final_approved.view',
   'followups.view',
   'followups.create',
   'batches.view',

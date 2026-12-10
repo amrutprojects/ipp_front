@@ -63,14 +63,14 @@ afterEach(() => {
 });
 
 describe('The notification bell', () => {
-  it('shows the unread count to a user with batches.view', async () => {
-    mockApi(['batches.view'], [note(), note({ id: 'n2' }), note({ id: 'n3', read: true })]);
+  it('shows the unread count to a user with Final approved candidates: View', async () => {
+    mockApi(['batches.view', 'final_approved.view'], [note(), note({ id: 'n2' }), note({ id: 'n3', read: true })]);
     renderHeader();
     expect(await screen.findByRole('button', { name: 'Notifications, 2 unread' })).toHaveTextContent('2');
   });
 
   it('has no count when everything is read', async () => {
-    mockApi(['batches.view'], [note({ read: true })]);
+    mockApi(['batches.view', 'final_approved.view'], [note({ read: true })]);
     renderHeader();
     const bell = await screen.findByRole('button', { name: 'Notifications' });
     expect(bell).toHaveTextContent('');
@@ -78,7 +78,8 @@ describe('The notification bell', () => {
 
   it.each<[string, TestRole]>([
     ['an officer', ['officer.view', 'officer.coep']],
-    ['a user without batches.view', ['students.view', 'activity.view']],
+    ['a user without final_approved.view', ['students.view', 'activity.view']],
+    ['a centre login that sees batches but not the final approval', ['batches.view', 'students.view']],
   ])('is not shown to %s, and nothing is asked', async (_, role) => {
     const calls = mockApi(role, [note()]);
     renderHeader();
@@ -89,7 +90,7 @@ describe('The notification bell', () => {
   });
 
   it('opening a notification marks it read and opens its batch', async () => {
-    const calls = mockApi(['batches.view'], [note(), note({ id: 'n2', batch: { id: 'b2', code: 'IPP-B-0002', name: 'Pune 2' } })]);
+    const calls = mockApi(['batches.view', 'final_approved.view'], [note(), note({ id: 'n2', batch: { id: 'b2', code: 'IPP-B-0002', name: 'Pune 2' } })]);
     renderHeader();
     await userEvent.click(await screen.findByRole('button', { name: 'Notifications, 2 unread' }));
     const panel = screen.getByRole('region', { name: 'Notifications' });
@@ -102,7 +103,7 @@ describe('The notification bell', () => {
   });
 
   it('"Mark all read" marks every one read', async () => {
-    const calls = mockApi(['batches.view'], [note(), note({ id: 'n2' })]);
+    const calls = mockApi(['batches.view', 'final_approved.view'], [note(), note({ id: 'n2' })]);
     renderHeader();
     await userEvent.click(await screen.findByRole('button', { name: 'Notifications, 2 unread' }));
     await userEvent.click(screen.getByRole('button', { name: 'Mark all read' }));
@@ -115,7 +116,7 @@ describe('The notification bell', () => {
   it('asks for the count again every minute', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
-      const calls = mockApi(['batches.view'], [note()]);
+      const calls = mockApi(['batches.view', 'final_approved.view'], [note()]);
       renderHeader();
       await screen.findByRole('button', { name: 'Notifications, 1 unread' });
       const asked = () => calls.filter((c) => c.path === '/manage/notifications').length;

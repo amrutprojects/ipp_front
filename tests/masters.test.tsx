@@ -87,8 +87,8 @@ const inOrder = (a: string, b: string) => {
   return of(a).step - of(b).step || of(a).order - of(b).order;
 };
 const CENTRE_TECH: CentreTechnologies[] = [
-  { centre_id: 'c1', centre: 'Pune Centre', centre_code: 'PUN-01', district: 'Pune', all: true, codes: [] },
-  { centre_id: 'c2', centre: 'Satara Centre', centre_code: 'SAT-01', district: 'Satara', all: false, codes: ['T03', 'T09'] },
+  { centre_id: 'c1', centre: 'Pune Centre', centre_code: 'PUN-01', district: 'Pune', codes: [] },
+  { centre_id: 'c2', centre: 'Satara Centre', centre_code: 'SAT-01', district: 'Satara', codes: ['T03', 'T09'] },
 ];
 const DISTRICTS = [
   { id: 'pune', name: 'Pune', code: 'MH-PUN', state_id: 's1', state: 'Maharashtra', is_active: true, in_use: true },
@@ -99,6 +99,18 @@ interface Opts {
   role?: TestRole;
   /* Answers a write; undefined = done. */
   write?: (method: string, path: string, body: unknown) => Response | undefined;
+  /* The user's centres on the technologies page, and the technologies they may give (left out: every one). */
+  centres?: CentreTechnologies[];
+  choices?: string[];
+}
+/* The technologies of a centre, as the API answers a save (PUT) and an added technology (POST, always T13). */
+function technologyWrite(method: string, path: string, body: unknown): Response | undefined {
+  const [, id, added] = /^\/manage\/technologies\/centres\/([^/]+)(\/technologies)?$/.exec(path) ?? [];
+  const centre = CENTRE_TECH.find((c) => c.centre_id === id);
+  if (!centre) return undefined;
+  if (method === 'PUT') return json(200, { data: { ...centre, codes: (body as { codes: string[] }).codes } });
+  if (method === 'POST' && added) return json(201, { data: { centre: { ...centre, codes: [...centre.codes, 'T13'] }, code: 'T13', new: true } });
+  return undefined;
 }
 function mockApi(opts: Opts = {}) {
   const calls: { method: string; path: string; query: URLSearchParams; body: unknown }[] = [];
@@ -109,14 +121,15 @@ function mockApi(opts: Opts = {}) {
     const body: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
     calls.push({ method, path, query: url.searchParams, body });
     if (path === '/manage/me') return json(200, { data: { id: 'm1', name: 'Program Auditor', email: 'a@example.com', ...access(opts.role ?? 'ADMIN') } });
-    if (method !== 'GET') return opts.write?.(method, path, body) ?? json(method === 'POST' ? 201 : 200, { data: {} });
+    if (method !== 'GET')
+      return opts.write?.(method, path, body) ?? technologyWrite(method, path, body) ?? json(method === 'POST' ? 201 : 200, { data: {} });
     if (path === '/manage/masters') return json(200, { data: KINDS });
     const kind = /^\/manage\/masters\/([^/]+)$/.exec(path)?.[1];
     if (kind) {
       const items = OPTIONS[decodeURIComponent(kind)] ?? [];
       return json(200, { data: items, meta: { page: 1, limit: 25, total: items.length, totalPages: 1 } });
     }
-    if (path === '/manage/technologies/centres') return json(200, { data: CENTRE_TECH });
+    if (path === '/manage/technologies/centres') return json(200, { data: opts.centres ?? CENTRE_TECH, meta: { choices: opts.choices ?? null } });
     if (path === '/manage/documents') return json(200, { data: DOCUMENTS });
     if (path === '/manage/fields') return json(200, { data: FIELDS });
     if (path === '/manage/districts') return json(200, { data: DISTRICTS });
@@ -290,42 +303,61 @@ describe('Masters: dropdown lists', () => {
 });
 
 describe('Masters: technologies', () => {
-  it('sets the technologies of a centre; none ticked is refused, All technologies clears the selection', async () => {
+  it('sets the technologies of a centre (none = none), and the master list adds none on its own', async () => {
     const calls = mockApi();
     renderAt('/manage/masters/technologies');
     expect(await screen.findByRole('region', { name: 'Technologies' })).toBeInTheDocument();
+    expect(screen.getByText(/A technology is added to a centre/)).toBeInTheDocument();
     const section = await screen.findByRole('region', { name: 'Centre-wise technologies' });
     const centre = await within(section).findByLabelText('Centre');
     expect([...(centre as HTMLSelectElement).options].map((o) => o.text)).toEqual([
       'Select centre',
-      'Pune Centre (PUN-01) – All technologies',
-      'Satara Centre (SAT-01) – 2 selected',
+      'Pune Centre (PUN-01) – none',
+      'Satara Centre (SAT-01) – 2 technologies',
     ]);
+    expect(screen.queryByRole('button', { name: '+ Add' })).not.toBeInTheDocument();
 
     await userEvent.selectOptions(centre, 'c2');
-    expect(within(section).getByRole('radio', { name: 'Only the ticked ones' })).toBeChecked();
-    /* An inactive one is shown only while it is still selected. */
-    expect(within(section).getByRole('checkbox', { name: /Old Track \(inactive\)/ })).toBeChecked();
+    /* A switched-off one is shown only while the centre still has it. */
+    expect(within(section).getByRole('checkbox', { name: /Old Track \(switched off: not offered\)/ })).toBeChecked();
     expect(within(section).getByRole('checkbox', { name: /Web Design/ })).toBeChecked();
+    expect(within(section).getByRole('checkbox', { name: /Data Analytics/ })).not.toBeChecked();
     await userEvent.click(within(section).getByRole('checkbox', { name: /Old Track/ }));
     await userEvent.click(within(section).getByRole('checkbox', { name: /Web Design/ }));
-    await userEvent.click(within(section).getByRole('button', { name: 'Save' }));
-    expect(within(section).getByText('Tick at least one technology, or choose All technologies.')).toBeInTheDocument();
-    expect(writes(calls)).toEqual([]);
-
     await userEvent.click(within(section).getByRole('checkbox', { name: /Data Analytics/ }));
     await userEvent.click(within(section).getByRole('button', { name: 'Save' }));
     expect(await within(section).findByText('Technologies of Satara Centre saved.')).toBeInTheDocument();
-    expect(within(section).getByRole('option', { name: 'Satara Centre (SAT-01) – 1 selected' })).toBeInTheDocument();
+    expect(within(section).getByRole('option', { name: 'Satara Centre (SAT-01) – 1 technology' })).toBeInTheDocument();
 
-    await userEvent.click(within(section).getByRole('radio', { name: 'All technologies' }));
-    expect(within(section).queryByRole('checkbox')).not.toBeInTheDocument();
+    await userEvent.click(within(section).getByRole('checkbox', { name: /Data Analytics/ }));
     await userEvent.click(within(section).getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(within(section).getByRole('option', { name: 'Satara Centre (SAT-01) – All technologies' })).toBeInTheDocument());
+    expect(
+      await within(section).findByText('Saved: Satara Centre offers no technology now, so its students cannot choose one.'),
+    ).toBeInTheDocument();
     expect(writes(calls)).toEqual([
       ['PUT', '/manage/technologies/centres/c2', { codes: ['T01'] }],
       ['PUT', '/manage/technologies/centres/c2', { codes: [] }],
     ]);
+  });
+
+  it('adds a technology to the chosen centre, with its Marathi name if given', async () => {
+    const calls = mockApi();
+    renderAt('/manage/masters/technologies');
+    const section = await screen.findByRole('region', { name: 'Centre-wise technologies' });
+    await userEvent.selectOptions(await within(section).findByLabelText('Centre'), 'c2');
+    const add = within(section).getByRole('form', { name: 'Add technology to Satara Centre' });
+    await userEvent.click(within(add).getByRole('button', { name: 'Add technology' }));
+    expect(within(add).getByText('Enter the name of the technology.')).toBeInTheDocument();
+    expect(writes(calls)).toEqual([]);
+    await userEvent.type(within(add).getByLabelText(/^Name \(English\)/), ' Drone Technology ');
+    await userEvent.type(within(add).getByLabelText('Name (Marathi, optional)'), 'ड्रोन');
+    await userEvent.click(within(add).getByRole('button', { name: 'Add technology' }));
+    expect(await within(section).findByText('"Drone Technology" (T13) added: Satara Centre offers it now.')).toBeInTheDocument();
+    expect(within(add).getByLabelText(/^Name \(English\)/)).toHaveValue('');
+    expect(writes(calls)).toEqual([
+      ['POST', '/manage/technologies/centres/c2/technologies', { name_en: 'Drone Technology', name_mr: 'ड्रोन' }],
+    ]);
+    expect(within(section).getByRole('option', { name: 'Satara Centre (SAT-01) – 3 technologies' })).toBeInTheDocument();
   });
 
   it('a technology added or renamed is offered for the centres at once', async () => {
@@ -342,18 +374,37 @@ describe('Masters: technologies', () => {
 });
 
 describe('Masters: technologies by permission', () => {
-  it('technologies.edit alone: the centre-wise technologies are saved, the master list is read-only', async () => {
+  it('technologies.edit alone: the centre-wise technologies are saved, the master list is not shown', async () => {
     const calls = mockApi({ role: ['technologies.view', 'technologies.edit'] });
     renderAt('/manage/masters/technologies');
     const section = await screen.findByRole('region', { name: 'Centre-wise technologies' });
-    expect(await screen.findByText('Data Analytics')).toBeInTheDocument();
+    expect(await within(section).findByLabelText('Centre')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Technologies' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^(Add|Edit|Delete) / })).not.toBeInTheDocument();
     /* Only the technologies in the masters' links. */
     expect(within(screen.getByRole('navigation', { name: 'Masters' })).getAllByRole('link').map((a) => a.textContent)).toEqual(['Technologies']);
     await userEvent.selectOptions(await within(section).findByLabelText('Centre'), 'c1');
     await userEvent.click(within(section).getByRole('button', { name: 'Save' }));
-    expect(await within(section).findByText('Technologies of Pune Centre saved.')).toBeInTheDocument();
+    expect(await within(section).findByText(/Saved: Pune Centre offers no technology now/)).toBeInTheDocument();
     expect(writes(calls)).toEqual([['PUT', '/manage/technologies/centres/c1', { codes: [] }]]);
+  });
+
+  it("an auditor: their one centre is shown at once, with only their centres' technologies to tick", async () => {
+    const calls = mockApi({ role: ['technologies.view', 'technologies.edit'], centres: [CENTRE_TECH[1]!], choices: ['T03', 'T09'] });
+    renderAt('/manage/masters/technologies');
+    const section = await screen.findByRole('region', { name: 'Centre-wise technologies' });
+    await waitFor(() => expect(within(section).getByLabelText('Centre')).toHaveValue('c2'));
+    expect(within(section).getAllByRole('checkbox').map((c) => c.closest('label')?.textContent)).toEqual([
+      'T03 Web Design',
+      'T09 Old Track (switched off: not offered)',
+    ]);
+    await userEvent.type(within(section).getByLabelText(/^Name \(English\)/), 'Robotics');
+    await userEvent.click(within(section).getByRole('button', { name: 'Add technology' }));
+    expect(await within(section).findByText('"Robotics" (T13) added: Satara Centre offers it now.')).toBeInTheDocument();
+    expect(writes(calls)).toEqual([['POST', '/manage/technologies/centres/c2/technologies', { name_en: 'Robotics' }]]);
+    /* The Technology master is asked again, so the new one is in the list to tick. */
+    const post = calls.findIndex((c) => c.method === 'POST');
+    expect(calls.slice(post).some((c) => c.method === 'GET' && c.path === '/manage/masters/TECHNOLOGY')).toBe(true);
   });
 
   it('masters.edit alone: the master list is edited, the centre-wise technologies are only seen', async () => {
@@ -364,6 +415,7 @@ describe('Masters: technologies by permission', () => {
     await userEvent.selectOptions(await within(section).findByLabelText('Centre'), 'c2');
     expect(within(section).getByRole('checkbox', { name: /Web Design/ })).toBeDisabled();
     expect(within(section).queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
+    expect(within(section).queryByRole('button', { name: 'Add technology' })).not.toBeInTheDocument();
   });
 });
 

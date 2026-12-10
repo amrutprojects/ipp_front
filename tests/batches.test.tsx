@@ -125,6 +125,8 @@ interface Opts {
   pages?: Applicant[][];
   exportXlsx?: () => Response;
 }
+/* Technologies are centre-wise (GET /edp/options → centre_technologies): every test centre offers these. */
+const CENTRE_TECHNOLOGIES = Object.fromEntries(['c1', 'c2', 'c3', 'c9'].map((c) => [c, ['T01', 'T02', 'T03', 'T04', 'T05', 'T06']]));
 function mockApi(opts: Opts = {}) {
   const calls: { method: string; url: string; body?: unknown }[] = [];
   const pages = opts.pages ?? PAGES;
@@ -167,6 +169,7 @@ function mockApi(opts: Opts = {}) {
         ],
         meta: { page: 1, limit: 100, total: 2, totalPages: 1 },
       });
+    if (url.endsWith('/edp/options')) return json(200, { data: { centre_technologies: CENTRE_TECHNOLOGIES } });
     if (url.includes('/manage/masters/TECHNOLOGY?')) return json(200, { data: [{ id: 'tech1', code: 'T01', name_en: 'Data Analytics', is_active: true }], meta: { page: 1, totalPages: 1 } });
     if (url.includes('/manage/applicants?')) {
       const page = Number(new URL(url, 'http://x').searchParams.get('page'));

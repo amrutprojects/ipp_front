@@ -22,7 +22,8 @@ export interface DashboardFigures {
   technologies: Group[];
   centres: Group[];
   documents: Checks;
-  final: Checks;
+  /* null = the user does not see final approval ("Final approved candidates: View"). */
+  final: Checks | null;
 }
 
 const fmt = (n: number) => n.toLocaleString('en-IN');
@@ -151,10 +152,12 @@ export default function DashboardPage() {
                   <span>{s.label}</span>
                 </Link>
               ))}
-              <Link className="stat dash-link" to={listWith('application_stage', 'APPROVED')}>
-                <b>{fmt(summary.approvals?.APPROVED ?? 0)}</b>
-                <span>Final Approved Students</span>
-              </Link>
+              {figures.final ? (
+                <Link className="stat dash-link" to={listWith('application_stage', 'APPROVED')}>
+                  <b>{fmt(summary.approvals?.APPROVED ?? 0)}</b>
+                  <span>Final Approved Students</span>
+                </Link>
+              ) : null}
             </nav>
             <div className="dash-groups">
               <Breakdown title="District" rows={groupRows(figures.districts, 'district_id')} total={summary.total} />
@@ -167,11 +170,13 @@ export default function DashboardPage() {
                 rows={checkRows(figures.documents, 'documents', 'Approved (verified)', 'Not approved')}
                 total={summary.total}
               />
-              <Breakdown
-                title="Final verification"
-                rows={checkRows(figures.final, 'final', 'Verified', 'Not verified')}
-                total={summary.total}
-              />
+              {figures.final ? (
+                <Breakdown
+                  title="Final verification"
+                  rows={checkRows(figures.final, 'final', 'Verified', 'Not verified')}
+                  total={summary.total}
+                />
+              ) : null}
             </div>
           </>
         )}

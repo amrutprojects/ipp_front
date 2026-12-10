@@ -67,6 +67,8 @@ export default function ManagePage() {
   const canDelete = useCan('students.delete');
   /* Follow-ups need their view permission (the API refuses their history and statuses without it), e.g. not a centre login. */
   const canSeeFollowUps = useCan('followups.view');
+  /* Final approval only with "Final approved candidates: View": its tile and filter too. */
+  const canSeeFinal = useCan('final_approved.view');
   const canFollowUp = useCan('followups.create') && canSeeFollowUps;
   /* Fill a new form (at the centre): New student, and Continue form for a form not submitted yet. */
   const canFill = useCan('students.create');
@@ -371,18 +373,21 @@ export default function ManagePage() {
                 <span>{s.label}</span>
               </button>
             ))}
-            {/* Finally approved (Head Office in Sarthi, or the Super Admin): next to Form submitted, it shows only those. */}
-            <button
-              className={stage === 'APPROVED' ? 'stat on' : 'stat'}
-              onClick={() => changeFilters({ stage: 'APPROVED' })}
-              aria-pressed={stage === 'APPROVED'}
-            >
-              <b>{summary.approvals?.APPROVED ?? 0}</b>
-              <span>Final Approved Students</span>
-            </button>
+            {/* Finally approved (Head Office, or the Super Admin): next to Form submitted, it shows only those. */}
+            {canSeeFinal ? (
+              <button
+                className={stage === 'APPROVED' ? 'stat on' : 'stat'}
+                onClick={() => changeFilters({ stage: 'APPROVED' })}
+                aria-pressed={stage === 'APPROVED'}
+              >
+                <b>{summary.approvals?.APPROVED ?? 0}</b>
+                <span>Final Approved Students</span>
+              </button>
+            ) : null}
           </div>
         ) : null}
         <StudentFilters
+          showFinal={canSeeFinal}
           value={filters}
           options={options}
           failed={optionsFailed}

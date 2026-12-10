@@ -131,7 +131,10 @@ export default function StudentFilters({
   summary,
   onChange,
   onClear,
+  showFinal = true,
 }: {
+  /* The "Final verification" filter: only for those who see final approval. */
+  showFinal?: boolean;
   value: ListFilters;
   /* null = not loaded (yet); `failed` = they could not be. */
   options: ListFilterOptions | null;
@@ -193,13 +196,15 @@ export default function StudentFilters({
           options={VERIFIED}
           onChange={(v) => onChange({ documents: v as ListFilters['documents'] })}
         />
-        <Choice
-          label="Final verification"
-          all="All"
-          value={value.final}
-          options={VERIFIED}
-          onChange={(v) => onChange({ final: v as ListFilters['final'] })}
-        />
+        {showFinal ? (
+          <Choice
+            label="Final verification"
+            all="All"
+            value={value.final}
+            options={VERIFIED}
+            onChange={(v) => onChange({ final: v as ListFilters['final'] })}
+          />
+        ) : null}
         <label title="Students whose account was created on or after this day">
           Start date (account created)
           <input

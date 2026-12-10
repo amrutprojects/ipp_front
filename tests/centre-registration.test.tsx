@@ -358,19 +358,26 @@ describe('Student portal while self-registration is closed', () => {
     expect(screen.getByText('नोंदणीसाठी कृपया आपल्या केंद्राला भेट द्या.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Create account' })).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/^Password/)).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Login/ })).toHaveAttribute('href', '/login');
+    /* Students do not log in either: no link to the login page. */
+    expect(screen.queryByRole('link', { name: /Login/ })).not.toBeInTheDocument();
     expect(calls.some((c) => c.url.endsWith('/auth/register'))).toBe(false);
   });
 
-  it('the login page has no Create account link, and says to register at the centre', async () => {
-    mockApi({ options: { registration_open: false } });
-    await renderAt('/login');
-    expect(await screen.findByText('New to the programme? Please visit your centre to register.')).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Create an account' })).not.toBeInTheDocument();
-    /* Login and Forgot password stay. */
-    expect(screen.getByRole('button', { name: 'Login' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Forgot password?' })).toBeInTheDocument();
-  });
+  it.each(['/login', '/forgot-password', '/reset-password?token=abc'])(
+    '%s says, in Marathi and English, that students do not log in: the centre fills and follows the form',
+    async (path) => {
+      const calls = mockApi({ options: { registration_open: false } });
+      await renderAt(path);
+      expect(await screen.findByText('Student login is closed')).toBeInTheDocument();
+      expect(screen.getByText('विद्यार्थी लॉगिन बंद आहे')).toBeInTheDocument();
+      expect(screen.getByText('For anything about your form, please contact your centre.')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Login' })).not.toBeInTheDocument();
+      expect(screen.queryByLabelText(/^Password/)).not.toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: 'Forgot password?' })).not.toBeInTheDocument();
+      /* Nothing is sent (the reset page may ask about its link while the page loads: the API refuses that too). */
+      expect(calls.some((c) => c.method === 'POST' && c.url.includes('/auth/') && !c.url.endsWith('/check'))).toBe(false);
+    },
+  );
 
   it('open, the login page links to Register; a sign-up refused as closed shows the message', async () => {
     mockApi({ options: { registration_open: true }, register: () => json(403, { message: 'Registration is closed', error: { code: 'REGISTRATION_CLOSED' } }) });

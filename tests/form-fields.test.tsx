@@ -97,8 +97,8 @@ const OPTIONS: Options = {
     { code: 'T03', name: 'Web Design' },
     { code: 'T05', name: 'Cyber Security' },
   ],
-  /* The Satara centre offers two; the Pune centre everything. */
-  centre_technologies: { cen2: ['T03', 'T05'] },
+  /* Centre-wise: the Satara centre offers two, the Pune centre all three. */
+  centre_technologies: { cen1: ['T01', 'T03', 'T05'], cen2: ['T03', 'T05'] },
 };
 const FORM = {
   first_name: 'Kavya',
@@ -468,12 +468,13 @@ describe('No field is fixed', () => {
 });
 
 describe('Technologies of the centre', () => {
-  it('a centre with a selection offers only that, any other every technology', () => {
+  it('a centre offers only its own technologies; one left out, or no centre, offers none', () => {
     const model = buildModel(OPTIONS, 'en');
     const names = (centre: string) => model.choices('technology', { centre_id: centre } as Form)!.map((c) => c.label);
     expect(names('cen2')).toEqual(['Web Design', 'Cyber Security']);
     expect(names('cen1')).toEqual(['Data Analytics', 'Web Design', 'Cyber Security']);
-    expect(names('')).toEqual(['Data Analytics', 'Web Design', 'Cyber Security']);
+    expect(names('cen9')).toEqual([]);
+    expect(names('')).toEqual([]);
     /* The district no longer decides. */
     expect(model.choices('technology', { district_id: 'satara', centre_id: 'cen1' } as Form)!.map((c) => c.label)).toEqual([
       'Data Analytics',
@@ -662,7 +663,8 @@ describe('An API that does not send the fields', () => {
       { value: 'Female', label: 'Female' },
     ]);
     expect(model.choices('cgpa_scale', FORM)).toEqual([{ value: '10', label: 'Out of 10' }]);
-    expect(model.choices('technology', FORM)).toEqual([{ value: 'T01', label: 'Data Analytics' }]);
+    /* Centre-wise: without the centres' technologies, none is offered. */
+    expect(model.choices('technology', FORM)).toEqual([]);
 
     const withStatus = buildModel({ ...plain, educational_statuses: [{ code: 'COMPLETED', name: 'Completed', name_mr: 'पूर्ण' }] }, 'mr');
     expect(withStatus.label('educational_status')).toBe('Educational Status');

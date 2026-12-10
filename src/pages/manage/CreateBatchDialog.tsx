@@ -68,10 +68,10 @@ export default function CreateBatchDialog({
   onDone: (message: string) => void;
 }) {
   const { centres, error: centresError } = useActiveCentres();
-  const { technologies, failed: technologiesFailed } = useTechnologies(true);
   const [name, setName] = useState('');
-  /* The students' centre: a batch is made at it (centres decide their own batches). */
+  /* The students' centre: a batch is made at it (centres decide their own batches), with one of its technologies. */
   const centreId = students.find((s) => s.centre_id)?.centre_id ?? '';
+  const { technologies, failed: technologiesFailed } = useTechnologies(true, centreId);
   const [plan, setPlan] = useState(NO_PLAN);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState('');

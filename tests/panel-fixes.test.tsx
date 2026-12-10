@@ -96,6 +96,38 @@ describe('The panel list', () => {
     await waitFor(() => expect(lists[lists.length - 1]).toMatch(/application_stage=APPROVED/));
     expect(finalCard).toHaveAttribute('aria-pressed', 'true');
   });
+
+  it('without "Final approved candidates: View": no Final Approved Students card and no Final verification filter', async () => {
+    localStorage.setItem('edp.manage.token', 'manage-token');
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/manage/me'))
+        return json(200, { data: { id: 'm2', name: 'Centre', email: 'centre@example.com', ...access(['students.view', 'batches.view']) } });
+      if (url.endsWith('/manage/summary'))
+        return json(200, {
+          data: {
+            total: 2,
+            counts: { SUBMITTED: 2 },
+            stages: [{ code: 'SUBMITTED', label: 'Form submitted', count: 2 }],
+            follow_ups: { NONE: 2 },
+            approvals: { AWAITING: 1, HEAD_OFFICE: 1 },
+          },
+        });
+      if (url.endsWith('/manage/filters')) return json(200, { data: { districts: [], categories: [], centres: [], stages: [] } });
+      if (url.includes('/manage/applicants?'))
+        return json(200, { data: [row('a1', 'Asha Open')], meta: { page: 1, limit: 25, total: 1, totalPages: 1 } });
+      return json(200, { data: [] });
+    });
+    render(
+      <MemoryRouter initialEntries={['/manage']}>
+        <App />
+      </MemoryRouter>,
+    );
+    const cards = await screen.findByRole('group', { name: 'Filter by stage' });
+    expect(within(cards).getAllByRole('button').map((b) => b.textContent)).toEqual(['2All students', '2Form submitted']);
+    expect(screen.getByRole('group', { name: 'Filters' })).not.toHaveTextContent('Final verification');
+    expect(screen.queryByRole('button', { name: /Notifications/ })).not.toBeInTheDocument();
+  });
 });
 
 describe("The student's portal", () => {

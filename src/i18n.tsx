@@ -88,6 +88,11 @@ export function serverMessage(T: Pick, f: Failure): string {
         'हा खाते तयार करताना निवडलेला पासवर्ड नाही. तोच पासवर्ड टाका किंवा खाते पुन्हा तयार करा.',
         'This is not the password chosen when the account was created. Enter that password, or create the account again.',
       );
+    case 'LOGIN_CLOSED':
+      return T(
+        'विद्यार्थी लॉगिन बंद आहे. आपला फॉर्म आपले केंद्र भरते; कृपया आपल्या केंद्राशी संपर्क साधा.',
+        'Students no longer log in online: your centre fills in your form. Please contact your centre.',
+      );
     case 'EMAIL_NOT_REGISTERED':
       return T('हा ईमेल आयडी नोंदणीकृत नाही. कृपया आपला ईमेल आयडी तपासा.', 'This email ID is not registered. Kindly check your email ID.');
     case 'RESET_TOO_SOON':

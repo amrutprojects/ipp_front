@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import ApplicationPage from './pages/ApplicationPage';
 import DocumentViewPage from './pages/DocumentViewPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
+import { StudentLoginGate } from './components/RegistrationClosed';
 import LoginPage from './pages/LoginPage';
 import ApplicantDetailPage from './pages/manage/ApplicantDetailPage';
 import BatchDetailPage from './pages/manage/BatchDetailPage';
@@ -56,11 +57,32 @@ export default function App() {
       <SessionProvider>
         <Routes>
           <Route path="/" element={<Navigate to="/login" replace />} />
-          <Route path="/login" element={<LoginPage />} />
+          <Route
+            path="/login"
+            element={
+              <StudentLoginGate>
+                <LoginPage />
+              </StudentLoginGate>
+            }
+          />
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/verify" element={<VerifyPage />} />
-          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-          <Route path="/reset-password" element={<ResetPasswordPage />} />
+          <Route
+            path="/forgot-password"
+            element={
+              <StudentLoginGate>
+                <ForgotPasswordPage />
+              </StudentLoginGate>
+            }
+          />
+          <Route
+            path="/reset-password"
+            element={
+              <StudentLoginGate>
+                <ResetPasswordPage />
+              </StudentLoginGate>
+            }
+          />
           <Route path="/document/:token" element={<DocumentViewPage />} />
           <Route
             path="/application"

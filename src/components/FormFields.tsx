@@ -64,11 +64,11 @@ export function useFormRules({
       case 'technology':
         setWarning('');
         break;
-      /* The technologies offered are the centre's. */
+      /* The technologies offered are the centre's (centre-wise); without a centre the technology waits for one. */
       case 'centre_id': {
         setWarning('');
         const offered = model.choices('technology', { ...form, centre_id: value });
-        if (form.technology && offered && !offered.some((t) => t.value === form.technology)) {
+        if (value && form.technology && offered && !offered.some((t) => t.value === form.technology)) {
           clear('technology');
           setWarning(
             T(

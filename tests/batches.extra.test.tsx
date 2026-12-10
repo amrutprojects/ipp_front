@@ -124,6 +124,8 @@ interface Opts {
   batches?: Batch[];
   detail?: BatchDetail;
 }
+/* Technologies are centre-wise (GET /edp/options → centre_technologies): every test centre offers these. */
+const CENTRE_TECHNOLOGIES = Object.fromEntries(['c1', 'c2', 'c3', 'c9'].map((c) => [c, ['T01', 'T02', 'T03', 'T04', 'T05', 'T06']]));
 function mockApi(opts: Opts = {}) {
   const calls: { method: string; path: string; query: URLSearchParams; body?: unknown }[] = [];
   const students = opts.students ?? STUDENTS;
@@ -149,6 +151,7 @@ function mockApi(opts: Opts = {}) {
         data: active(url).slice((page - 1) * 100, page * 100),
         meta: { page, limit: 100, total: active(url).length, totalPages: Math.max(1, Math.ceil(active(url).length / 100)) },
       });
+    if (path === '/options') return json(200, { data: { centre_technologies: CENTRE_TECHNOLOGIES } });
     if (path === '/manage/masters/TECHNOLOGY')
       return opts.technologies?.(page) ?? json(200, { data: TECHNOLOGIES, meta: { page, limit: 100, total: TECHNOLOGIES.length, totalPages: 1 } });
     if (path === '/manage/applicants') return json(200, { data: students, meta: { page: 1, limit: 25, total: students.length, totalPages: 1 } });

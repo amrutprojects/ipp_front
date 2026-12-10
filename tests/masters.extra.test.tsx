@@ -193,7 +193,6 @@ describe('Masters: technologies and limits', () => {
 
   it.each([
     ['/manage/masters/lists/CASTE', '+ Add', /^Name \(/, '150', 2],
-    ['/manage/masters/technologies', '+ Add', /^Name \(/, '150', 2],
     ['/manage/masters/documents', '+ Add document', /^Name \(/, '150', 2],
     ['/manage/masters/districts', '+ Add district', /^Name/, '100', 1],
   ])('names on %s are limited to what the API accepts', async (path, add, label, limit, count) => {

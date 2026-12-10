@@ -25,7 +25,8 @@ const LIMIT = 20;
  * minute, and a list of the latest notifications. Opening one marks it read and opens its batch; "Mark all read" marks all.
  */
 export default function NotificationBell() {
-  const allowed = useCan('batches.view');
+  /* The bell tells only of final approvals: for those who may see them. */
+  const allowed = useCan('final_approved.view');
   if (!allowed) return null;
   return <Bell />;
 }

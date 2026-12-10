@@ -117,6 +117,15 @@ describe('Auditor dashboard (/manage/dashboard)', () => {
     ]);
   });
 
+  it('without "Final approved candidates: View" (final: null) shows no final approved tile and no Final verification', async () => {
+    mockApi(() => json(200, { data: { ...FIGURES, final: null } }));
+    renderPage();
+    const stages = await screen.findByRole('navigation', { name: 'Students by stage' });
+    await screen.findByRole('region', { name: 'Documents' });
+    expect(within(stages).queryByRole('link', { name: /Final Approved Students/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Final verification' })).not.toBeInTheDocument();
+  });
+
   it('shows the students by District, Category, Technology, Centre, Stage of application, Documents and Final verification', async () => {
     mockApi();
     renderPage();

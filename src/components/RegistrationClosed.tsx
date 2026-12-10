@@ -1,12 +1,14 @@
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useLang } from '../i18n';
+import { AuthLayout } from './AuthLayout';
 import { useOptions } from './ui';
 
 /*
  * Student self-registration (Super Admin → Settings → Student self-registration; GET /edp/options → registration_open). While it
- * is closed, students register at their centre, where the centre's staff fill in the form with them; logging in, a forgotten
- * password and the forms of accounts made earlier keep working. Registration is done at the centres: it counts as open only
- * when the API says so, so no "Register" link shows while the options load.
+ * is closed, students register at their centre, where the centre's staff fill in the form with them and follow it up, and
+ * students do not log in either (no login, no forgotten password: StudentLoginGate). Registration is done at the centres: it
+ * counts as open only when the API says so, so no "Register" link shows while the options load.
  */
 export function useRegistrationOpen(): boolean {
   const options = useOptions();
@@ -35,14 +37,44 @@ export function RegistrationClosedMessage() {
           fill in your form with you. Please bring your original documents.
         </p>
       </div>
-      <p className="center fs13 mt16" style={{ marginBottom: 0 }}>
-        <span lang="mr">आधीच खाते आहे?</span> / <span lang="en">Already have an account?</span>{' '}
-        <Link to="/login">
-          <span lang="mr">लॉगिन करा</span> / <span lang="en">Login</span>
-        </Link>
-      </p>
     </section>
   );
+}
+
+/* The error code of a student login (and of a session) while self-registration is closed. */
+export const LOGIN_CLOSED = 'LOGIN_CLOSED';
+
+/* What the login and password pages show while self-registration is closed: in Marathi and in English at once. */
+export function LoginClosedMessage() {
+  return (
+    <section aria-labelledby="login-closed-title">
+      <h1 id="login-closed-title">
+        <span lang="mr">विद्यार्थी लॉगिन बंद आहे</span>
+        <br />
+        <span lang="en">Student login is closed</span>
+      </h1>
+      <div className="notice info" role="status">
+        <p lang="mr" style={{ marginTop: 0 }}>
+          आपला फॉर्म आपले केंद्र भरते आणि त्याचा पाठपुरावा करते. <b>आपल्या फॉर्मबद्दल माहितीसाठी कृपया आपल्या केंद्राशी संपर्क साधा.</b>
+        </p>
+        <p lang="en" style={{ marginBottom: 0 }}>
+          Your centre fills in your form and follows it up. <b>For anything about your form, please contact your centre.</b>
+        </p>
+      </div>
+    </section>
+  );
+}
+
+/* The login and password pages: shown only while self-registration is open (or not known yet). */
+export function StudentLoginGate({ children }: { children: ReactNode }) {
+  const options = useOptions();
+  if (options?.registration_open === false)
+    return (
+      <AuthLayout wide>
+        <LoginClosedMessage />
+      </AuthLayout>
+    );
+  return <>{children}</>;
 }
 
 /*

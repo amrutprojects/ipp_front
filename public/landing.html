@@ -1341,8 +1341,11 @@ html:not(.js) .page-loader{display:none}
   function normalise(d) {
     var logo = isObj(d.logo) && /^\/[\w/-]+$/.test(String(d.logo.path)) && API ? API + d.logo.path + '?v=' + encodeURIComponent(String(d.logo.version || '')) : '';
     var content = merge(DEFAULT_CONTENT, isObj(d.content) ? d.content : {});
-    /* Students register at their centre: no "Register" button anywhere unless the API says self-registration is open. */
-    if (d.registration_open !== true) content.links = Object.assign({}, content.links, { register_url: '' });
+    /*
+     * Students register at their centre, which fills in and follows up their form: unless the API says self-registration is
+     * open, no "Register" and no "Login" button anywhere (students do not log in while it is closed).
+     */
+    if (d.registration_open !== true) content.links = Object.assign({}, content.links, { register_url: '', login_url: '' });
     return {
       content: content,
       courses: list(d.courses).filter(function (c) { return isObj(c) && c.title && c.is_active !== false; }),

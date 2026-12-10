@@ -28,6 +28,8 @@ const OPTIONS: Options = {
     { id: 'cen2', code: 'NSK-01', name: 'Nashik Centre', district_name: 'Nashik' },
     { id: 'cen3', code: 'SAT-01', name: 'Satara Centre', district_name: 'Satara' },
   ],
+  /* Technologies are centre-wise: these centres offer both. */
+  centre_technologies: { cen1: ['T03', 'T05'], cen2: ['T03', 'T05'], cen3: ['T03', 'T05'] },
   grading_types: [
     { code: 'PERCENTAGE', name: 'Percentage' },
     { code: 'CGPA', name: 'CGPA' },
@@ -430,7 +432,7 @@ describe('Step 2: center and technology', () => {
   const techSelect = () => screen.getByLabelText(/^Technology/) as HTMLSelectElement;
   const techNames = () => [...techSelect().options].filter((o) => o.value).map((o) => o.text);
 
-  it('the technology is chosen independently of the center', async () => {
+  it('a centre that offers the technology keeps it', async () => {
     const calls = mockApi(step2());
     renderPage();
     await screen.findByRole('heading', { name: 'Step 2 of 3 – Main Form' });
@@ -455,11 +457,14 @@ describe('Step 2: center and technology', () => {
     expect(techSelect().value).toBe('');
   });
 
-  it('on resume, clears a saved center that is no longer active, and keeps the technology', async () => {
+  it('on resume, clears a saved center that is no longer active; the technology waits for a centre that offers it', async () => {
     mockApi(step2({ centre_id: 'gone' }));
     renderPage();
     expect(await screen.findByText(/center you chose earlier is no longer available/)).toBeInTheDocument();
     expect(screen.getByLabelText(/^Center Name/)).toHaveValue('');
+    /* Without a centre no technology is offered. */
+    expect(techNames()).toEqual([]);
+    await userEvent.selectOptions(screen.getByLabelText(/^Center Name/), 'cen1');
     expect(techSelect().value).toBe('T03');
   });
 
