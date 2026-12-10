@@ -6,7 +6,7 @@ import { useManage } from '../../session';
 import type { ManageUser, Role } from '../../types';
 import { passwordIssue } from '../../validation';
 import { ManageShell } from './ManageLayout';
-import { ConfirmDelete, DetailsDialog, FormDialog, RowActions, whenText } from './masters/shared';
+import { ConfirmDelete, DetailsDialog, FormDialog, RowActions } from './masters/shared';
 
 /* Reset password: the Super Admin sets a new one; the user is signed out everywhere. PUT /manage/users/:id/password. */
 function ResetPasswordDialog({ user, onClose, onSaved }: { user: ManageUser; onClose: () => void; onSaved: () => void }) {
@@ -268,9 +268,6 @@ export default function UsersPage() {
               viewing.permissions.map((p) => `${p.allowed ? '+' : '−'} ${p.permission}`).join(', ') || 'As the role',
             ],
             ['Status', viewing.is_active ? 'Active: can sign in' : 'Inactive: cannot sign in'],
-            ['Last login', whenText(viewing.last_login_at)],
-            ['Created', whenText(viewing.created_at)],
-            ['Last changed', whenText(viewing.updated_at)],
           ]}
           onClose={() => setViewing(null)}
         />

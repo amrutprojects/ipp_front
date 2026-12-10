@@ -6,7 +6,7 @@ import { StepFields, useFocusWrong, useFormRules } from '../components/FormField
 import { HelpButton } from '../components/HelpButton';
 import { SupportMessage } from '../components/SupportMessage';
 import { WelcomeDialog } from '../components/WelcomeDialog';
-import { DocumentsReady, fmtDate, Footer, Header, Modal, Notice, useOptions } from '../components/ui';
+import { DocumentsReady, Footer, Header, Modal, Notice, useOptions } from '../components/ui';
 import { buildModel, fallbackView, viewRows, type FormModel } from '../form';
 import { docName, useLang, type Lang, type Pick } from '../i18n';
 import { useStudent } from '../session';
@@ -786,7 +786,7 @@ function SubmittedView({ app, options, centreId }: { app: Application; options: 
         <div>
           <h2>Your registration</h2>
           <p className="sub" style={{ margin: 0 }}>
-            Submitted on {fmtDate(app.submitted_at)}. The submission is final; the form cannot be changed.
+            The form is submitted. The submission is final; the form cannot be changed.
           </p>
         </div>
         {reg ? (
@@ -802,10 +802,6 @@ function SubmittedView({ app, options, centreId }: { app: Application; options: 
             <div>
               <dt>Status</dt>
               <dd>{STATUS_LABEL[reg.status] ?? reg.status}</dd>
-            </div>
-            <div>
-              <dt>Submitted on</dt>
-              <dd>{fmtDate(app.submitted_at)}</dd>
             </div>
           </dl>
         ) : (
@@ -829,7 +825,6 @@ function SubmittedView({ app, options, centreId }: { app: Application; options: 
                   <tr>
                     <th>Document</th>
                     <th>File</th>
-                    <th>Uploaded</th>
                     {anyVerified ? <th>Verification</th> : null}
                   </tr>
                 </thead>
@@ -845,7 +840,6 @@ function SubmittedView({ app, options, centreId }: { app: Application; options: 
                           {f.original_name}
                         </button>
                       </td>
-                      <td className="nowrap">{fmtDate(f.uploaded_at, false)}</td>
                       {/* Only a verified document is marked; nothing is shown while no verification has happened. */}
                       {anyVerified ? <td>{f.verified ? <span className="badge SUBMITTED">Verified</span> : null}</td> : null}
                     </tr>

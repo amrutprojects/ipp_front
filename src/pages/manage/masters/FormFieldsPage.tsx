@@ -8,7 +8,7 @@ import type { FieldType, MasterField } from '../../../types';
 import { MastersShell } from '../ManageLayout';
 import { checksText } from './fieldChecks';
 import MasterList from './MasterList';
-import { ConfirmDelete, DetailsDialog, FormDialog, messageOf, orderIssue, RowActions, StatusBadge, ViewOnlyNotice, whenText } from './shared';
+import { ConfirmDelete, DetailsDialog, FormDialog, messageOf, orderIssue, RowActions, StatusBadge, ViewOnlyNotice } from './shared';
 import ValidationSection, { useValidation, type OtherField } from './ValidationSection';
 
 const TYPES: [group: string, types: [FieldType, string][]][] = [
@@ -557,7 +557,6 @@ export default function FormFieldsPage() {
                   <th>Label (English)</th>
                   <th>Step</th>
                   <th>Type</th>
-                  <th>Deleted on</th>
                   <th>Actions</th>
                 </tr>
               </thead>
@@ -570,7 +569,6 @@ export default function FormFieldsPage() {
                     </td>
                     <td>{STEP_TITLE[f.step] ?? f.step}</td>
                     <td>{typeName(f.type)}</td>
-                    <td>{whenText(f.deleted_at) || '—'}</td>
                     <td>
                       <RowActions name={f.label_en} canEdit={canEdit} onView={() => setViewing(f)}>
                         {canEdit ? (
@@ -604,9 +602,6 @@ export default function FormFieldsPage() {
             ['Help (Marathi)', viewing.help_mr],
             ['Checks', checksText(viewing.validation, labelOf) || 'None: only its type is checked'],
             ['Custom checks', (viewing.validation?.custom ?? []).map((c) => c.message_en).join('; ')],
-            ['Added on', whenText(viewing.created_at)],
-            ['Last changed', whenText(viewing.updated_at)],
-            ...(viewing.deleted_at ? ([['Deleted on', whenText(viewing.deleted_at)]] as const) : []),
           ]}
           onClose={() => setViewing(null)}
         />

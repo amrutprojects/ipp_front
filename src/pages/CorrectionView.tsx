@@ -2,7 +2,7 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { api, ApiError, openFile } from '../api';
 import { DocumentField } from '../components/DocumentField';
 import { StepFields, useFocusWrong, useFormRules } from '../components/FormFields';
-import { fmtDate, Notice } from '../components/ui';
+import { Notice } from '../components/ui';
 import { buildModel } from '../form';
 import { docName, useLang } from '../i18n';
 import type { Returned } from '../returns';
@@ -155,7 +155,7 @@ export default function CorrectionView({
       <section className="card" aria-labelledby="correction-title">
         <h2 id="correction-title">{T('आपला अर्ज दुरुस्तीसाठी परत पाठवला आहे', 'Your form was sent back for correction')}</h2>
         <Notice tone="warn">
-          <b>{T('ऑडिटरने दिलेले कारण', 'Reason from the Auditor')}</b> ({fmtDate(returned.at)}):
+          <b>{T('ऑडिटरने दिलेले कारण', 'Reason from the Auditor')}</b>:
           <br />
           <span style={{ whiteSpace: 'pre-line' }}>{returned.reason}</span>
         </Notice>
