@@ -89,14 +89,15 @@ export const CMS_TABS: CmsTab[] = [
   {
     key: 'header',
     label: 'Header & menu',
-    intro: 'The buttons in the header and the menu items. A menu item is hidden while its section is hidden.',
+    intro:
+      'The buttons in the header and the menu items. A menu item is hidden while its section is hidden. Students do not register or log in on the website, so a button set to the registration or login page is not shown.',
     defs: [
       {
         kind: 'part',
         key: 'header',
         fields: [
-          { kind: 'cta', key: 'register', label: 'Register button' },
-          { kind: 'cta', key: 'login', label: 'Login button' },
+          { kind: 'cta', key: 'register', label: 'First header button' },
+          { kind: 'cta', key: 'login', label: 'Second header button' },
           { kind: 'toggle', key: 'mobile_bar', label: 'On phones, keep both buttons in a bar at the bottom of the screen' },
         ],
       },
@@ -477,10 +478,6 @@ export const CMS_TABS: CmsTab[] = [
           { kind: 'text', key: 'quick_links_title', label: 'Quick links heading', max: 60 },
           { kind: 'toggle', key: 'show_programmes', label: 'Show the list of active courses' },
           { kind: 'text', key: 'programmes_title', label: 'Courses heading', max: 60 },
-          { kind: 'toggle', key: 'portal_enabled', label: 'Show the candidate portal column' },
-          { kind: 'text', key: 'portal_title', label: 'Portal heading', max: 60 },
-          { kind: 'textarea', key: 'portal_text', label: 'Portal text', max: 300, rows: 2 },
-          ...buttons,
           { kind: 'text', key: 'copyright', label: 'Copyright line', max: 200, hint: '© and the current year are added in front.' },
           { kind: 'textarea', key: 'bottom_note', label: 'Note at the very bottom', max: 300, rows: 2 },
         ],

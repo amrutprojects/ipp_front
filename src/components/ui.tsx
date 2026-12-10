@@ -25,11 +25,12 @@ export function useBrand() {
   return { ...header, byline: T(header.byline_mr || header.byline_en, header.byline_en) };
 }
 
-export function Header({ right }: { right?: ReactNode }) {
+export function Header({ right, left }: { right?: ReactNode; left?: ReactNode }) {
   const brand = useBrand();
   return (
     <header className="topbar">
       <div className="topbar-in">
+        {left}
         <BrandMark logo={brand.logos.left} />
         <div className="brand">
           <h1>{brand.title}</h1>

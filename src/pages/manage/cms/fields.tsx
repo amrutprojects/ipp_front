@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Field } from '../../../components/ui';
-import { CTA_ACTIONS, SECTIONS, type Doc, type Json } from './cmsTypes';
+import { CTA_ACTIONS, RETIRED_CTA_ACTIONS, SECTIONS, type Doc, type Json } from './cmsTypes';
 import { CmsIcon, ICON_CHOICES } from './icons';
 
 /*
@@ -192,7 +192,12 @@ function One({ def, value, set, path, errors, readOnly }: Common & { def: Def; v
       const defs: Def[] = [
         { kind: 'toggle', key: 'enabled', label: 'Show this button' },
         { kind: 'text', key: 'label', label: 'Button text', max: 60 },
-        { kind: 'select', key: 'action', label: 'Goes to', options: CTA_ACTIONS },
+        {
+          kind: 'select',
+          key: 'action',
+          label: 'Goes to',
+          options: [...RETIRED_CTA_ACTIONS.filter(([v]) => v === cta.action), ...CTA_ACTIONS],
+        },
         ...(cta.action === 'url'
           ? [{ kind: 'text', key: 'url', label: 'Web address', max: 500, hint: 'A full address, e.g. https://ipp.sumago.ai/register' } as Def]
           : []),

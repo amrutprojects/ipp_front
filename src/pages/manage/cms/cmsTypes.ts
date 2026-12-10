@@ -65,12 +65,15 @@ export const SECTIONS: readonly (readonly [value: string, label: string])[] = [
   ['get-started', 'Final call to action'],
 ];
 
-/* Where a button goes. */
+/* Where a button goes. Students neither register nor log in on the website: no registration or login page to choose. */
 export const CTA_ACTIONS: readonly (readonly [value: string, label: string])[] = [
-  ['register', 'Registration page'],
-  ['login', 'Login page'],
   ['url', 'Another web address'],
   ['section', 'A section of this page'],
+];
+/* A button saved earlier with one of these targets is not shown on the website. */
+export const RETIRED_CTA_ACTIONS: readonly (readonly [value: string, label: string])[] = [
+  ['register', 'Registration page (not shown on the website)'],
+  ['login', 'Login page (not shown on the website)'],
 ];
 
 /* A course's name in lists (blank short name = its title). */

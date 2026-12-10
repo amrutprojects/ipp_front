@@ -99,7 +99,7 @@ export default function LoginPage() {
           <Field id="login-email" label={T('ईमेल आयडी', 'Email ID')} error={errors.email}>
             <input
               id="login-email"
-              className="inp"
+              className="inp inp-icon mail"
               type="email"
               autoComplete="email"
               value={email}

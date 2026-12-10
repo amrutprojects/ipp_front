@@ -4252,3 +4252,1232 @@ a.kpi.hero .kpi-t::after {
   font-size: 13px;
   color: #7a6756;
 }
+
+/* ==========================================================================================================================
+ * Sign-in screens (staff and student): a calm, enterprise look in the programme's colours. Only the sign-in frame
+ * (.auth …) is styled here; the fields, buttons and messages keep their behaviour.
+ * ======================================================================================================================== */
+.auth {
+  --auth-ink: #1a1b2e;
+  --auth-line: #e4e6ee;
+  --auth-focus: rgba(210, 105, 30, 0.18);
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+}
+
+/* The brand panel: the programme's gradient with a faint grid and a warm glow (no off-brand blue). */
+.auth-l {
+  background:
+    radial-gradient(1000px 600px at 110% -10%, rgba(232, 140, 44, 0.28), transparent 60%),
+    radial-gradient(700px 500px at -20% 110%, rgba(10, 11, 45, 0.55), transparent 60%),
+    var(--hero);
+}
+.auth-l::before {
+  width: auto;
+  height: auto;
+  inset: 0;
+  border-radius: 0;
+  top: 0;
+  right: 0;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(ellipse at 70% 40%, #000 20%, transparent 75%);
+  -webkit-mask-image: radial-gradient(ellipse at 70% 40%, #000 20%, transparent 75%);
+}
+.auth-l::after {
+  background: radial-gradient(circle, rgba(255, 196, 120, 0.18), transparent 65%);
+}
+.auth-brand {
+  gap: 12px;
+}
+.auth-brand b {
+  font-size: 18px;
+  letter-spacing: 0.3px;
+}
+.auth-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 14px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #fde7cf;
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.auth-eyebrow::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ffb35c;
+  box-shadow: 0 0 0 3px rgba(255, 179, 92, 0.25);
+}
+.auth-hero h2 {
+  font-size: clamp(30px, 2.4vw, 42px);
+  letter-spacing: -0.2px;
+}
+.auth-features {
+  list-style: none;
+  margin: 26px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+  max-width: 34em;
+}
+.auth-features li {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: rgba(10, 11, 45, 0.24);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(2px);
+}
+.auth-feature-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffd3a3;
+}
+.auth-features b {
+  display: block;
+  color: #fff;
+  font-size: 14.5px;
+  font-weight: 650;
+}
+.auth-features li > span:last-child > span {
+  display: block;
+  margin-top: 2px;
+  color: #d7d9f2;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+/* The form side: a soft warm background, the form on an elevated card. */
+.auth-r {
+  background:
+    radial-gradient(800px 420px at 100% 0%, rgba(232, 140, 44, 0.08), transparent 60%),
+    radial-gradient(600px 400px at 0% 100%, rgba(43, 45, 143, 0.05), transparent 60%),
+    #f5f6fa;
+  padding: 40px 32px;
+}
+.auth-box {
+  max-width: 440px;
+}
+.auth-box.wide {
+  max-width: 580px;
+}
+.auth-card {
+  background: #fff;
+  border: 1px solid var(--auth-line);
+  border-radius: 18px;
+  padding: 30px 32px 26px;
+  box-shadow:
+    0 1px 2px rgba(20, 22, 50, 0.04),
+    0 12px 32px -8px rgba(30, 32, 80, 0.14);
+}
+.auth-top {
+  margin-bottom: 22px;
+  gap: 12px;
+}
+.auth-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--brand-700);
+  background: var(--brand-050);
+  border: 1px solid var(--brand-100);
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+.auth-badge::before {
+  content: '';
+  width: 13px;
+  height: 13px;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+
+/* Type: a clear title, a readable intro, labels that read as labels. */
+.auth-card h1 {
+  font-family: var(--font);
+  font-size: 24px;
+  font-weight: 750;
+  line-height: 1.25;
+  letter-spacing: -0.3px;
+  color: var(--auth-ink);
+  margin: 0 0 6px;
+}
+.auth-card .sub {
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--text-2);
+  margin: 0 0 22px;
+}
+.auth-card .grid.one {
+  gap: 16px;
+}
+.auth-card .field {
+  gap: 6px;
+}
+.auth-card .field label {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--auth-ink);
+}
+
+/* Fields: taller, softer, a clear focus ring; an icon at the start where the page asks for one. */
+.auth-card .inp,
+.auth-card select.inp {
+  height: 46px;
+  padding: 0 14px;
+  font-size: 14.5px;
+  border: 1px solid #cdd1de;
+  border-radius: 10px;
+  background-color: #ffffff;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s,
+    background-color 0.15s;
+}
+.auth-card textarea.inp {
+  height: auto;
+  padding: 10px 14px;
+}
+.auth-card .inp::placeholder {
+  color: #9ca1b2;
+}
+.auth-card .inp:hover {
+  border-color: #b6bccd;
+}
+.auth-card .inp:focus {
+  border-color: var(--brand-500);
+  background-color: #fff;
+  box-shadow: 0 0 0 4px var(--auth-focus);
+}
+.auth-card .inp[aria-invalid='true'] {
+  border-color: var(--red);
+  box-shadow: 0 0 0 4px rgba(179, 39, 30, 0.1);
+}
+.auth-card .inp.otp {
+  height: 56px;
+  font-size: 26px;
+  letter-spacing: 0.3em;
+  text-align: center;
+}
+.auth-card .inp-icon,
+.auth-card .pw-wrap .inp {
+  padding-left: 42px;
+  background-repeat: no-repeat;
+  background-position: 14px center;
+  background-size: 18px 18px;
+}
+.auth-card .inp-icon.user {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8fa3' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2'/%3E%3Ccircle cx='12' cy='7' r='4'/%3E%3C/svg%3E");
+}
+.auth-card .inp-icon.mail {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8fa3' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2' y='4' width='20' height='16' rx='2'/%3E%3Cpath d='m22 7-10 6L2 7'/%3E%3C/svg%3E");
+}
+.auth-card .pw-wrap .inp {
+  padding-right: 46px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8fa3' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='11' width='16' height='10' rx='2'/%3E%3Cpath d='M8 11V7a4 4 0 0 1 8 0v4'/%3E%3C/svg%3E");
+}
+.auth-card .pw-toggle {
+  right: 6px;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  color: #6b7083;
+}
+.auth-card .pw-toggle:hover {
+  background: var(--brand-050);
+  color: var(--maroon);
+}
+.auth-card .pw-toggle:focus-visible {
+  outline: 2px solid var(--brand-500);
+  outline-offset: 1px;
+}
+.auth-card .hint,
+.auth-card .err {
+  font-size: 12.5px;
+}
+.auth-card .err {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-weight: 550;
+}
+.auth-card .err::before {
+  content: '!';
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  margin-top: 1.5px;
+  border-radius: 50%;
+  background: var(--red);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+/* Messages: tinted, with an icon and an accent at the start. */
+.auth-card .notice {
+  position: relative;
+  font-size: 13.5px;
+  line-height: 1.5;
+  padding: 12px 14px 12px 44px;
+  border-radius: 10px;
+  border-left-width: 4px;
+  margin-bottom: 18px;
+}
+.auth-card .notice::before {
+  position: absolute;
+  left: 14px;
+  top: 12px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-top: 0.5px;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 800;
+  color: #fff;
+}
+.auth-card .notice.error::before {
+  content: '!';
+  background: var(--red);
+}
+.auth-card .notice.ok::before {
+  content: '✓';
+  background: var(--green);
+}
+.auth-card .notice.info::before {
+  content: 'i';
+  background: var(--info);
+}
+.auth-card .notice.warn::before {
+  content: '!';
+  background: var(--amber);
+}
+
+/* The main button: the brand's gradient, a light lift on hover, a spinner while it works. */
+.auth-card .btn {
+  height: 46px;
+  padding: 0 18px;
+  font-size: 15px;
+  font-weight: 650;
+  border-radius: 10px;
+  transition:
+    transform 0.12s,
+    box-shadow 0.15s,
+    background 0.15s;
+}
+.auth-card .btn:not(.ghost):not(.light):not(.danger) {
+  border-color: transparent;
+  background: linear-gradient(180deg, #c7611f 0%, var(--brand-600) 55%, #a54a16 100%);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.2) inset,
+    0 6px 14px -4px rgba(165, 74, 22, 0.45);
+}
+.auth-card .btn:not(.ghost):not(.light):not(.danger):hover:not(:disabled) {
+  background: linear-gradient(180deg, #b5551c 0%, var(--brand-700) 100%);
+  transform: translateY(-1px);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.2) inset,
+    0 10px 20px -6px rgba(165, 74, 22, 0.5);
+}
+.auth-card .btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 4px var(--auth-focus);
+}
+.auth-card button[type='submit']:disabled {
+  opacity: 0.85;
+}
+.auth-card button[type='submit']:disabled::before {
+  content: '';
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.45);
+  border-top-color: #fff;
+  animation: auth-spin 0.7s linear infinite;
+}
+@keyframes auth-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth-card button[type='submit']:disabled::before {
+    animation: none;
+  }
+  .auth-card .btn {
+    transition: none;
+  }
+}
+
+/* Links: "Forgot password?" and the rest, in the brand colour. */
+.auth-card .forgot-row {
+  margin: 10px 0 0;
+  font-size: 13.5px;
+}
+.auth-card a {
+  color: var(--brand-600);
+  font-weight: 650;
+}
+.auth-card a.btn {
+  color: #fff;
+}
+.auth-card .sep {
+  margin: 22px 0 16px;
+  background: var(--auth-line);
+}
+.auth-card .disclaim {
+  font-style: normal;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.auth-secure {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+.auth-secure::before {
+  content: '';
+  flex: none;
+  width: 14px;
+  height: 14px;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='11' width='16' height='10' rx='2'/%3E%3Cpath d='M8 11V7a4 4 0 0 1 8 0v4'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='11' width='16' height='10' rx='2'/%3E%3Cpath d='M8 11V7a4 4 0 0 1 8 0v4'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+
+/* The language switch: a segmented control with a visible keyboard focus. */
+.auth-card .lang-toggle {
+  border-radius: 9px;
+  padding: 3px;
+  gap: 2px;
+  background: #f1f2f7;
+  border-color: var(--auth-line);
+}
+.auth-card .lang-toggle button {
+  border-radius: 7px;
+  padding: 5px 12px;
+}
+.auth-card .lang-toggle button.on {
+  background: #fff;
+  color: var(--maroon);
+  box-shadow: 0 1px 3px rgba(20, 22, 50, 0.15);
+}
+.auth-card .lang-toggle button:focus-visible {
+  outline: 2px solid var(--brand-500);
+  outline-offset: 1px;
+}
+
+/* Tablets and short laptops: a little less air. */
+@media (min-width: 901px) and (max-width: 1200px) {
+  .auth-card {
+    padding: 26px 26px 22px;
+  }
+  .auth-features li {
+    padding: 12px 14px;
+  }
+}
+
+/* Phones and portrait tablets: the brand strip, then the form card, then the programme panel. */
+@media (max-width: 900px) {
+  .auth {
+    grid-template-columns: 1fr;
+  }
+  .auth-r {
+    padding: 0 0 28px;
+    background: #f5f6fa;
+  }
+  .auth-mobile-brand {
+    padding: 14px 18px;
+    box-shadow: 0 2px 10px rgba(20, 22, 50, 0.18);
+  }
+  .auth-box,
+  .auth-box.wide {
+    margin-top: 20px;
+  }
+  .auth-card {
+    padding: 22px 18px 20px;
+    border-radius: 16px;
+  }
+  .auth-card h1 {
+    font-size: 21px;
+  }
+  /* 16px text: phones do not zoom into the field on focus. */
+  .auth-card .inp,
+  .auth-card select.inp {
+    height: 48px;
+    font-size: 16px;
+  }
+  .auth-card .btn {
+    height: 48px;
+  }
+  .auth-features {
+    margin-top: 18px;
+  }
+}
+@media (max-width: 380px) {
+  .auth-top {
+    flex-wrap: wrap;
+  }
+  .auth-card {
+    padding: 20px 14px 18px;
+  }
+}
+
+/* ==========================================================================================================================
+ * The tracking panel's frame (ManageShell): the brand's top bar, a sidebar with the sections, and the page. Desktop: the
+ * sidebar sits at the left and can be narrowed to its icons; tablets and phones: it slides in from the top bar's menu button.
+ * The officers' own frame (Sarthi's, .sa-…) is not affected.
+ * ======================================================================================================================== */
+.ps-shell {
+  --ps-sb: 248px;
+  --ps-sb-mini: 72px;
+  --ps-line: #e4e6ee;
+  --ps-ink: #1a1b2e;
+  min-height: 100vh;
+  background: #f5f6fa;
+}
+.ps-shell .topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  border-bottom-width: 2px;
+  box-shadow: 0 2px 10px rgba(20, 22, 50, 0.12);
+}
+.ps-shell .topbar-in {
+  max-width: none;
+  padding: 10px 20px;
+  gap: 12px;
+}
+.ps-shell .brand h1 {
+  font-size: 17px;
+}
+.ps-menu-btn {
+  display: none;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  cursor: pointer;
+  place-items: center;
+}
+.ps-menu-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+.ps-menu-btn:focus-visible,
+.ps-sb-close:focus-visible,
+.ps-collapse:focus-visible,
+.manage-nav a:focus-visible {
+  outline: 2px solid var(--brand-500);
+  outline-offset: 2px;
+}
+.ps-avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+.ps-shell .topbar-user {
+  gap: 12px;
+}
+.ps-shell .topbar-user .who {
+  line-height: 1.3;
+  font-weight: 650;
+  color: #fff;
+}
+.ps-shell .topbar-user .who small {
+  font-weight: 400;
+  color: #f0d9c0;
+}
+.ps-logout {
+  gap: 6px;
+}
+
+/* The sidebar */
+.ps-body {
+  display: flex;
+  align-items: flex-start;
+}
+.ps-sidebar {
+  position: sticky;
+  top: var(--ps-top, 0px);
+  flex: none;
+  width: var(--ps-sb);
+  height: calc(100vh - var(--ps-top, 0px));
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  border-right: 1px solid var(--ps-line);
+  overflow-y: auto;
+  overflow-x: hidden;
+  transition: width 0.18s ease;
+  z-index: 20;
+}
+.ps-sb-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 20px 6px;
+}
+.ps-sb-title {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #8a8fa3;
+}
+.ps-sb-close {
+  display: none;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+  place-items: center;
+}
+.ps-sb-close:hover {
+  background: var(--brand-050);
+}
+.ps-sidebar .manage-nav {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  gap: 2px;
+  margin: 0;
+  padding: 6px 12px 12px;
+  border-bottom: 0;
+}
+.ps-sidebar .manage-nav a {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 10px;
+  color: #3f4357;
+  font-size: 14.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition:
+    background 0.12s,
+    color 0.12s;
+}
+.ps-sidebar .manage-nav a:hover {
+  background: #f1f2f8;
+  color: var(--brand-700);
+}
+.ps-sidebar .manage-nav a.active {
+  background: var(--brand-050);
+  color: var(--brand-700);
+  font-weight: 700;
+}
+.ps-sidebar .manage-nav a.active::before {
+  content: '';
+  position: absolute;
+  left: -12px;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--brand-600);
+}
+.ps-nav-ico {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  color: #8a8fa3;
+}
+.ps-sidebar .manage-nav a:hover .ps-nav-ico,
+.ps-sidebar .manage-nav a.active .ps-nav-ico {
+  color: var(--brand-600);
+}
+.ps-collapse {
+  margin: auto 12px 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 1px solid var(--ps-line);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ps-collapse:hover {
+  background: #f1f2f8;
+  color: var(--brand-700);
+}
+.ps-main {
+  flex: 1;
+  min-width: 0;
+}
+.ps-main .page {
+  padding: 26px 28px 40px;
+}
+
+/* Desktop, narrowed to the icons (the names stay for screen readers and show as a tooltip). */
+@media (min-width: 1025px) {
+  .ps-shell.collapsed .ps-sidebar {
+    width: var(--ps-sb-mini);
+  }
+  .ps-shell.collapsed .ps-nav-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .ps-shell.collapsed .ps-sb-head {
+    justify-content: center;
+    padding-inline: 0;
+  }
+  .ps-shell.collapsed .ps-sidebar .manage-nav a,
+  .ps-shell.collapsed .ps-collapse {
+    justify-content: center;
+    padding-inline: 0;
+  }
+}
+
+/* Tablets and phones: the sidebar slides in over the page. */
+@media (max-width: 1024px) {
+  .ps-menu-btn {
+    display: grid;
+  }
+  .ps-sidebar {
+    position: fixed;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    height: auto;
+    width: min(290px, 86vw);
+    z-index: 60;
+    transform: translateX(-102%);
+    transition: transform 0.22s ease;
+    box-shadow: 8px 0 30px rgba(10, 11, 40, 0.2);
+  }
+  .ps-shell.sidebar-open .ps-sidebar {
+    transform: none;
+  }
+  .ps-sb-close {
+    display: grid;
+  }
+  .ps-sb-head {
+    padding: 12px 12px 6px 20px;
+  }
+  .ps-collapse {
+    display: none;
+  }
+  .ps-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 55;
+    background: rgba(10, 11, 35, 0.45);
+  }
+  .ps-main .page {
+    padding: 20px 18px 32px;
+  }
+}
+@media (max-width: 720px) {
+  .ps-shell .topbar-in {
+    flex-wrap: nowrap;
+    padding: 8px 12px;
+    gap: 10px;
+  }
+  .ps-shell .topbar-user {
+    margin-left: auto;
+    width: auto;
+    gap: 8px;
+  }
+  .ps-shell .topbar-user .who,
+  .ps-shell .brand p {
+    display: none;
+  }
+  .ps-shell .brand {
+    min-width: 0;
+  }
+  .ps-shell .brand h1 {
+    font-size: 13.5px;
+    overflow-wrap: anywhere;
+  }
+  .ps-shell .brand-mark {
+    width: 36px;
+    height: 36px;
+  }
+  .ps-shell .brand-mark img {
+    width: 28px;
+    height: 28px;
+  }
+  .ps-shell .brand-mark.custom.right {
+    display: none;
+  }
+  .ps-avatar {
+    display: none;
+  }
+  .ps-logout {
+    padding: 7px 9px;
+  }
+  .ps-logout-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .ps-main .page {
+    padding: 16px 12px 28px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ps-sidebar,
+  .ps-sidebar .manage-nav a {
+    transition: none;
+  }
+}
+
+/* The pages inside the frame: calmer surfaces, clear headings, tables and tiles that read well. */
+.ps-main .page h2 {
+  font-family: var(--font);
+  font-weight: 750;
+  letter-spacing: -0.2px;
+  color: var(--ps-ink);
+}
+.ps-main .page > h2,
+.ps-main .page > .row > h2,
+.ps-main .page > div > .row > h2 {
+  font-size: 22px;
+}
+.ps-main .card {
+  border-color: var(--ps-line);
+  border-radius: 14px;
+  box-shadow:
+    0 1px 2px rgba(20, 22, 50, 0.04),
+    0 4px 14px -6px rgba(30, 32, 80, 0.1);
+}
+.ps-main .card h2 {
+  color: var(--ps-ink);
+}
+.ps-main .tbl-wrap {
+  border-color: var(--ps-line);
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgba(20, 22, 50, 0.04);
+}
+.ps-main .tbl th {
+  background: #f7f8fb;
+  color: #5b6075;
+  font-weight: 700;
+  border-bottom-color: var(--ps-line);
+}
+.ps-main .tbl td {
+  border-bottom-color: #eceef4;
+}
+.ps-main .tbl tbody tr:hover td {
+  background: #f9fafd;
+}
+.ps-main .stat {
+  border-color: var(--ps-line);
+  border-radius: 12px;
+  padding: 14px 16px;
+  box-shadow: 0 1px 2px rgba(20, 22, 50, 0.04);
+  transition:
+    border-color 0.12s,
+    box-shadow 0.12s,
+    transform 0.12s;
+}
+.ps-main .stat:hover {
+  border-color: #c9cee0;
+  box-shadow: 0 6px 16px -8px rgba(30, 32, 80, 0.25);
+}
+.ps-main .stat.on {
+  border-color: var(--brand-600);
+  background: var(--brand-050);
+  box-shadow: inset 0 0 0 1px var(--brand-600);
+}
+.ps-main .stat b {
+  font-size: 26px;
+  font-weight: 750;
+  letter-spacing: -0.3px;
+}
+.ps-main .btn {
+  border-radius: 10px;
+  transition:
+    background 0.12s,
+    border-color 0.12s,
+    box-shadow 0.12s;
+}
+.ps-main .btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(210, 105, 30, 0.28);
+}
+.ps-main .inp {
+  border-radius: 10px;
+  transition:
+    border-color 0.12s,
+    box-shadow 0.12s;
+}
+.ps-main .masters-nav {
+  padding: 4px;
+  gap: 4px;
+  border: 1px solid var(--ps-line);
+  border-radius: 12px;
+  background: #fff;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 0 20px;
+}
+.ps-main .masters-nav a {
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  padding: 7px 14px;
+}
+.ps-main .masters-nav a:hover {
+  background: #f1f2f8;
+}
+.ps-main .masters-nav a.active {
+  background: var(--brand-600);
+  color: #fff;
+}
+.ps-main .site-foot,
+.ps-shell .site-foot {
+  padding-top: 8px;
+}
+
+/* ==========================================================================================================================
+ * The application's colours, taken from the two logos of the header: COEP Tech's indigo (sidebar, sign-in panel, links,
+ * headings, figures) and SARTHI's saffron (main buttons, the selected section, the line under the top bar), green for
+ * success. The top bar is white, so the logos show in their own colours.
+ * ======================================================================================================================== */
+:root {
+  --indigo-900: #14154a;
+  --indigo-800: #1e1f5c;
+  --indigo-700: #2b2d8f;
+  --indigo-100: #e6e7f7;
+
+  --brand-900: #14154a;
+  --brand-800: #1e1f5c;
+  --brand-700: #a8490c;
+  --brand-600: #c2560f;
+  --brand-500: #e8731c;
+  --brand-100: #fde3cc;
+  --brand-050: #fff5ec;
+  --saffron: #f08a24;
+  --saffron-100: #fdeedb;
+  --maroon: #2b2d8f;
+
+  --bg: #f5f6fa;
+  --surface-2: #f9fafc;
+  --border: #e4e6ee;
+  --border-strong: #cdd1de;
+  --text: #1a1b2e;
+  --text-2: #4b5063;
+  --muted: #656a7e;
+
+  --shadow: 0 1px 2px rgba(20, 22, 50, 0.05), 0 6px 16px rgba(20, 22, 50, 0.07);
+  --hero: linear-gradient(150deg, #14154a 0%, #1e1f5c 50%, #2b2d8f 100%);
+}
+
+/* The top bar: white, the title in indigo, a saffron line under it. */
+.topbar,
+.ps-shell .topbar {
+  background: #fff;
+  color: var(--text);
+  border-bottom: 2px solid var(--brand-500);
+  box-shadow: 0 1px 8px rgba(20, 22, 50, 0.06);
+}
+.brand h1 {
+  color: var(--indigo-800);
+}
+.brand p {
+  color: var(--text-2);
+}
+.topbar .brand-mark {
+  border-color: var(--border);
+  box-shadow: none;
+}
+.topbar-user .who,
+.ps-shell .topbar-user .who {
+  color: var(--text);
+}
+.topbar-user .who small,
+.ps-shell .topbar-user .who small {
+  color: var(--muted);
+}
+.topbar .btn.light {
+  background: #fff;
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+.topbar .btn.light:hover {
+  background: #f1f2f8;
+  border-color: #b6bccd;
+}
+.ps-menu-btn {
+  background: #fff;
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+.ps-menu-btn:hover {
+  background: #f1f2f8;
+}
+.ps-avatar {
+  background: var(--indigo-800);
+  border-color: var(--indigo-800);
+  color: #fff;
+}
+/* Manage → CMS → Signed-in header: the preview looks like the top bar. */
+.app-header-preview {
+  background: #fff;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-bottom: 2px solid var(--brand-500);
+}
+.app-header-preview b {
+  color: var(--indigo-800);
+}
+.app-header-preview span:not(.brand-mark) {
+  color: var(--text-2);
+}
+
+/* The sidebar: deep indigo, the selected section in saffron. */
+.ps-sidebar {
+  background: var(--indigo-800);
+  border-right-color: var(--indigo-800);
+}
+.ps-sb-title {
+  color: #8f93c9;
+}
+.ps-sb-close {
+  color: #c9cbea;
+}
+.ps-sb-close:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+.ps-sidebar .manage-nav a {
+  color: #c9cbea;
+}
+.ps-sidebar .manage-nav a:hover {
+  background: rgba(255, 255, 255, 0.07);
+  color: #fff;
+}
+.ps-sidebar .manage-nav a.active {
+  background: var(--brand-600);
+  color: #fff;
+}
+.ps-sidebar .manage-nav a.active::before {
+  display: none;
+}
+.ps-nav-ico {
+  color: #9da1d6;
+}
+.ps-sidebar .manage-nav a:hover .ps-nav-ico,
+.ps-sidebar .manage-nav a.active .ps-nav-ico {
+  color: #fff;
+}
+.ps-collapse {
+  background: transparent;
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #c9cbea;
+}
+.ps-collapse:hover {
+  background: rgba(255, 255, 255, 0.07);
+  color: #fff;
+}
+.ps-sidebar .manage-nav a:focus-visible,
+.ps-collapse:focus-visible,
+.ps-sb-close:focus-visible {
+  outline-color: #ffb26b;
+}
+
+/* Headings and figures in indigo; flat saffron buttons. */
+.card h2 {
+  font-family: var(--font);
+  font-weight: 750;
+  color: var(--text);
+}
+.card h3 {
+  color: var(--indigo-800);
+}
+.ps-main .stat b {
+  color: var(--indigo-700);
+}
+.auth-card .btn:not(.ghost):not(.light):not(.danger) {
+  background: var(--brand-600);
+  box-shadow: 0 6px 14px -6px rgba(194, 86, 15, 0.55);
+}
+.auth-card .btn:not(.ghost):not(.light):not(.danger):hover:not(:disabled) {
+  background: var(--brand-700);
+}
+.auth-card .lang-toggle button.on {
+  color: var(--indigo-800);
+}
+.auth-badge {
+  color: var(--indigo-700);
+  background: var(--indigo-100);
+  border-color: #cfd1ef;
+}
+.auth-feature-icon {
+  color: #ffc48a;
+}
+
+/* Lighter: a soft indigo-tinted sidebar and a brighter indigo sign-in panel. */
+:root {
+  --bg: #f7f8fc;
+  --hero: linear-gradient(150deg, #2b2d8f 0%, #3b3eb0 55%, #5457c4 100%);
+}
+.ps-shell {
+  background: #f7f8fc;
+}
+.ps-sidebar {
+  background: #f3f4fb;
+  border-right-color: #e1e3f2;
+}
+.ps-sb-title {
+  color: #8a8fb8;
+}
+.ps-sb-close {
+  color: #4b5063;
+}
+.ps-sb-close:hover {
+  background: #e6e8f7;
+}
+.ps-sidebar .manage-nav a {
+  color: #34386e;
+}
+.ps-sidebar .manage-nav a:hover {
+  background: #e6e8f7;
+  color: var(--indigo-800);
+}
+.ps-sidebar .manage-nav a.active {
+  background: #fff;
+  color: var(--brand-700);
+  box-shadow: 0 1px 3px rgba(20, 22, 50, 0.08);
+}
+.ps-sidebar .manage-nav a.active::before {
+  display: block;
+  background: var(--brand-500);
+}
+.ps-nav-ico {
+  color: #7a7fb8;
+}
+.ps-sidebar .manage-nav a:hover .ps-nav-ico {
+  color: var(--indigo-700);
+}
+.ps-sidebar .manage-nav a.active .ps-nav-ico {
+  color: var(--brand-600);
+}
+.ps-collapse {
+  background: #fff;
+  border-color: #dcdff0;
+  color: #4b5063;
+}
+.ps-collapse:hover {
+  background: #e6e8f7;
+  color: var(--indigo-800);
+}
+.ps-sidebar .manage-nav a:focus-visible,
+.ps-collapse:focus-visible,
+.ps-sb-close:focus-visible {
+  outline-color: var(--indigo-700);
+}
+.auth-l::after {
+  background: radial-gradient(circle, rgba(255, 196, 120, 0.12), transparent 65%);
+}
+
+/* The sidebar in COEP indigo, the names in white; the selected section stays white with a saffron mark. */
+.ps-sidebar {
+  background: #4b4fb4;
+  border-right-color: #3f43a6;
+}
+.ps-sb-title {
+  color: #c6c8f0;
+}
+.ps-sb-close {
+  color: #e4e6fb;
+}
+.ps-sidebar .manage-nav a {
+  color: #e4e6fb;
+}
+.ps-sidebar .manage-nav a:hover,
+.ps-sb-close:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+.ps-nav-ico {
+  color: #c9cbf3;
+}
+.ps-sidebar .manage-nav a:hover .ps-nav-ico {
+  color: #fff;
+}
+.ps-sidebar .manage-nav a.active {
+  background: #fff;
+  color: var(--brand-700);
+}
+.ps-sidebar .manage-nav a.active::before {
+  left: -12px;
+  background: var(--brand-500);
+}
+.ps-sidebar .manage-nav a.active .ps-nav-ico {
+  color: var(--brand-600);
+}
+.ps-collapse {
+  background: transparent;
+  border-color: rgba(255, 255, 255, 0.22);
+  color: #e4e6fb;
+}
+.ps-collapse:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+.ps-sidebar .manage-nav a:focus-visible,
+.ps-collapse:focus-visible,
+.ps-sb-close:focus-visible {
+  outline-color: #ffb26b;
+}

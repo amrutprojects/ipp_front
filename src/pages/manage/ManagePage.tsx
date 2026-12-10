@@ -1,7 +1,7 @@
 ﻿import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api, ApiError, downloadFile, type PageMeta } from '../../api';
-import { fmtDate, Footer, Notice } from '../../components/ui';
+import { fmtDate, Notice } from '../../components/ui';
 import { type Applicant, type FollowUpStatus, type ListFilterOptions, type Summary } from '../../types';
 import { useCan } from '../../session';
 import ApprovalStageCell from './ApprovalStageCell';
@@ -9,7 +9,7 @@ import ApproveDialog, { type ApproveTarget } from './ApproveDialog';
 import { addPicks, isBatch, pickBlocked, pickedCentre, pickedDistrict, sizeFor, toPick, type BatchPick } from './batchPicks';
 import CreateBatchDialog, { useBatchSize } from './CreateBatchDialog';
 import FollowUpDialog from './FollowUpDialog';
-import { ManageHeader, ManageNav } from './ManageLayout';
+import { ManageShell } from './ManageLayout';
 import TrashSection from './TrashSection';
 import DeleteRecordDialog from './DeleteRecordDialog';
 import { fillPath } from './NewStudentPage';
@@ -254,10 +254,7 @@ export default function ManagePage() {
   };
 
   return (
-    <>
-      <ManageHeader />
-      <main className="page" style={{ maxWidth: 1640 }}>
-        <ManageNav />
+    <ManageShell wide>
         <div className="row" style={{ marginBottom: 12 }}>
           <button type="button" className={trash ? 'btn ghost sm' : 'btn sm'} aria-pressed={!trash} onClick={() => setTrash(false)}>Active records</button>
           {canDelete ? (<button type="button" className={trash ? 'btn sm' : 'btn ghost sm'} aria-pressed={trash} onClick={() => setTrash(true)}>Trash</button>) : null}
@@ -653,7 +650,6 @@ export default function ManagePage() {
           list; record each call with the follow-up icon.
         </p>
         </>}
-      </main>
       {deleting ? <DeleteRecordDialog applicant={deleting} onClose={() => setDeleting(null)} onDone={() => { setPicks((prev) => prev.filter((p) => p.id !== deleting.id)); setSelected((prev) => { const next = new Set(prev); next.delete(deleting.id); return next; }); setDeleting(null); setDone('Record moved to trash.'); void load(); }} /> : null}
       {following ? (
         <FollowUpDialog applicant={following} onClose={closeFollowUp} onSaved={() => void load()} readOnly={!canFollowUp} />
@@ -690,8 +686,7 @@ export default function ManagePage() {
           }}
         />
       ) : null}
-      <Footer />
-    </>
+    </ManageShell>
   );
 }
 

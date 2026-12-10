@@ -513,8 +513,6 @@ html:not(.js) .page-loader{display:none}
 .brand-light:has(.brand-logo-r) .brand-text{order:3;flex-basis:100%;white-space:normal}
 .brand-light:has(.brand-logo-r) .brand-logo-r{order:2}
 .footer-about p{max-width:42ch}
-.footer-portal p{margin-bottom:16px}
-.footer-portal .actions{flex-direction:column;align-items:stretch;max-width:280px}
 .footer-bottom{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;margin-top:48px;padding-top:20px;padding-bottom:24px;border-top:1px solid rgba(255,255,255,.12);font-size:.84rem}
 .footer-bottom p{margin:0}
 @media (min-width:561px){.footer-bottom{padding-right:calc(var(--gutter) + 60px)}}
@@ -628,9 +626,6 @@ html:not(.js) .page-loader{display:none}
     <div class="container noscript">
       <h1>3 MONTH INTERNSHIP &amp; PLACEMENT PROGRAM</h1>
       <p>Build Industry-Ready Skills. Gain Practical Experience. Prepare for Your Career.</p>
-      <p class="actions" style="justify-content:center">
-        <a class="btn btn-secondary" href="/login">Login</a>
-      </p>
     </div>
   </noscript>
 </main>
@@ -917,7 +912,6 @@ html:not(.js) .page-loader{display:none}
     faq('q8', 'What is the age limit?', '18 to 35 years.'),
     faq('q9', 'Which documents are required?', 'The complete document checklist is provided in the Documents Required section above.'),
     faq('q10', 'Where can I register?', 'At your centre: visit it with your documents and the centre registers you and fills in your form.'),
-    faq('q11', 'How can I access my account?', 'Log in to your account at: ' + portalPage('/login')),
     faq('q12', 'Can I apply if I have already benefited from another government skill development scheme?', 'Candidates who have previously availed benefits under another Central or State Government Skill Development Training Scheme are not eligible under the stated criteria.')
   ];
 
@@ -1221,8 +1215,7 @@ html:not(.js) .page-loader{display:none}
       cols.push('<nav aria-label="Footer"><h3>' + esc(f.quick_links_title) + '</h3><ul>' + nav.map(function (n) { return '<li><a href="#' + n.section + '">' + esc(n.label) + '</a></li>'; }).join('') + '</ul></nav>');
     if (f.show_programmes !== false && sectionOn('courses'))
       cols.push('<div><h3>' + esc(f.programmes_title) + '</h3><ul>' + COURSES.map(function (c) { return '<li><a href="#courses">' + esc(courseName(c)) + '</a></li>'; }).join('') + '</ul></div>');
-    if (f.portal_enabled !== false)
-      cols.push('<div class="footer-portal"><h3>' + esc(f.portal_title) + '</h3>' + (f.portal_text ? '<p>' + esc(f.portal_text) + '</p>' : '') + actions(pair(f.primary, f.secondary, { dark: true })) + '</div>');
+    /* No "Candidate Portal" column: students neither register nor log in on the website. */
     return '<div class="container footer-grid" style="--cols:' + cols.length + '">' + cols.join('') + '</div>' +
       '<div class="container footer-bottom"><p>© ' + new Date().getFullYear() + ' ' + esc(f.copyright) + '</p>' + (f.bottom_note ? '<p>' + esc(f.bottom_note) + '</p>' : '') + '</div>';
   }
@@ -1369,10 +1362,10 @@ html:not(.js) .page-loader{display:none}
     var logo = imageOf(d.logo);
     var content = merge(DEFAULT_CONTENT, isObj(d.content) ? d.content : {});
     /*
-     * Students register at their centre, which fills in and follows up their form: unless the API says self-registration is
-     * open, no "Register" and no "Login" button anywhere (students do not log in while it is closed).
+     * Students register at their centre, which fills in and follows up their form: the website has no "Register" and no
+     * "Login" for students anywhere (header, menu, mobile bar, courses, sections, footer), whatever the settings say.
      */
-    if (d.registration_open !== true) content.links = Object.assign({}, content.links, { register_url: '', login_url: '' });
+    content.links = Object.assign({}, content.links, { register_url: '', login_url: '' });
     return {
       content: content,
       courses: list(d.courses).filter(function (c) { return isObj(c) && c.title && c.is_active !== false; }),

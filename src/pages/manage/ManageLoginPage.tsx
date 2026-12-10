@@ -59,7 +59,7 @@ export default function ManageLoginPage() {
         ) : null}
         <div className="grid one">
           <Field id="m-email" label={T('ईमेल आयडी किंवा युजरनेम', 'Email ID or username')}>
-            <input id="m-email" className="inp" type="text" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus />
+            <input id="m-email" className="inp inp-icon user" type="text" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus />
           </Field>
           <Field id="m-password" label={T('पासवर्ड', 'Password')}>
             <PasswordInput id="m-password" value={password} onChange={setPassword} autoComplete="current-password" />
@@ -70,7 +70,7 @@ export default function ManageLoginPage() {
         </button>
       </form>
       <div className="sep" />
-      <p className="disclaim center" style={{ margin: 0 }}>
+      <p className="disclaim center auth-secure" style={{ margin: 0 }}>
         {T('हे पॅनेल फक्त ३ महिन्यांच्या इंटर्नशिप प्लेसमेंट कार्यक्रमाच्या टीमसाठी आहे.', 'This panel is for the 3 Month Internship Placement Program team only.')}
       </p>
     </AuthLayout>

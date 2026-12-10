@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Navigate, NavLink, useLocation } from 'react-router-dom';
 import { Footer, Header } from '../../components/ui';
 import { useCan, useIsSuper, useManage } from '../../session';
@@ -41,14 +41,79 @@ export function NoAccessPage() {
   );
 }
 
+/* The panel's line icons (the sidebar and the top bar); decoration only. */
+const ICONS = {
+  overview: ['M3 12 12 3l9 9', 'M5 10v10h5v-6h4v6h5V10'],
+  dashboard: ['M3 3h7v9H3z', 'M14 3h7v5h-7z', 'M14 12h7v9h-7z', 'M3 16h7v5H3z'],
+  applicants: ['M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2', 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', 'M22 21v-2a4 4 0 0 0-3-3.87', 'M16 3.13a4 4 0 0 1 0 7.75'],
+  batches: ['M12 2 2 7l10 5 10-5-10-5z', 'm2 17 10 5 10-5', 'm2 12 10 5 10-5'],
+  approvals: ['M9 11l3 3L22 4', 'M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11'],
+  masters: ['M4 6h16', 'M4 12h16', 'M4 18h10'],
+  users: ['M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2', 'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z'],
+  roles: ['M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z', 'm9 12 2 2 4-4'],
+  settings: [
+    'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+    'M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z',
+  ],
+  cms: ['M4 4h16v16H4z', 'M4 9h16', 'M9 9v11'],
+  activity: ['M22 12h-4l-3 9L9 3l-3 9H2'],
+  menu: ['M3 6h18', 'M3 12h18', 'M3 18h18'],
+  close: ['M18 6 6 18', 'm6 6 12 12'],
+  chevL: ['m15 18-6-6 6-6'],
+  chevR: ['m9 18 6-6-6-6'],
+  logout: ['M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4', 'm16 17 5-5-5-5', 'M21 12H9'],
+} as const;
+
+function Icon({ name, size = 18 }: { name: keyof typeof ICONS; size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {ICONS[name].map((d) => (
+        <path key={d} d={d} />
+      ))}
+    </svg>
+  );
+}
+
+/* The frame's sidebar on phones and tablets: open or closed (the top bar's menu button opens it). */
+const SidebarCtx = createContext<{ open: boolean; setOpen: (v: boolean) => void } | null>(null);
+
+/* The first letters of the first two words: the signed-in user's avatar. */
+const initialsOf = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]!.toUpperCase())
+    .join('') || '?';
+
 /* The tracking panel's top bar: who is signed in, their role and centres, and Logout. */
 export function ManageHeader() {
   const { user, signOut } = useManage();
+  const sidebar = useContext(SidebarCtx);
   const centres = user?.centres;
   return (
     <Header
+      left={
+        sidebar ? (
+          <button
+            type="button"
+            className="ps-menu-btn"
+            aria-label="Open the menu"
+            aria-expanded={sidebar.open}
+            aria-controls="panel-sidebar"
+            onClick={() => sidebar.setOpen(!sidebar.open)}
+          >
+            <Icon name="menu" size={20} />
+          </button>
+        ) : null
+      }
       right={
         <>
+          {user ? (
+            <span className="ps-avatar" aria-hidden="true">
+              {initialsOf(user.name || user.username || user.email || '')}
+            </span>
+          ) : null}
           <span className="who">
             {user?.role.name ?? 'Tracking panel'}
             <br />
@@ -63,8 +128,9 @@ export function ManageHeader() {
             ) : null}
           </span>
           <NotificationBell />
-          <button className="btn light sm" onClick={signOut}>
-            Logout
+          <button className="btn light sm ps-logout" onClick={signOut}>
+            <Icon name="logout" size={16} />
+            <span className="ps-logout-label">Logout</span>
           </button>
         </>
       }
@@ -87,26 +153,30 @@ export function ManageNav() {
   const inCentres = useLocation().pathname.startsWith('/manage/centres');
   return (
     <nav className="manage-nav" aria-label="Tracking panel sections">
-      {isSuper ? <NavLink to="/manage/overview">Overview</NavLink> : null}
-      {dashboard ? <NavLink to="/manage/dashboard">Dashboard</NavLink> : null}
-      {students ? (
-        <NavLink to="/manage" end>
-          Applicants
-        </NavLink>
-      ) : null}
-      {batches ? <NavLink to="/manage/batches">Batches</NavLink> : null}
-      {approvals ? <NavLink to="/manage/officer">Approvals</NavLink> : null}
-      {masters ? (
-        <NavLink to="/manage/masters" className={({ isActive }) => (isActive || inCentres ? 'active' : '')}>
-          Masters
-        </NavLink>
-      ) : null}
-      {isSuper ? <NavLink to="/manage/users">Users</NavLink> : null}
-      {isSuper ? <NavLink to="/manage/roles">Roles</NavLink> : null}
-      {settings ? <NavLink to="/manage/settings">Settings</NavLink> : null}
-      {cms ? <NavLink to="/manage/cms">CMS</NavLink> : null}
-      {activity ? <NavLink to="/manage/activity">Activity</NavLink> : null}
+      {isSuper ? <Item to="/manage/overview" icon="overview" label="Overview" /> : null}
+      {dashboard ? <Item to="/manage/dashboard" icon="dashboard" label="Dashboard" /> : null}
+      {students ? <Item to="/manage" end icon="applicants" label="Applicants" /> : null}
+      {batches ? <Item to="/manage/batches" icon="batches" label="Batches" /> : null}
+      {approvals ? <Item to="/manage/officer" icon="approvals" label="Approvals" /> : null}
+      {masters ? <Item to="/manage/masters" icon="masters" label="Masters" alsoActive={inCentres} /> : null}
+      {isSuper ? <Item to="/manage/users" icon="users" label="Users" /> : null}
+      {isSuper ? <Item to="/manage/roles" icon="roles" label="Roles" /> : null}
+      {settings ? <Item to="/manage/settings" icon="settings" label="Settings" /> : null}
+      {cms ? <Item to="/manage/cms" icon="cms" label="CMS" /> : null}
+      {activity ? <Item to="/manage/activity" icon="activity" label="Activity" /> : null}
     </nav>
+  );
+}
+
+/* A section in the sidebar: its icon and name (the name is the link's text; the icon is decoration). */
+function Item({ to, icon, label, end, alsoActive }: { to: string; icon: keyof typeof ICONS; label: string; end?: boolean; alsoActive?: boolean }) {
+  return (
+    <NavLink to={to} end={end} title={label} className={({ isActive }) => (isActive || alsoActive ? 'active' : '')}>
+      <span className="ps-nav-ico">
+        <Icon name={icon} />
+      </span>
+      <span className="ps-nav-label">{label}</span>
+    </NavLink>
   );
 }
 
@@ -143,16 +213,87 @@ export function MastersShell({ children, wide = true }: { children: ReactNode; w
   );
 }
 
-/* A tracking panel page: header, section links, the page, footer. */
+const COLLAPSED_KEY = 'edp.manage.sidebar.collapsed';
+
+/*
+ * A tracking panel page: the top bar, the sidebar with the sections, the page and the footer. On a desktop the sidebar
+ * can be narrowed to its icons (remembered); on tablets and phones it slides in from the menu button of the top bar.
+ */
 export function ManageShell({ children, wide }: { children: ReactNode; wide?: boolean }) {
+  const { pathname } = useLocation();
+  const [open, setOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem(COLLAPSED_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  /* The sidebar sits under the sticky top bar, whose height follows its title and logos. */
+  const shell = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = shell.current;
+    const bar = el?.querySelector<HTMLElement>('.topbar');
+    if (!el || !bar) return undefined;
+    const set = () => el.style.setProperty('--ps-top', `${bar.offsetHeight}px`);
+    set();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const watch = new ResizeObserver(set);
+    watch.observe(bar);
+    return () => watch.disconnect();
+  }, []);
+  /* The sliding sidebar closes after moving to another page, and with Escape. */
+  useEffect(() => setOpen(false), [pathname]);
+  useEffect(() => {
+    if (!open) return undefined;
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, [open]);
+  const toggle = () =>
+    setCollapsed((c) => {
+      try {
+        localStorage.setItem(COLLAPSED_KEY, c ? '0' : '1');
+      } catch {
+        /* private mode: not remembered */
+      }
+      return !c;
+    });
   return (
-    <>
-      <ManageHeader />
-      <main className="page" style={{ maxWidth: wide ? 1640 : 1100 }}>
-        <ManageNav />
-        {children}
-      </main>
-      <Footer />
-    </>
+    <SidebarCtx.Provider value={{ open, setOpen }}>
+      <div ref={shell} className={'ps-shell' + (collapsed ? ' collapsed' : '') + (open ? ' sidebar-open' : '')}>
+        <ManageHeader />
+        <div className="ps-body">
+          <aside id="panel-sidebar" className="ps-sidebar" aria-label="Panel menu">
+            <div className="ps-sb-head">
+              <span className="ps-sb-title">Menu</span>
+              <button type="button" className="ps-sb-close" aria-label="Close the menu" onClick={() => setOpen(false)}>
+                <Icon name="close" />
+              </button>
+            </div>
+            <ManageNav />
+            <button
+              type="button"
+              className="ps-collapse"
+              onClick={toggle}
+              aria-pressed={collapsed}
+              aria-label={collapsed ? 'Show the menu names' : 'Show only the menu icons'}
+            >
+              <Icon name={collapsed ? 'chevR' : 'chevL'} size={16} />
+              <span className="ps-nav-label">Collapse</span>
+            </button>
+          </aside>
+          {open ? <div className="ps-backdrop" onClick={() => setOpen(false)} aria-hidden="true" /> : null}
+          <div className="ps-main">
+            <main className="page" style={{ maxWidth: wide ? 1640 : 1180 }}>
+              {children}
+            </main>
+            <Footer />
+          </div>
+        </div>
+      </div>
+    </SidebarCtx.Provider>
   );
 }
