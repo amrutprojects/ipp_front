@@ -32,10 +32,9 @@ const FIGURES = {
 };
 const SUMMARY = {
   total: 9,
-  counts: { OTP_PENDING: 1, VERIFIED: 0, CENTRE_ADDED: 0, BASIC_DONE: 0, MAIN_DONE: 1, SUBMITTED: 7 },
+  counts: { VERIFIED: 1, CENTRE_ADDED: 0, BASIC_DONE: 0, MAIN_DONE: 1, SUBMITTED: 7 },
   stages: [
-    { code: 'OTP_PENDING', label: 'Account created – OTP not verified', count: 1 },
-    { code: 'VERIFIED', label: 'OTP verified – form not started', count: 0 },
+    { code: 'VERIFIED', label: 'Signed up online – form not started', count: 1 },
     { code: 'BASIC_DONE', label: 'Step 1 filled (Basic Details)', count: 0 },
     { code: 'MAIN_DONE', label: 'Step 2 filled (Main Form)', count: 1 },
     { code: 'SUBMITTED', label: 'Form submitted', count: 7 },
@@ -49,7 +48,7 @@ const OPTIONS = {
   centres: [],
   technologies: [],
   stages: [
-    { code: 'OTP_PENDING', label: 'OTP pending' },
+    { code: 'VERIFIED', label: 'Signed up online – form not started' },
     { code: 'AUDITOR', label: 'Submitted: with the Auditor' },
     { code: 'WITH_CANDIDATE', label: 'Sent back to the candidate' },
     { code: 'BATCH', label: 'Approved: waiting for a batch' },
@@ -108,8 +107,7 @@ describe('Auditor dashboard (/manage/dashboard)', () => {
         .map((l) => l.textContent),
     ).toEqual([
       '9All students',
-      '1Account created – OTP not verified',
-      '0OTP verified – form not started',
+      '1Signed up online – form not started',
       '0Step 1 filled (Basic Details)',
       '1Step 2 filled (Main Form)',
       '7Form submitted',
@@ -135,7 +133,7 @@ describe('Auditor dashboard (/manage/dashboard)', () => {
     expect(rowsOf('Technology')).toEqual(['Data Analytics & Business Intelligence7']);
     expect(rowsOf('Centre')).toEqual(['Nashik Center7']);
     expect(rowsOf('Stage of application')).toEqual([
-      'OTP pending1',
+      'Signed up online – form not started1',
       'Submitted: with the Auditor0',
       'Sent back to the candidate1',
       'Approved: waiting for a batch1',

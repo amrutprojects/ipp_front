@@ -26,8 +26,7 @@ const OPTIONS: ListFilterOptions = {
   ],
   centres: [{ id: CENTRE, name: 'Pune Centre' }],
   stages: [
-    { code: 'OTP_PENDING', label: 'OTP pending' },
-    { code: 'VERIFIED', label: 'Account verified' },
+    { code: 'VERIFIED', label: 'Signed up online – form not started' },
     { code: 'BASIC_DONE', label: 'Step 1 filled' },
     { code: 'MAIN_DONE', label: 'Step 2 filled' },
     { code: 'AUDITOR', label: 'Submitted: with the Auditor' },
@@ -51,10 +50,9 @@ const OPTIONS: ListFilterOptions = {
 
 const SUMMARY: Summary = {
   total: 60,
-  counts: { OTP_PENDING: 5, VERIFIED: 6, CENTRE_ADDED: 0, BASIC_DONE: 7, MAIN_DONE: 8, SUBMITTED: 34 },
+  counts: { VERIFIED: 11, CENTRE_ADDED: 0, BASIC_DONE: 7, MAIN_DONE: 8, SUBMITTED: 34 },
   stages: [
-    { code: 'OTP_PENDING', label: 'OTP pending', count: 5 },
-    { code: 'VERIFIED', label: 'Account verified', count: 6 },
+    { code: 'VERIFIED', label: 'Signed up online – form not started', count: 11 },
     { code: 'BASIC_DONE', label: 'Step 1 filled', count: 7 },
     { code: 'MAIN_DONE', label: 'Step 2 filled', count: 8 },
     { code: 'SUBMITTED', label: 'Form submitted', count: 34 },
@@ -143,8 +141,7 @@ describe('Tracking panel filters', () => {
     await waitFor(() =>
       expect(texts(bar.getByLabelText('Stage of application'))).toEqual([
         'All stages',
-        'OTP pending (5)',
-        'Account verified (6)',
+        'Signed up online – form not started (11)',
         'Step 1 filled (7)',
         'Step 2 filled (8)',
         'Submitted: with the Auditor (12)',

@@ -60,7 +60,7 @@ function FollowUpIcon() {
   );
 }
 
-/* The EDP tracking panel: every portal account and how far it got (account → OTP → step 1 → step 2 → submitted). */
+/* The EDP tracking panel: every portal account and how far it got (account → step 1 → step 2 → submitted). */
 export default function ManagePage() {
   const canApprove = useCan('approval.approve');
   const canCreateBatch = useCan('batches.create');
@@ -454,7 +454,6 @@ export default function ManagePage() {
                 <th>Stage</th>
                 <th>Approval stage</th>
                 <th>Account created</th>
-                <th>OTP verified</th>
                 <th>Step 1</th>
                 <th>Step 2</th>
                 <th>Submitted</th>
@@ -535,7 +534,6 @@ export default function ManagePage() {
                       {blocked(r)?.show ? <div className="hint">{blocked(r)!.reason}</div> : null}
                     </td>
                     <td className="nowrap">{fmtDate(r.account_created_at)}</td>
-                    <td className="nowrap">{fmtDate(r.otp_verified_at)}</td>
                     <td className="nowrap">{fmtDate(r.basic_completed_at)}</td>
                     <td className="nowrap">{fmtDate(r.main_completed_at)}</td>
                     <td className="nowrap">

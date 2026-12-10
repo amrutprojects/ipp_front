@@ -16,7 +16,18 @@ export function moveText(e: ApprovalEvent): string {
  * the same batch, with the reason shown here; the last approval is final.
  * `waiting` = the form is submitted and with the Auditor; `batch` = name the student's batch (not on the batch's own page).
  */
-export default function ApprovalStageCell({ approval: a, waiting, batch = true }: { approval: Approval | null; waiting: boolean; batch?: boolean }) {
+/* `dates` false: the last move without its date (the student's page shows no dates). */
+export default function ApprovalStageCell({
+  approval: a,
+  waiting,
+  batch = true,
+  dates = true,
+}: {
+  approval: Approval | null;
+  waiting: boolean;
+  batch?: boolean;
+  dates?: boolean;
+}) {
   const ev = a?.last_event ?? null;
   const rejected = ev?.action === 'REJECT' ? ev : null;
   if (!a || (!a.stage && !rejected)) return <span className="muted fs13">{waiting ? 'Not approved yet' : '—'}</span>;
@@ -39,12 +50,14 @@ export default function ApprovalStageCell({ approval: a, waiting, batch = true }
           Student register: <b className="mono">{a.register_id}</b>
         </div>
       ) : null}
-      {ev ? (
+      {ev && dates ? (
         <div className="hint">
           {rejected ? null : `${moveText(ev)}${ev.by ? ` (${ev.by})` : ''} · `}
           {fmtDate(ev.at)}
           {rejected?.by ? ` · ${rejected.by}` : ''}
         </div>
+      ) : ev && (rejected ? rejected.by : true) ? (
+        <div className="hint">{rejected ? rejected.by : `${moveText(ev)}${ev.by ? ` (${ev.by})` : ''}`}</div>
       ) : null}
     </div>
   );

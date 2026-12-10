@@ -139,7 +139,7 @@ describe("The Auditor's student page", () => {
     expect(await screen.findByText(/form was sent back to the candidate\. An e-mail with the reason was sent/)).toBeInTheDocument();
     expect(calls.find((c) => c.method === 'POST' && c.url.endsWith('/return'))?.body).toEqual({ reason: RETURN.reason });
     const card = await screen.findByRole('region', { name: 'Sent back to the candidate' });
-    expect(within(card).getByText(/With the candidate for correction since/)).toBeInTheDocument();
+    expect(within(card).getByText(/^With the candidate for correction\./)).toBeInTheDocument();
     expect(within(card).getByText(RETURN.reason)).toBeInTheDocument();
     expect(within(card).getByText(/E-mail sent to the candidate/)).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument());

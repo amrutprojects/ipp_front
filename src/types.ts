@@ -339,8 +339,8 @@ export interface Submitted {
   status: string;
 }
 
-/* OTP_PENDING, VERIFIED: signed up online, no form yet; CENTRE_ADDED: made by the centre (New student), no form yet. */
-export type Stage = 'OTP_PENDING' | 'VERIFIED' | 'CENTRE_ADDED' | 'BASIC_DONE' | 'MAIN_DONE' | 'SUBMITTED';
+/* VERIFIED: signed up online, no form yet (OTP verified or not); CENTRE_ADDED: made by the centre (New student), no form yet. */
+export type Stage = 'VERIFIED' | 'CENTRE_ADDED' | 'BASIC_DONE' | 'MAIN_DONE' | 'SUBMITTED';
 
 /*
  * A follow-up status: the code of a choice of Masters → Dropdown lists → Follow-up status (PENDING, CALLED, SECOND_CALL and
@@ -421,7 +421,6 @@ export type ApprovalFilter = 'AWAITING' | 'RETURNED' | 'WITH_CANDIDATE' | Approv
  * for the Auditor, RETURNED = of those, sent back by the Divisional Officer; BATCH = approved, waiting for a batch).
  */
 export const APPLICATION_STAGES = [
-  'OTP_PENDING',
   'VERIFIED',
   'CENTRE_ADDED',
   'BASIC_DONE',

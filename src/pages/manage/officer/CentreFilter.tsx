@@ -1,7 +1,7 @@
 import { useOfficerCentres } from './hooks';
 
 /*
- * The centre of the batches a list or the dashboard shows (GET /centres): every centre with a batch, by name. Showing and
+ * The centre of the batches a list or the dashboard shows (GET /centres): every active centre (and any with a batch), by name. Showing and
  * filtering only: it changes nobody's access. value / onChange: the centre code, '' = all centres.
  */
 export default function CentreFilter({ id, value, onChange }: { id: string; value: string; onChange: (code: string) => void }) {

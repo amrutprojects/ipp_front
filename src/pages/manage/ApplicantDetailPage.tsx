@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { api, ApiError, downloadFile, openFile } from '../../api';
 import { kb } from '../../components/DocumentField';
-import { fmtDate, Notice } from '../../components/ui';
+import { Notice } from '../../components/ui';
 import { fallbackView, viewRows } from '../../form';
 import {
   MAIN_FIELDS,
@@ -35,7 +35,6 @@ function cardOf(r: { key: string; custom: boolean }): (typeof CARDS)[number] {
   return QUALIFICATION.has(r.key) ? 'Qualification' : 'Basic Details';
 }
 const STAGE_LABEL: Record<Stage, string> = {
-  OTP_PENDING: 'Signed up online – OTP not verified',
   VERIFIED: 'Signed up online – form not started',
   CENTRE_ADDED: 'Added at the centre – form not started',
   BASIC_DONE: 'Step 1 filled (Basic Details)',
@@ -49,7 +48,8 @@ function stageOf(d: ApplicantDetail): Stage {
   if (d.steps.main_completed_at) return 'MAIN_DONE';
   if (d.steps.basic_completed_at) return 'BASIC_DONE';
   if (d.account.added_at_centre) return 'CENTRE_ADDED';
-  return d.account.email_verified_at ? 'VERIFIED' : 'OTP_PENDING';
+  /* An online sign-up with no form yet, OTP verified or not: the panel shows no OTP. */
+  return 'VERIFIED';
 }
 
 type Rows = [string, string | null | undefined][];
@@ -115,12 +115,7 @@ function DocumentCheckCell({
     <div className="doc-check">
       <span aria-live="polite">
         <span className={verified ? 'badge active' : 'badge'}>{verified ? 'Verified' : 'Not verified'}</span>
-        {verified && doc.verified?.at ? (
-          <span className="hint doc-check-by">
-            {doc.verified.by ? `${doc.verified.by} · ` : ''}
-            {fmtDate(doc.verified.at)}
-          </span>
-        ) : null}
+        {verified && doc.verified?.by ? <span className="hint doc-check-by">{doc.verified.by}</span> : null}
       </span>
       {editable ? (
         <button
@@ -142,17 +137,14 @@ function DocumentCheckCell({
   );
 }
 
-/* What the Auditor changed on the submitted form: when, who, and each field from → to. */
+/* What the Auditor changed on the submitted form: who, and each field from → to (no dates on the student's page). */
 function Changes({ edits }: { edits: FormEdit[] }) {
   return (
     <div className="fu-history approval-history">
       <ol>
         {edits.map((e, i) => (
           <li key={`${e.at}-${i}`}>
-            <div className="hint">
-              {fmtDate(e.at)}
-              {e.by ? ` · ${e.by}` : ''}
-            </div>
+            {e.by ? <div className="hint">Changed by {e.by}</div> : null}
             <ul className="change-list">
               {e.changes.map((c) => (
                 <li key={c.key}>
@@ -313,14 +305,6 @@ export default function ApplicantDetailPage() {
     ? (detail.history_clears ?? []).reduce<HistoryClear | null>((a, c) => (!a || Date.parse(c.at) > Date.parse(a.at) ? c : a), null)
     : null;
   const rejection = detail.active_rejection ?? null;
-  const dates: Rows = [
-    ['Account created', fmtDate(account.created_at)],
-    ['OTP verified', fmtDate(account.email_verified_at)],
-    ['Last login', fmtDate(account.last_login_at)],
-    ['Step 1 completed', fmtDate(steps.basic_completed_at)],
-    ['Step 2 completed', fmtDate(steps.main_completed_at)],
-    ['Submitted', fmtDate(steps.submitted_at)],
-  ];
 
   return (
     <ManageShell>
@@ -391,12 +375,9 @@ export default function ApplicantDetailPage() {
         {submitted ? (
           <div className="approval-state" role="group" aria-label="Approval stage">
             <b>Approval stage</b>
-            <ApprovalStageCell approval={detail.approval ?? null} waiting />
+            <ApprovalStageCell approval={detail.approval ?? null} waiting dates={false} />
           </div>
         ) : null}
-        <div className="mt16">
-          <Details rows={dates} />
-        </div>
       </section>
 
       {submitted ? <ReturnsCard returns={returns.data} /> : null}
@@ -424,7 +405,7 @@ export default function ApplicantDetailPage() {
           ) : null}
           {lastClear ? (
             <p className="hint" style={{ margin: '0 0 8px' }}>
-              Approval history cleared on {fmtDate(lastClear.at)} by {lastClear.by}
+              Approval history cleared by {lastClear.by}
             </p>
           ) : null}
           <ApprovalHistory events={detail.history ?? []} />
@@ -480,7 +461,6 @@ export default function ApplicantDetailPage() {
               <tr>
                 <th>Document</th>
                 <th>File</th>
-                <th>Uploaded</th>
                 {submitted ? <th>Verification</th> : null}
                 <th className="doc-actions-cell">
                   <span className="sr-only">Actions</span>
@@ -503,7 +483,6 @@ export default function ApplicantDetailPage() {
                       <span className="muted">Not uploaded</span>
                     )}
                   </td>
-                  <td className="nowrap">{doc.file ? fmtDate(doc.file.uploaded_at) : '—'}</td>
                   {submitted ? (
                     <td>
                       {doc.file ? (
@@ -596,10 +575,7 @@ export default function ApplicantDetailPage() {
               <li key={`${f.at}-${i}`}>
                 <div className="row">
                   <span className={`badge fu-${f.status}`}>{f.status_label}</span>
-                  <span className="hint">
-                    {fmtDate(f.at)}
-                    {f.by ? ` · ${f.by}` : ''}
-                  </span>
+                  {f.by ? <span className="hint">{f.by}</span> : null}
                 </div>
                 {f.note ? <p className="fu-note-full">{f.note}</p> : null}
               </li>

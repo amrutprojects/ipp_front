@@ -208,7 +208,8 @@ describe('Tracking panel: one student', () => {
   });
 
   it.each<[string, Partial<ApplicantDetail['account']>, string]>([
-    ['signed up online, OTP not verified', { email_verified_at: null }, 'Signed up online – OTP not verified'],
+    /* No OTP in the panel: an online sign-up without a form is "form not started", OTP verified or not. */
+    ['signed up online, OTP not verified', { email_verified_at: null }, 'Signed up online – form not started'],
     ['signed up online, no form yet', {}, 'Signed up online – form not started'],
     ['added at the centre, no form yet', { added_at_centre: true }, 'Added at the centre – form not started'],
   ])('a student %s shows where they are', async (_, account, label) => {
@@ -397,7 +398,8 @@ describe('Tracking panel: one student', () => {
     expect(within(docs).getByText('1 of 2 documents verified')).toBeInTheDocument();
     expect(within(docs).getByText('2 of 3 documents uploaded')).toBeInTheDocument();
     const photo = within(docs).getByRole('row', { name: /photo\.jpg/ });
-    expect(photo).toHaveTextContent(/Verified.*Program Admin · 25 Nov(ember)? 2026/);
+    expect(photo).toHaveTextContent(/Verified.*Program Admin/);
+    expect(photo).not.toHaveTextContent(/2026/);
     /* A document that is not uploaded has nothing to verify. */
     expect(within(within(docs).getByRole('row', { name: /Applicant Video/ })).queryByRole('button')).not.toBeInTheDocument();
 
@@ -495,7 +497,8 @@ describe('Tracking panel: one student', () => {
     const docs = await screen.findByRole('region', { name: 'Documents' });
     await findSignedInRole('Viewer');
     expect(within(docs).getByText('1 of 2 documents verified')).toBeInTheDocument();
-    expect(within(docs).getByRole('row', { name: /photo\.jpg/ })).toHaveTextContent(/Verified.*Program Admin · 25 Nov(ember)? 2026/);
+    expect(within(docs).getByRole('row', { name: /photo\.jpg/ })).toHaveTextContent(/Verified.*Program Admin/);
+    expect(within(docs).getByRole('row', { name: /photo\.jpg/ })).not.toHaveTextContent(/2026/);
     expect(screen.queryByRole('button', { name: /^(Verify|Undo|Approve)/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Edit form' })).not.toBeInTheDocument();
   });
@@ -569,7 +572,8 @@ describe('Tracking panel: one student', () => {
     );
     renderAt(`/manage/applicants/${ID}`);
     const changes = await screen.findByRole('region', { name: 'Changes' });
-    expect(changes).toHaveTextContent(/25 Nov(ember)? 2026.*Program Admin/);
+    expect(changes).toHaveTextContent('Changed by Program Admin');
+    expect(changes).not.toHaveTextContent(/2026/);
     expect(changes).toHaveTextContent('Father Name: Suresh Jadav → Suresh Jadhav');
     expect(changes).toHaveTextContent('Landmark: — → Near the bus stand');
   });
@@ -621,7 +625,8 @@ describe('Tracking panel: one student', () => {
     const card = await screen.findByRole('region', { name: 'Approval history' });
     const moves = within(card).getAllByRole('listitem');
     expect(moves).toHaveLength(4);
-    expect(moves[0]).toHaveTextContent(/Rejected by COEP.*sent back to Divisional Officer.*24 Nov(ember)? 2026.*COEP Reviewer.*Rejection reason: Photo is not clear/);
+    expect(moves[0]).toHaveTextContent(/Rejected by COEP.*sent back to Divisional Officer.*COEP Reviewer.*Rejection reason: Photo is not clear/);
+    expect(moves[0]).not.toHaveTextContent(/2026/);
     expect(moves[1]).toHaveTextContent(/Approved by Divisional Officer.*sent to COEP.*Divisional Officer Pune/);
     expect(moves[2]).toHaveTextContent(/Put into a batch.*sent to Divisional Officer/);
     expect(moves[3]).toHaveTextContent(/Approved by Auditor.*waiting for a batch.*Program Auditor/);

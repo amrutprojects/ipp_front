@@ -4,7 +4,6 @@ import { MemoryRouter } from 'react-router-dom';
 import App from '../src/App';
 import ApproveDialog from '../src/pages/manage/ApproveDialog';
 import { capacityText } from '../src/pages/manage/BatchCapacity';
-import { fmtDate } from '../src/components/ui';
 import type {
   ActionState,
   Applicant,
@@ -493,15 +492,15 @@ describe("Clear history, Change batch and the batch transfers on a student's pag
     expect(await within(card).findByRole('button', { name: 'Clear history of Returned Student' })).toBeEnabled();
     expect(within(card).getByRole('button', { name: 'Change batch of Returned Student' })).toBeEnabled();
     expect(card).toHaveTextContent('Reason for correction (Divisional Officer): Aadhaar copy is not readable');
-    expect(card).toHaveTextContent(`Approval history cleared on ${fmtDate('2026-12-01T09:00:00Z')} by Program Auditor`);
+    expect(card).toHaveTextContent('Approval history cleared by Program Auditor');
     expect(card).not.toHaveTextContent('First Auditor');
 
     const transfers = await screen.findByRole('region', { name: 'Batch transfer history' });
-    expect(within(transfers).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Original batch', 'From', 'To', 'When', 'By']);
+    expect(within(transfers).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Original batch', 'From', 'To', 'By']);
     const rows = within(transfers).getAllByRole('row').slice(1);
     expect(rows.map((r) => within(r).getAllByRole('cell').map((c) => c.textContent))).toEqual([
-      ['Batch 001IPP-B-0001', 'Batch 001IPP-B-0001', 'Batch 005IPP-B-0005', fmtDate('2026-11-30T10:00:00Z'), 'Program Auditor'],
-      ['Batch 001IPP-B-0001', 'Batch 005IPP-B-0005', 'Batch 008IPP-B-0008', fmtDate('2026-12-01T10:00:00Z'), '—'],
+      ['Batch 001IPP-B-0001', 'Batch 001IPP-B-0001', 'Batch 005IPP-B-0005', 'Program Auditor'],
+      ['Batch 001IPP-B-0001', 'Batch 005IPP-B-0005', 'Batch 008IPP-B-0008', '—'],
     ]);
     expect(gets(calls, `/manage/applicants/${STUDENT}/batch-transfers`)).toHaveLength(1);
   });

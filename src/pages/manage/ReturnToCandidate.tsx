@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError } from '../../api';
-import { Field, fmtDate, Modal, Notice } from '../../components/ui';
+import { Field, Modal, Notice } from '../../components/ui';
 import { EMAIL_STATUS_TEXT, REASON_MAX, REASON_MIN, type FormReturn, type Returns } from '../../returns';
 
 /*
@@ -125,8 +125,7 @@ export function ReturnsCard({ returns }: { returns: Returns | null }) {
       <h3>Sent back to the candidate</h3>
       {returns.open ? (
         <Notice tone="warn">
-          With the candidate for correction since {fmtDate(returns.open.at)}. It can be approved or edited once they save it, which
-          resubmits it.
+          With the candidate for correction. It can be approved or edited once they save it, which resubmits it.
         </Notice>
       ) : null}
       <div className="fu-history approval-history">
@@ -136,7 +135,6 @@ export function ReturnsCard({ returns }: { returns: Returns | null }) {
               <div className="row">
                 <span className="badge do-REJECTED">Rejected by {r.by}</span>
                 <span className="fs13">Sent back to the candidate</span>
-                <span className="hint">{fmtDate(r.at)}</span>
               </div>
               <p className="fu-note-full">
                 <b>Reason:</b> {r.reason}
@@ -144,7 +142,7 @@ export function ReturnsCard({ returns }: { returns: Returns | null }) {
               <p className="hint" style={{ margin: 0 }}>
                 {EMAIL_STATUS_TEXT[r.email_status]}
                 {' · '}
-                {r.resubmitted_at ? `Corrected and resubmitted by the candidate ${fmtDate(r.resubmitted_at)}` : 'Waiting for the candidate'}
+                {r.resubmitted_at ? 'Corrected and resubmitted by the candidate' : 'Waiting for the candidate'}
               </p>
             </li>
           ))}

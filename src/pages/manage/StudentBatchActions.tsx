@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useState } from 'react';
 import { api, ApiError } from '../../api';
-import { Field, fmtDate, Modal, Notice } from '../../components/ui';
+import { Field, Modal, Notice } from '../../components/ui';
 import type { ActionState, ApprovalActions, BatchOption, BatchOptions, BatchRef, BatchTransfer } from '../../types';
 
 /*
@@ -290,7 +290,6 @@ export function BatchTransfersCard({ id, version }: { id: string; version: numbe
                 <th>Original batch</th>
                 <th>From</th>
                 <th>To</th>
-                <th>When</th>
                 <th>By</th>
               </tr>
             </thead>
@@ -300,7 +299,6 @@ export function BatchTransfersCard({ id, version }: { id: string; version: numbe
                   <td>{batchCell(t.original_batch)}</td>
                   <td>{batchCell(t.from_batch)}</td>
                   <td>{batchCell(t.to_batch)}</td>
-                  <td className="nowrap">{fmtDate(t.at)}</td>
                   <td>{t.by ?? '—'}</td>
                 </tr>
               ))}
