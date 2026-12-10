@@ -52,6 +52,8 @@ export function AuthLayout({ children, wide, panel = 'student' }: { children: Re
   /* Tolerates a partial response: the panel is informational and must never break the form beside it. */
   const docs = options?.document_types ?? [];
   const brand = useBrand();
+  /* While self-registration is closed, students register at their centre: the panel says so instead of offering a sign-up. */
+  const atCentre = options?.registration_open === false;
 
   return (
     <div className="auth">
@@ -91,12 +93,18 @@ export function AuthLayout({ children, wide, panel = 'student' }: { children: Re
         <div className="auth-main">
           <div className="auth-hero">
             <p className="auth-eyebrow">
-              {panel === 'manage' ? T('ट्रॅकिंग व मंजुरी पॅनेल', 'Tracking & approvals panel') : T('ऑनलाइन नोंदणी', 'Online registration')}
+              {panel === 'manage'
+                ? T('ट्रॅकिंग व मंजुरी पॅनेल', 'Tracking & approvals panel')
+                : atCentre
+                  ? T('केंद्रावर नोंदणी', 'Registration at your centre')
+                  : T('ऑनलाइन नोंदणी', 'Online registration')}
             </p>
             <h2>
               {panel === 'manage'
                 ? T('प्रत्येक विद्यार्थ्याचा प्रवास — एकाच ठिकाणी.', "Every student's progress — in one place.")
-                : T('खाते तयार करा, फॉर्म भरा — एकाच पोर्टलवर.', 'Create your account, fill in your form — one portal.')}
+                : atCentre
+                  ? T('आपल्या प्रशिक्षण केंद्रावर नोंदणी करा.', 'Register at your training centre.')
+                  : T('खाते तयार करा, फॉर्म भरा — एकाच पोर्टलवर.', 'Create your account, fill in your form — one portal.')}
             </h2>
             <p>
               {panel === 'manage'
@@ -104,7 +112,12 @@ export function AuthLayout({ children, wide, panel = 'student' }: { children: Re
                     'केंद्रे, अधिकारी आणि कार्यक्रम टीम — प्रत्येक विद्यार्थी कुठपर्यंत पोहोचला ते पहा, फॉर्म मंजूर करा आणि बॅच व्यवस्थापित करा.',
                     'For centres, officers and the programme team — see how far each student got, approve forms and manage batches.',
                   )
-                : T(
+                : atCentre
+                  ? T(
+                      '३ महिन्यांच्या इंटर्नशिप प्लेसमेंट कार्यक्रमाची नोंदणी प्रशिक्षण केंद्रावर होते: केंद्र आपला फॉर्म भरते, कागदपत्रे अपलोड करते आणि मंजुरीसाठी पाठवते. केंद्रावर जाताना खालील कागदपत्रे सोबत ठेवा.',
+                      'Registration for the 3 Month Internship Placement Program is done at the training centres: the centre fills in your form, uploads your documents and sends it for approval. Take the documents below with you to the centre.',
+                    )
+                  : T(
                     '३ महिन्यांच्या इंटर्नशिप प्लेसमेंट कार्यक्रमासाठी ऑनलाइन नोंदणी: मोबाईल OTP ने खाते पडताळा, तीन टप्प्यांत फॉर्म भरा, कागदपत्रे अपलोड करा आणि आपल्या अर्जाची माहिती कधीही पहा.',
                     'Online registration for the 3 Month Internship Placement Program: verify your account with a mobile OTP, fill in the form in three steps, upload your documents and see your application any time.',
                   )}
@@ -123,8 +136,17 @@ export function AuthLayout({ children, wide, panel = 'student' }: { children: Re
               </ul>
             ) : (
               <div className="mode-tags">
-                <span className="mode-tag mode-off">{T('३ टप्प्यांचा ऑनलाइन फॉर्म', '3-STEP ONLINE FORM')}</span>
-                <span className="mode-tag mode-on">{T('मोबाईल OTP पडताळणी', 'MOBILE OTP VERIFIED')}</span>
+                {atCentre ? (
+                  <>
+                    <span className="mode-tag mode-off">{T('केंद्रावर भरलेला फॉर्म', 'FORM FILLED AT THE CENTRE')}</span>
+                    <span className="mode-tag mode-on">{T('केंद्राकडून कागदपत्र पडताळणी', 'DOCUMENTS VERIFIED BY THE CENTRE')}</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="mode-tag mode-off">{T('३ टप्प्यांचा ऑनलाइन फॉर्म', '3-STEP ONLINE FORM')}</span>
+                    <span className="mode-tag mode-on">{T('मोबाईल OTP पडताळणी', 'MOBILE OTP VERIFIED')}</span>
+                  </>
+                )}
               </div>
             )}
           </div>

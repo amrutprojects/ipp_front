@@ -111,7 +111,7 @@ function Pipeline({ figures, centre, chain }: FiguresProps) {
           )]),
           ...(chain?.coep === false ? [] : [row('COEP approved', 'coepApproved', p.coepApproved, applicationsPath({ past: 'COEP', centre }), 'the forms the COEP approved')]),
           row(
-            'SARTHI HO approved',
+            'Final approved',
             'finalApproved',
             p.finalApproved,
             applicationsPath({ stage: 'APPROVED', centre }),

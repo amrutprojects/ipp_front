@@ -401,6 +401,20 @@ describe('Student portal while self-registration is closed', () => {
     expect(await screen.findByText('Online registration is closed')).toBeInTheDocument();
   });
 
+  it('the sign-in panel follows the setting: register at the centre while closed, the online sign-up while open', async () => {
+    mockApi({ options: { registration_open: false } });
+    const closed = await renderAt('/login');
+    expect(await screen.findByRole('heading', { name: 'Register at your training centre.' })).toBeInTheDocument();
+    expect(screen.getByText('FORM FILLED AT THE CENTRE')).toBeInTheDocument();
+    expect(screen.queryByText('MOBILE OTP VERIFIED')).not.toBeInTheDocument();
+    closed.unmount();
+
+    mockApi({ options: { registration_open: true } });
+    await renderAt('/login');
+    expect(await screen.findByRole('heading', { name: 'Create your account, fill in your form — one portal.' })).toBeInTheDocument();
+    expect(screen.getByText('MOBILE OTP VERIFIED')).toBeInTheDocument();
+  });
+
   it('when the API does not say it is open, it counts as closed: no Register link', async () => {
     mockApi({ options: { registration_open: undefined } });
     await renderAt('/login');

@@ -96,7 +96,7 @@ function WorkLists({ summary, batches }: { summary: ApprovalSummary; batches: nu
  * (the Super Admin holds every level and can switch between the three). A level that is off has no dashboard.
  */
 const PERSONAS = {
-  HO: { label: 'Head Office', title: 'Head Office Dashboard', sub: 'How SARTHI tracks the programme: statewide, live.' },
+  HO: { label: 'Head Office', title: 'Head Office Dashboard', sub: 'How the programme is doing statewide, live.' },
   COEP: { label: 'COEP', title: 'COEP Dashboard', sub: 'How COEP tracks training, assessment and certification.' },
   DO: { label: 'Divisional Officer', title: 'Divisional Officer Dashboard', sub: 'How your districts are doing, live.' },
 } as const;
