@@ -494,7 +494,9 @@ export function FormWizard({
         <p className="sub">
           {step === 3
             ? 'Please fill in all required fields marked with *'
-            : 'Your answers are saved as you type, so you can log out and continue later. Fields marked * are mandatory.'}
+            : realm === 'student'
+              ? 'Your answers are saved as you type, so you can log out and continue later. Fields marked * are mandatory.'
+              : 'The answers are saved as you type, so the form can be continued later from Student tracking. Fields marked * are mandatory.'}
         </p>
         {failure ? <Notice tone="error">{failure}</Notice> : null}
 
@@ -587,9 +589,11 @@ export function FormWizard({
       ) : null}
 
       {confirmSubmit ? (
-        <Modal alert title="Submit your form?" onClose={() => !busy && setConfirmSubmit(false)}>
+        <Modal alert title={realm === 'student' ? 'Submit your form?' : "Submit the student's form?"} onClose={() => !busy && setConfirmSubmit(false)}>
           <p>
-            Are you sure you want to submit your form? It goes to the programme office for verification.{' '}
+            {realm === 'student'
+              ? 'Are you sure you want to submit your form? It goes to the programme office for verification.'
+              : "Are you sure you want to submit the student's form? It then waits for your centre to verify the documents and approve it."}{' '}
             <b>Once submitted, it cannot be edited or submitted again.</b>
           </p>
           <div className="actions">

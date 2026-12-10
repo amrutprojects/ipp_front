@@ -5481,3 +5481,66 @@ a.kpi.hero .kpi-t::after {
 .ps-sb-close:focus-visible {
   outline-color: #ffb26b;
 }
+
+/* A table's hidden screen-reader labels stay inside its scrolling box (they widened the page on phones). */
+.tbl-wrap {
+  position: relative;
+}
+
+/* The sidebar: a slim, quiet scrollbar and smooth scrolling; it slides in and out softly on tablets and phones. */
+.ps-sidebar {
+  scroll-behavior: smooth;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.28) transparent;
+  scrollbar-gutter: stable;
+}
+.ps-sidebar::-webkit-scrollbar {
+  width: 6px;
+}
+.ps-sidebar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.ps-sidebar::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.28);
+  border-radius: 999px;
+}
+.ps-sidebar:hover::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.45);
+}
+@media (max-width: 1024px) {
+  .ps-sidebar {
+    transition: transform 0.3s cubic-bezier(0.22, 0.61, 0.36, 1);
+    will-change: transform;
+  }
+  .ps-backdrop {
+    animation: ps-fade 0.25s ease-out;
+  }
+}
+@keyframes ps-fade {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ps-sidebar {
+    scroll-behavior: auto;
+    transition: none;
+  }
+  .ps-backdrop {
+    animation: none;
+  }
+}
+
+/* The bell's list on phones: across the screen under the top bar, never cut off at the left edge. */
+@media (max-width: 600px) {
+  .bell-panel {
+    position: fixed;
+    left: 8px;
+    right: 8px;
+    top: calc(var(--ps-top, 64px) + 6px);
+    width: auto;
+    max-height: calc(100vh - var(--ps-top, 64px) - 24px);
+  }
+}

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, type PageMeta } from '../../api';
-import { fmtDate, Notice } from '../../components/ui';
+import { Notice } from '../../components/ui';
 import type { ActivityItem } from '../../types';
 import { ManageShell } from './ManageLayout';
 
@@ -15,13 +15,13 @@ export const actionText = (action: string) => {
 /* A record id: the start of a UUID is enough to tell it; a name such as officer_chain is kept whole. */
 const shortId = (id: string) => (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(id) ? id.slice(0, 8) : id);
 
+/* Who did what, and on which record (no When column). */
 export function ActivityTable({ items, loading }: { items: ActivityItem[]; loading?: boolean }) {
   return (
     <div className="tbl-wrap">
       <table className="tbl">
         <thead>
           <tr>
-            <th>When</th>
             <th>User</th>
             <th>Action</th>
             <th>Record</th>
@@ -31,14 +31,13 @@ export function ActivityTable({ items, loading }: { items: ActivityItem[]; loadi
         <tbody>
           {items.length === 0 ? (
             <tr>
-              <td colSpan={5} className="center muted" style={{ padding: 28 }}>
+              <td colSpan={4} className="center muted" style={{ padding: 28 }}>
                 {loading ? 'Loading…' : 'No activity.'}
               </td>
             </tr>
           ) : (
             items.map((a) => (
               <tr key={a.id}>
-                <td className="nowrap">{fmtDate(a.at)}</td>
                 <td>
                   {a.user_name ?? '—'}
                   {a.username ? <span className="hint"> · {a.username}</span> : null}

@@ -187,6 +187,9 @@ describe('Tracking panel login', () => {
     await userEvent.click(screen.getByRole('button', { name: /log ?in/i }));
     expect(await screen.findByRole('heading', { name: 'Overview' })).toBeInTheDocument();
     expect(where()).toBe('/manage/overview');
+    /* Recent activity: who did what, without the When column. */
+    const activity = (await screen.findByRole('heading', { name: 'Recent activity' })).nextElementSibling as HTMLElement;
+    expect(within(activity).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['User', 'Action', 'Record', 'IP']);
   });
 });
 
@@ -460,6 +463,8 @@ describe('Overview and Activity (the Super Admin’s)', () => {
     const line = await screen.findByRole('row', { name: /User create/ });
     expect(line).toHaveTextContent('user abcdef12');
     expect(line).toHaveTextContent('10.0.0.1');
+    /* No When column. */
+    expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['User', 'Action', 'Record', 'IP']);
     await userEvent.type(screen.getByRole('textbox', { name: 'Search the activity' }), 'batch');
     await waitFor(() => {
       const last = calls.filter((c) => c.path === '/manage/activity').pop()!;
