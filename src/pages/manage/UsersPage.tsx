@@ -154,7 +154,8 @@ export default function UsersPage() {
         </select>
       </div>
       <div className="tbl-wrap">
-        <table className="tbl">
+        {/* stack: on phones each user is a card, each value under its column's name. */}
+        <table className="tbl stack">
           <thead>
             <tr>
               <th>#</th>
@@ -182,24 +183,32 @@ export default function UsersPage() {
                 const self = u.id === me?.id;
                 return (
                   <tr key={u.id}>
-                    <td>{i + 1}</td>
-                    <td>
+                    <td className="stack-no">{i + 1}</td>
+                    <td className="stack-title">
                       <b>{u.name}</b>
                       {self ? <span className="muted fs13"> (you)</span> : null}
                     </td>
-                    <td className="mono">{u.username}</td>
-                    <td>{u.email}</td>
-                    <td className="nowrap">{u.mobile ?? '—'}</td>
-                    <td>
+                    <td className="mono" data-label="Username">
+                      {u.username}
+                    </td>
+                    <td data-label="Email">{u.email}</td>
+                    <td className="nowrap" data-label="Mobile">
+                      {u.mobile ?? '—'}
+                    </td>
+                    <td data-label="Role">
                       <span className={`badge ${u.role.is_super ? 'role-ADMIN' : 'role-VIEWER'}`}>{u.role.name}</span>
                     </td>
-                    <td>{centresText(u)}</td>
-                    <td>
+                    <td data-label="Centres">{centresText(u)}</td>
+                    <td data-label="Status">
                       <span className={`badge ${u.is_active ? 'active' : 'inactive'}`}>{u.is_active ? 'Active' : 'Inactive'}</span>
                     </td>
-                    <td className="nowrap">{fmtDate(u.last_login_at)}</td>
-                    <td className="nowrap">{fmtDate(u.created_at)}</td>
-                    <td>
+                    <td className="nowrap" data-label="Last login">
+                      {fmtDate(u.last_login_at)}
+                    </td>
+                    <td className="nowrap" data-label="Created">
+                      {fmtDate(u.created_at)}
+                    </td>
+                    <td className="stack-actions">
                       {/* Not oneself: nobody deactivates or deletes their own account. */}
                       <RowActions
                         name={u.name}

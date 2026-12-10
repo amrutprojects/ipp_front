@@ -5544,3 +5544,90 @@ a.kpi.hero .kpi-t::after {
     max-height: calc(100vh - var(--ps-top, 64px) - 24px);
   }
 }
+
+/*
+ * A table marked "stack" (Users) on phones: each row a card, each value under its column's name (data-label); the name
+ * on top, the buttons at the bottom. Wider screens keep the table.
+ */
+@media (max-width: 760px) {
+  .tbl-wrap:has(> .tbl.stack) {
+    overflow: visible;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  .tbl.stack,
+  .tbl.stack tbody {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+  .tbl.stack thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .tbl.stack tbody tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px 14px;
+    margin: 0 0 12px;
+    padding: 14px 16px;
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
+  }
+  .tbl.stack tbody td {
+    display: block;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-size: 14px;
+  }
+  .tbl.stack td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 2px;
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .tbl.stack td.stack-no {
+    display: none;
+  }
+  .tbl.stack td.stack-title {
+    grid-column: 1 / -1;
+    font-size: 16px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .tbl.stack td[data-label="Email"] {
+    grid-column: 1 / -1;
+  }
+  .tbl.stack td.stack-actions {
+    grid-column: 1 / -1;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+  }
+  .tbl.stack td.stack-actions > * {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .tbl.stack td[colspan] {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 340px) {
+  .tbl.stack tbody tr {
+    grid-template-columns: 1fr;
+  }
+}
