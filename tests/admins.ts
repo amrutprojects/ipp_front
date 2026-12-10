@@ -29,8 +29,6 @@ export const ALL_PERMISSIONS: Permission[] = [
   'masters.edit',
   'centres.view',
   'centres.edit',
-  'link.view',
-  'link.manage',
   'cms.view',
   'cms.edit',
   'activity.view',

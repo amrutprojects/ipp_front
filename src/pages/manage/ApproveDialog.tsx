@@ -5,7 +5,7 @@ import type { Applicant } from '../../types';
 
 /*
  * Why the Auditor approves a form a second time (after a rejection or a return to the candidate): kept in the form's
- * approval history and sent to Sarthi with it. A first approval asks for none (as the API checks it).
+ * approval history. A first approval asks for none (as the API checks it).
  */
 export const APPROVAL_REASON_MIN = 3;
 export const APPROVAL_REASON_MAX = 500;
@@ -16,7 +16,7 @@ export type ApproveTarget = { kind: 'one'; applicant: Applicant } | { kind: 'sel
 /*
  * The confirmation before approving — POST /manage/applicants/:id/approve or /manage/applicants/approve-selected on Yes. A
  * second approval (approval.reason_required, or the API says so: 422) asks for the reason, one for all the selected forms.
- * An approved form waits for a batch, which then goes to the Divisional Officer (in Sarthi). A student sent back to the
+ * An approved form waits for a batch, which then goes to the Divisional Officer (IPP Approvals). A student sent back to the
  * Auditor is already in a batch: approving sends them straight back to the Divisional Officer in it.
  */
 export default function ApproveDialog({

@@ -12,7 +12,7 @@ export function moveText(e: ApprovalEvent): string {
 /*
  * Approval stage (the list, a batch, and a student's page): after the Auditor (this panel) approves a submitted form it
  * waits for a batch; the batch goes to the Divisional Officer of its district → COEP → Head Office, or the Super Admin while
- * Head Office approval is off (all in Sarthi), each approving or rejecting. A rejection sends the student back one stage, in
+ * Head Office approval is off (all in IPP Approvals), each approving or rejecting. A rejection sends the student back one stage, in
  * the same batch, with the reason shown here; the last approval is final.
  * `waiting` = the form is submitted and with the Auditor; `batch` = name the student's batch (not on the batch's own page).
  */

@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import App from '../src/App';
+import { resetAppHeader, showAppHeader } from '../src/appHeader';
 import { homeOf } from '../src/pages/manage/ManageLayout';
 import type {
   ApplicationDetail,
@@ -217,23 +218,52 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks();
   localStorage.clear();
+  resetAppHeader();
 });
 
 describe('Approvals in the menu', () => {
+  it('"Final approved candidates: View" keeps an officer in the frame; the badge is the letters without a CMS logo', async () => {
+    mockApi({ role: ['officer.view', 'officer.division', 'final_approved.view'] });
+    renderAt('/manage/officer');
+    const menu = await screen.findByRole('complementary', { name: 'Menu' });
+    const badge = menu.querySelector('.sa-sb-logo')!;
+    expect(badge).toHaveTextContent('IPP');
+    expect(badge.querySelector('img')).toBeNull();
+    expect(screen.queryByRole('navigation', { name: 'Tracking panel sections' })).not.toBeInTheDocument();
+  });
+
+  it('the badge shows the CMS right-hand logo (else the left one), decorative', async () => {
+    const logo = (side: string) => ({ path: `/app-header/logos/${side}`, version: '7' });
+    showAppHeader({ logos: { left: logo('left'), right: logo('right') } });
+    mockApi({ role: ['officer.view', 'officer.coep'] });
+    const { unmount } = renderAt('/manage/officer');
+    let badge = (await screen.findByRole('complementary', { name: 'Menu' })).querySelector('.sa-sb-logo')!;
+    expect(badge).toHaveAttribute('aria-hidden', 'true');
+    expect(badge.querySelector('img')).toHaveAttribute('alt', '');
+    expect(badge.querySelector('img')!.getAttribute('src')).toMatch(/\/app-header\/logos\/right\?v=7$/);
+    unmount();
+
+    showAppHeader({ logos: { left: logo('left'), right: null } });
+    renderAt('/manage/officer');
+    badge = (await screen.findByRole('complementary', { name: 'Menu' })).querySelector('.sa-sb-logo')!;
+    expect(badge.querySelector('img')!.getAttribute('src')).toMatch(/\/app-header\/logos\/left\?v=7$/);
+  });
+
   it("an officer whose permissions are only officer.* sees Sarthi's frame: its menu, top bar and breadcrumbs, without Officers", async () => {
     mockApi({ role: ['officer.view', 'officer.coep'] });
     renderAt('/manage/officer');
     expect(await screen.findByRole('heading', { name: 'COEP Dashboard' })).toBeInTheDocument();
     /* Sarthi's sidebar: IPP Approvals → IPP Dashboard and Applications; not the panel's sections. */
     const menu = within(screen.getByRole('complementary', { name: 'Menu' }));
-    expect(menu.getByText('Sarthi Admin')).toBeInTheDocument();
+    expect(menu.getByText('Internship & Placement')).toBeInTheDocument();
+    expect(menu.queryByText(/Sarthi/i)).not.toBeInTheDocument();
     expect(menu.getAllByRole('button').map((b) => b.textContent)).toEqual(['IPP Dashboard', 'Applications', 'Collapse']);
     expect(menu.getByRole('button', { name: 'IPP Dashboard' })).toHaveAttribute('aria-current', 'page');
     expect(screen.queryByRole('navigation', { name: 'Tracking panel sections' })).not.toBeInTheDocument();
     /* Sarthi's pills under the title, and its breadcrumbs. */
     expect(links('IPP approvals')).toEqual(['Dashboard', 'Applications', 'Batches']);
     expect(screen.getByRole('link', { name: 'IPP Approvals' })).toHaveAttribute('href', '/manage/officer');
-    await waitFor(() => expect(document.title).toBe('COEP Dashboard — SARTHI Admin'));
+    await waitFor(() => expect(document.title).toBe('COEP Dashboard — IPP Approvals'));
 
     /* The top bar's user menu: who is signed in, the role, and Sign out. */
     await userEvent.click(screen.getByRole('button', { name: /Program Admin/ }));
@@ -245,7 +275,7 @@ describe('Approvals in the menu', () => {
   it("in Sarthi's frame the list has Sarthi's pager and a Batch filter with a search box", async () => {
     const calls = mockApi({ role: ['officer.view', 'officer.division'] });
     renderAt('/manage/officer/applications');
-    await waitFor(() => expect(document.title).toBe('IPP applications — SARTHI Admin'));
+    await waitFor(() => expect(document.title).toBe('IPP applications — IPP Approvals'));
     const pager = await screen.findByRole('navigation', { name: 'Pagination' });
     expect(within(pager).getAllByRole('button').map((b) => b.textContent)).toEqual(['‹', '1 / 1', '›']);
     expect(within(pager).getByRole('button', { name: '1 / 1' })).toHaveAttribute('aria-current', 'page');

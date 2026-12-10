@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { logoSrc, useAppHeader } from '../../../appHeader';
 import { useManage } from '../../../session';
 import type { Admin } from '../../../types';
 import { APPLICATIONS_PATH, DASHBOARD_PATH } from './utils';
@@ -17,7 +18,9 @@ export const useInSarthiFrame = (): boolean => useContext(InFrame);
 
 /* A login that only decides forms (Divisional Officer, COEP, Head Office): Sarthi's frame instead of the panel's. */
 export function inSarthiFrame(user: Admin | null): boolean {
-  return !!user && !user.is_super && user.permissions.length > 0 && user.permissions.every((p) => p.startsWith('officer.'));
+  /* "Final approved candidates: View" (migration 0022 gave it to every role) does not take an officer out of the frame. */
+  const own = user?.permissions.filter((p) => p !== 'final_approved.view') ?? [];
+  return !!user && !user.is_super && own.length > 0 && own.every((p) => p.startsWith('officer.'));
 }
 
 export interface Crumb {
@@ -145,11 +148,11 @@ export function SarthiFrame({
   const [open, setOpen] = useState(false);
   const [menu, setMenu] = useState(false);
 
-  /* Sarthi's page title: "<page> — SARTHI Admin" (the page's own name, else its last breadcrumb). */
+  /* The page title: "<page> — IPP Approvals" (the page's own name, else its last breadcrumb). */
   const last = docTitle ?? (crumbs.length ? crumbs[crumbs.length - 1]!.l : 'IPP Approvals');
   useEffect(() => {
     const before = document.title;
-    document.title = `${last} — SARTHI Admin`;
+    document.title = `${last} — IPP Approvals`;
     return () => {
       document.title = before;
     };
@@ -187,15 +190,25 @@ export function SarthiFrame({
     </button>
   );
 
+  /* The sidebar's badge: the right-hand logo of CMS → Signed-in header (SARTHI), else the left one, else the letters. */
+  const header = useAppHeader();
+  const brandLogo = header.logos.right ?? header.logos.left;
+
   return (
     <div className={'sa-shell' + (collapsed ? ' collapsed' : '')}>
       <aside className={'sa-sidebar' + (open ? ' open' : '')} aria-label="Menu">
         <div className="sa-sb-brand">
-          <span className="sa-sb-logo" aria-hidden="true">
-            S
-          </span>
+          {brandLogo ? (
+            <span className="sa-sb-logo has-img" aria-hidden="true" style={{ background: '#fff', padding: 3 }}>
+              <img src={logoSrc(brandLogo)} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }} />
+            </span>
+          ) : (
+            <span className="sa-sb-logo" aria-hidden="true">
+              IPP
+            </span>
+          )}
           <div className="sa-sb-brand-txt">
-            <b>Sarthi Admin</b>
+            <b>Internship &amp; Placement</b>
           </div>
         </div>
         <nav className="sa-sb-scroll">

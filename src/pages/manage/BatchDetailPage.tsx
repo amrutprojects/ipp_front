@@ -11,7 +11,6 @@ import { batchDates, deliveryLabel, NO_PLAN, otherCentreText, planChanges, planO
 import BatchPlanFields, { checkPlan, useTechnologies } from './BatchPlanFields';
 import { CapacityBlock } from './BatchCapacity';
 import { BatchRunCell, BatchRunHistory } from './BatchRun';
-import BatchSync from './BatchSync';
 import { BATCH_FIELDS, useActiveCentres } from './CreateBatchDialog';
 import { ManageShell } from './ManageLayout';
 import { StudentActions } from './StudentBatchActions';
@@ -179,7 +178,6 @@ export default function BatchDetailPage() {
         Technology: <b>{technologyLabel(batch)}</b>
         {otherCentre ? ` · ${otherCentre}` : ''}
       </p>
-      <BatchSync batch={batch} onRetried={() => void load()} />
       <CapacityBlock
         batch={batch}
         canEdit={canEdit}

@@ -20,7 +20,6 @@ import {
   type WelcomeForm,
 } from '../../validation';
 import { SETTING_TITLE, type RejectionSettings } from '../../returns';
-import LinkSection from './LinkSection';
 import RegistrationSection from './RegistrationSection';
 import { ManageShell } from './ManageLayout';
 
@@ -570,7 +569,6 @@ function BatchSection() {
 const CENTRE_KEY = 'ipp.settings.centre';
 
 export default function SettingsPage() {
-  const canSeeLink = useCan('link.view');
   const isSuper = useIsSuper();
   const [centres, setCentres] = useState<BatchSizes['centres'] | null>(null);
   const [error, setError] = useState('');
@@ -628,7 +626,6 @@ export default function SettingsPage() {
           </Fragment>
         </SettingsCentre.Provider>
       ) : null}
-      {canSeeLink ? <LinkSection /> : null}
       {/* Portal-wide, not a centre's: the Super Admin's alone. */}
       {isSuper ? <RegistrationSection /> : null}
     </ManageShell>

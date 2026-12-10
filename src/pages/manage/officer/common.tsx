@@ -68,7 +68,7 @@ export function OfficerShell({
   className?: string;
   crumbs?: Crumb[];
   tab?: Tab;
-  /* The browser tab's title in Sarthi's frame ("<title> — SARTHI Admin"), as Sarthi names the page. */
+  /* The browser tab's title in the officers' frame ("<title> — IPP Approvals"). */
   docTitle?: string;
 }) {
   const { user } = useManage();

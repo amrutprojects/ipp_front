@@ -6,7 +6,6 @@ import type { Batch, BatchPlace } from '../../types';
 import { CapacityBadge } from './BatchCapacity';
 import { batchDates, deliveryLabel } from './batchPlan';
 import { BatchRunCell } from './BatchRun';
-import BatchSync from './BatchSync';
 import { ManageShell } from './ManageLayout';
 import { useCan } from '../../session';
 
@@ -143,7 +142,6 @@ export default function BatchesPage() {
                   <td>{b.capacity ? <CapacityBadge capacity={b.capacity} /> : '—'}</td>
                   <td>
                     {batchPlaces(b)}
-                    <BatchSync batch={b} onRetried={() => void load()} />
                   </td>
                   <td>
                     <BatchRunCell batch={b} canEdit={canEdit} onChanged={() => void load()} />

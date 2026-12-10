@@ -551,8 +551,6 @@ export interface Batch {
   stages: Record<BatchPlace, number>;
   /* Students whose latest move was a rejection, not approved again yet. */
   rejected: number;
-  /* Whether Sarthi has the batch as it is now; null = nothing was sent of it (absent from an older API). */
-  sync?: { status: 'SENT' | 'WAITING' | 'FAILED'; error: string | null; sent_at: string | null } | null;
   created_at: string;
   created_by: string | null;
   updated_at: string;
@@ -668,31 +666,6 @@ export interface BatchSettings extends SavedMeta {
 export interface BatchSizes {
   centres: { centre_id: string; name: string; size: number }[];
   district_required?: boolean;
-}
-/* GET /manage/link: the connection to Sarthi, where the officers decide, and the messages that are not sent. */
-export interface LinkItem {
-  id: string;
-  /* SUBMIT = added to a batch (Add candidates), TRANSFER = moved to another batch, CLEAR = approval history cleared. */
-  /* CLEAR and TRANSFER are an admin's to see: a viewer gets STUDENT for them. */
-  kind: 'BATCH' | 'BATCH_UPDATE' | 'RESUBMIT' | 'UPDATE' | 'SUBMIT' | 'TRANSFER' | 'CLEAR' | 'STUDENT';
-  batch: { id: string; code: string; name: string };
-  student: { id: string; name: string; registration_id: string | null } | null;
-  status: 'PENDING' | 'FAILED';
-  attempts: number;
-  next_attempt_at: string;
-  error: string | null;
-  created_at: string;
-}
-export interface LinkStatus {
-  enabled: boolean;
-  configured: boolean;
-  host: string | null;
-  pending: number;
-  failed: number;
-  last_sent_at: string | null;
-  last_received_at: string | null;
-  /* Oldest first, at most 100. */
-  items: LinkItem[];
 }
 /* The Auditor's verification of one uploaded document: who and when. */
 export interface DocumentCheck {
@@ -934,8 +907,6 @@ export type Permission =
   | 'masters.edit'
   | 'centres.view'
   | 'centres.edit'
-  | 'link.view'
-  | 'link.manage'
   | 'cms.view'
   | 'cms.edit'
   | 'activity.view'
