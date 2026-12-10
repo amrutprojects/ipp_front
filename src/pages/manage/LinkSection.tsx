@@ -4,6 +4,7 @@ import { api, ApiError } from '../../api';
 import { fmtDate, Notice } from '../../components/ui';
 import { useCan } from '../../session';
 import type { LinkItem, LinkStatus } from '../../types';
+import { rememberLinkState } from './linkState';
 
 /* What a message tells Sarthi. */
 const KIND: Record<LinkItem['kind'], string> = {
@@ -39,7 +40,9 @@ export default function LinkSection() {
 
   const load = useCallback(async () => {
     try {
-      setStatus((await api<LinkStatus>('/manage/link', { realm: 'manage' })).data);
+      const { data } = await api<LinkStatus>('/manage/link', { realm: 'manage' });
+      rememberLinkState(data.enabled);
+      setStatus(data);
       setError('');
     } catch (e) {
       if (e instanceof ApiError && e.status === 404) setMissing(true);
@@ -73,12 +76,20 @@ export default function LinkSection() {
 
   if (missing) return null;
   const s = status && state(status);
+  /*
+   * Off (after go-live, docs/RUNBOOK_OFFICERS.md): the officers decide in IPP and nothing is sent. Changes are still kept, so
+   * Sarthi gets them if the connection is switched on again (rollback); until then they are not waiting for anything, and
+   * trying them again or testing the connection does nothing.
+   */
+  const off = status ? !status.enabled : false;
+  const canAct = canEdit && !off;
   return (
     <section className="card" aria-labelledby="link-title">
       <h2 id="link-title">Sarthi connection</h2>
       <p className="sub">
-        Batches go to Sarthi, where the Divisional Officer, COEP and Head Office or Super Admin decide; their decisions come back by
-        themselves. The connection is switched on on the server.
+        {off
+          ? 'Off: the officers decide in IPP (Approvals) and nothing is sent to Sarthi. The changes below are kept, not sent: Sarthi gets them only if the connection is switched on again on the server.'
+          : 'Batches go to Sarthi, where the Divisional Officer, COEP and Head Office or Super Admin decide; their decisions come back by themselves. The connection is switched on on the server.'}
       </p>
       {error ? <Notice tone="error">{error}</Notice> : null}
       {done ? <Notice tone="ok">{done}</Notice> : null}
@@ -95,7 +106,7 @@ export default function LinkSection() {
               </dd>
             </div>
             <div>
-              <dt>Waiting to be sent</dt>
+              <dt>{off ? 'Kept, not sent' : 'Waiting to be sent'}</dt>
               <dd>{status.pending}</dd>
             </div>
             <div>
@@ -120,7 +131,7 @@ export default function LinkSection() {
                     <th>Batch</th>
                     <th>Status</th>
                     <th>Since</th>
-                    {canEdit ? <th>Actions</th> : null}
+                    {canAct ? <th>Actions</th> : null}
                   </tr>
                 </thead>
                 <tbody>
@@ -141,7 +152,7 @@ export default function LinkSection() {
                       </td>
                       <td>
                         <span className={`badge do-${m.status === 'FAILED' ? 'REJECTED' : 'PENDING'}`}>
-                          {m.status === 'FAILED' ? 'Not sent' : 'Waiting'}
+                          {m.status === 'FAILED' ? 'Not sent' : off ? 'Kept' : 'Waiting'}
                         </span>
                         {m.error ? <div className="hint">{m.error}</div> : null}
                         {m.status === 'PENDING' && m.attempts ? (
@@ -151,7 +162,7 @@ export default function LinkSection() {
                         ) : null}
                       </td>
                       <td className="nowrap">{fmtDate(m.created_at)}</td>
-                      {canEdit ? (
+                      {canAct ? (
                         <td>
                           <button
                             type="button"
@@ -177,7 +188,7 @@ export default function LinkSection() {
             <button type="button" className="btn ghost" disabled={!!busy} onClick={() => void act('refresh', load)}>
               Refresh
             </button>
-            {canEdit ? (
+            {canAct ? (
               <>
                 {status.items.length ? (
                   <button type="button" className="btn ghost" disabled={!!busy} onClick={() => void retry('all', {})}>

@@ -3,6 +3,7 @@ import { api } from '../../api';
 import { fmtDate } from '../../components/ui';
 import { useCan } from '../../session';
 import type { Batch } from '../../types';
+import { useLinkOn } from './linkState';
 
 /*
  * Whether Sarthi, where the officers decide, has a batch as it is now (GET /manage/batches → sync). One that is not sent
@@ -16,10 +17,12 @@ export default function BatchSync({ batch, onRetried }: { batch: Batch; onRetrie
    * and nothing is sent, so "waiting to be sent" would mislead them.
    */
   const canSeeLink = useCan('link.view');
+  /* Off (after go-live): nothing is sent, not even to who sees the connection; what is kept is in Settings → Sarthi connection. */
+  const linkOn = useLinkOn(canSeeLink);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const sync = batch.sync;
-  if (!sync || (sync.status !== 'SENT' && !canSeeLink)) return null;
+  if (!sync || (sync.status !== 'SENT' && (!canSeeLink || linkOn === false))) return null;
 
   const retry = async () => {
     if (busy) return;

@@ -59,7 +59,19 @@ const ACTIVITY: ActivityItem[] = [
     at: '2026-12-01T10:00:00Z',
     action: 'edp.user.create',
     resource: 'user',
-    resource_id: 'abcdef12-3456',
+    resource_id: 'abcdef12-3456-4789-8abc-def012345678',
+    user_id: 'm1',
+    user_name: 'Program Admin',
+    username: 'admin',
+    details: null,
+    ip: '10.0.0.1',
+  },
+  {
+    id: 'a2',
+    at: '2026-12-01T10:05:00Z',
+    action: 'officer.chain',
+    resource: 'setting',
+    resource_id: 'officer_chain',
     user_id: 'm1',
     user_name: 'Program Admin',
     username: 'admin',
@@ -216,6 +228,13 @@ describe('The sections a user sees', () => {
     await waitFor(() =>
       expect(navLinks()).toEqual(['Overview', 'Dashboard', 'Applicants', 'Batches', 'Approvals', 'Masters', 'Users', 'Roles', 'Settings', 'CMS', 'Activity']),
     );
+  });
+
+  it('the activity names a record by the start of its id, and a setting by its whole name', async () => {
+    mockApi();
+    renderAt('/manage/activity');
+    expect(await screen.findByText('user abcdef12')).toBeInTheDocument();
+    expect(screen.getByText('setting officer_chain')).toBeInTheDocument();
   });
 
   it('a role: only the sections of its permissions; never Overview, Users or Roles', async () => {

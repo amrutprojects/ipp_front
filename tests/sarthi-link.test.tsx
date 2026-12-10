@@ -6,6 +6,7 @@ import ApprovalHistory from '../src/pages/manage/ApprovalHistory';
 import ApprovalStageCell from '../src/pages/manage/ApprovalStageCell';
 import { addPicks, isBatch, pickBlocked, sizeFor, toPick, type BatchRules } from '../src/pages/manage/batchPicks';
 import { batchPlaces } from '../src/pages/manage/BatchesPage';
+import { forgetLinkState } from '../src/pages/manage/linkState';
 import type { Applicant, ApprovalEvent, Batch, BatchDetail, BatchSettings, LinkStatus } from '../src/types';
 import { access, type TestRole } from './admins';
 
@@ -111,6 +112,7 @@ async function section(name: string) {
 }
 
 beforeEach(() => {
+  forgetLinkState();
   localStorage.setItem('edp.manage.token', 'manage-token');
   window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
 });
@@ -246,6 +248,21 @@ describe('whether Sarthi has a batch', () => {
     expect(screen.queryByRole('button', { name: /to Sarthi again/ })).not.toBeInTheDocument();
   });
 
+  it('the link off (after go-live): a Super Admin too is told only what was sent, and cannot try again', async () => {
+    const calls = mockApi({
+      link: () => json(200, { data: { ...LINK, enabled: false } }),
+      batches: [
+        { ...BATCH, sync: { status: 'WAITING', error: null, sent_at: null } },
+        { ...BATCH, id: 'b3', name: 'Sent', sync: { status: 'SENT', error: null, sent_at: '2026-11-26T13:14:00Z' } },
+      ],
+    });
+    renderAt('/manage/batches');
+    expect(await screen.findByText(/^Sent to Sarthi · /)).toBeInTheDocument();
+    await waitFor(() => expect(calls.some((c) => c.method === 'GET' && c.path.endsWith('/manage/link'))).toBe(true));
+    await waitFor(() => expect(screen.queryByText('Waiting to be sent to Sarthi')).not.toBeInTheDocument());
+    expect(screen.queryByRole('button', { name: /to Sarthi again/ })).not.toBeInTheDocument();
+  });
+
   it('a viewer does not try again; an older API says nothing', async () => {
     mockApi({ role: 'VIEWER', batches: [{ ...BATCH, sync: { status: 'WAITING', error: null, sent_at: null } }, { ...BATCH, id: 'b2', name: 'Old', sync: undefined }] });
     renderAt('/manage/batches');
@@ -298,6 +315,21 @@ describe('Settings: Sarthi connection', () => {
     expect(await within(card).findByText(text)).toBeInTheDocument();
     expect(within(card).queryByRole('table')).not.toBeInTheDocument();
     expect(within(card).queryByRole('button', { name: 'Retry all' })).not.toBeInTheDocument();
+  });
+
+  it('off (after go-live): the officers decide in IPP; what is kept is not "waiting", and there is nothing to retry or test', async () => {
+    mockApi({ link: () => json(200, { data: { ...LINK, enabled: false } }) });
+    renderAt('/manage/settings');
+    const card = await section('Sarthi connection');
+    expect(await within(card).findByText('Off')).toBeInTheDocument();
+    expect(card).toHaveTextContent('Off: the officers decide in IPP (Approvals) and nothing is sent to Sarthi.');
+    expect(card).not.toHaveTextContent('Batches go to Sarthi');
+    expect(within(card).getByText('Kept, not sent')).toBeInTheDocument();
+    expect(within(card).queryByText('Waiting to be sent')).not.toBeInTheDocument();
+    const student = within(card).getAllByRole('row')[2]!;
+    expect(student).toHaveTextContent('Form or documents corrected');
+    expect(within(student).getByText('Kept')).toBeInTheDocument();
+    expect(within(card).getAllByRole('button').map((b) => b.textContent)).toEqual(['Refresh']);
   });
 
   it('a viewer sees it and changes nothing', async () => {

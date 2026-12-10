@@ -12,6 +12,9 @@ export const actionText = (action: string) => {
 };
 
 /* The activity log of the panel users, newest first (GET /manage/activity). */
+/* A record id: the start of a UUID is enough to tell it; a name such as officer_chain is kept whole. */
+const shortId = (id: string) => (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(id) ? id.slice(0, 8) : id);
+
 export function ActivityTable({ items, loading }: { items: ActivityItem[]; loading?: boolean }) {
   return (
     <div className="tbl-wrap">
@@ -43,7 +46,7 @@ export function ActivityTable({ items, loading }: { items: ActivityItem[]; loadi
                 <td>{actionText(a.action)}</td>
                 <td className="mono fs13">
                   {a.resource}
-                  {a.resource_id ? ` ${a.resource_id.slice(0, 8)}` : ''}
+                  {a.resource_id ? ` ${shortId(a.resource_id)}` : ''}
                 </td>
                 <td className="mono fs13">{a.ip ?? '—'}</td>
               </tr>
