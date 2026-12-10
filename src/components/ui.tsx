@@ -2,28 +2,40 @@ import { cloneElement, isValidElement, useEffect, useId, useRef, useState, type 
 import { api, ApiError, panelChangeCount, type Realm } from '../api';
 import { docName, useLang } from '../i18n';
 import type { Options } from '../types';
+import { logoSrc, useAppHeader, type HeaderLogo } from '../appHeader';
 
-export const PROGRAM = '3 MONTH INTERNSHIP PLACEMENT PROGRAM';
-export const ORGANISATION = 'Sumago Infotech Pvt. Ltd.';
-
-/* The official Sumago Infotech logo on a white tile (public/sumago-logo.svg, from sumagoinfotech.com). */
-export function BrandMark() {
+/*
+ * A logo of the header on a white tile, so it stays clear on the brown header: the left one is the official Sumago Infotech
+ * logo (public/sumago-logo.svg) until one is uploaded in Manage → CMS → Signed-in header; the right one is shown only once
+ * uploaded.
+ */
+export function BrandMark({ logo, side = 'left' }: { logo?: HeaderLogo | null; side?: 'left' | 'right' }) {
+  if (!logo && side === 'right') return null;
   return (
-    <span className="brand-mark" aria-hidden="true">
-      <img src="/sumago-logo.svg" alt="" width="34" height="34" />
+    <span className={logo ? `brand-mark custom ${side}` : 'brand-mark'} aria-hidden="true">
+      <img src={logo ? logoSrc(logo) : '/sumago-logo.svg'} alt="" height="34" {...(logo ? {} : { width: 34 })} />
     </span>
   );
 }
 
+/* The title and by-line of the header (Manage → CMS → Signed-in header), in the page's language. */
+export function useBrand() {
+  const header = useAppHeader();
+  const { T } = useLang();
+  return { ...header, byline: T(header.byline_mr || header.byline_en, header.byline_en) };
+}
+
 export function Header({ right }: { right?: ReactNode }) {
+  const brand = useBrand();
   return (
     <header className="topbar">
       <div className="topbar-in">
-        <BrandMark />
+        <BrandMark logo={brand.logos.left} />
         <div className="brand">
-          <h1>{PROGRAM}</h1>
-          <p>by {ORGANISATION}</p>
+          <h1>{brand.title}</h1>
+          {brand.byline ? <p>{brand.byline}</p> : null}
         </div>
+        <BrandMark logo={brand.logos.right} side="right" />
         {right ? <div className="topbar-user">{right}</div> : null}
       </div>
     </header>
@@ -255,9 +267,11 @@ export function DocumentsReady() {
 }
 
 export function Footer() {
+  const brand = useBrand();
   return (
     <footer className="site-foot">
-      © {new Date().getFullYear()} {PROGRAM} · {ORGANISATION}
+      © {new Date().getFullYear()} {brand.title}
+      {brand.byline ? ` · ${brand.byline}` : ''}
     </footer>
   );
 }

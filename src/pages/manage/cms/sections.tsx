@@ -10,7 +10,8 @@ export interface CmsTab {
   label: string;
   intro: string;
   defs: Def[];
-  extra?: 'logo' | 'courses' | 'faqs';
+  /* 'app-header': not the landing page, the header of the signed-in pages (its own form, saved on its own). */
+  extra?: 'logo' | 'courses' | 'faqs' | 'app-header';
 }
 
 const BOLD = 'Put **two stars** around words to show them in bold.';
@@ -58,7 +59,7 @@ export const CMS_TABS: CmsTab[] = [
   {
     key: 'site',
     label: 'Site & links',
-    intro: 'Search engine texts, the addresses of the portal, and the logo or title text of the page.',
+    intro: 'Search engine texts, the addresses of the portal, and the header of the page: a logo on the left and one on the right of its title.',
     extra: 'logo',
     defs: [
       {
@@ -514,6 +515,14 @@ export const CMS_TABS: CmsTab[] = [
         ],
       },
     ],
+  },
+  {
+    key: 'app-header',
+    label: 'Signed-in header',
+    intro:
+      'The header of the panel and of the student portal (also its login pages): the title, the line under it, and a logo on the left and one on the right of the title.',
+    extra: 'app-header',
+    defs: [],
   },
 ];
 

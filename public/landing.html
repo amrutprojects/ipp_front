@@ -134,6 +134,8 @@ html:not(.js) .page-loader{display:none}
 .brand-mark::after{content:"";position:absolute;left:0;right:0;bottom:0;height:4px;background:var(--saffron)}
 .brand-mark .icon{width:24px;height:24px;margin-top:-3px}
 .brand-logo{display:block;height:46px;width:auto;max-width:190px;object-fit:contain}
+/* The logo on the right of the title (Manage → CMS → Site & links → Logo on the right). */
+.brand-logo-r{display:block;flex:none;height:46px;width:auto;max-width:190px;object-fit:contain}
 .brand-text{display:flex;flex-direction:column;line-height:1.1;font-weight:800;text-transform:uppercase;white-space:nowrap;min-width:0}
 .brand-text .l1{font-size:.84rem;color:var(--dark-800);letter-spacing:.015em}
 .brand-text .l2{font-size:.69rem;color:var(--brand-600);letter-spacing:.07em;margin-top:3px}
@@ -167,7 +169,7 @@ html:not(.js) .page-loader{display:none}
 @media (max-width:560px){.header-cta{display:none}}
 @media (max-width:380px){
   .brand-mark{width:38px;height:38px}
-  .brand-logo{height:38px;max-width:150px}
+  .brand-logo,.brand-logo-r{height:38px;max-width:150px}
   .brand-text .l1{font-size:.76rem}
   .brand-text .l2{font-size:.62rem}
 }
@@ -501,7 +503,7 @@ html:not(.js) .page-loader{display:none}
 .brand-light .brand-mark{background:#fff;color:var(--dark-800)}
 .brand-light .l1{color:#fff}
 .brand-light .l2{color:var(--glow)}
-.brand-light .brand-logo{background:#fff;border-radius:10px;padding:5px 8px;height:52px}
+.brand-light .brand-logo,.brand-light .brand-logo-r{background:#fff;border-radius:10px;padding:5px 8px;height:52px}
 .footer-about p{max-width:42ch}
 .footer-portal p{margin-bottom:16px}
 .footer-portal .actions{flex-direction:column;align-items:stretch;max-width:280px}
@@ -928,7 +930,7 @@ html:not(.js) .page-loader{display:none}
     } catch (e) { API = ''; }
   }
   var CACHE_KEY = 'ipp-landing-cms-v1';
-  var C, COURSES, FAQS, LOGO;
+  var C, COURSES, FAQS, LOGO, LOGO_RIGHT;
 
   var isObj = function (v) { return v !== null && typeof v === 'object' && !Array.isArray(v); };
   var list = function (v) { return Array.isArray(v) ? v : []; };
@@ -1029,8 +1031,9 @@ html:not(.js) .page-loader{display:none}
     var b = C.branding;
     var text = b.title_line1 || b.title_line2 ? '<span class="brand-text"><span class="l1">' + esc(b.title_line1) + '</span><span class="l2">' + esc(b.title_line2) + '</span></span>' : '';
     var mark = '<span class="brand-mark" aria-hidden="true">' + icon('cap') + '</span>';
-    if (LOGO) return '<img class="brand-logo" src="' + esc(LOGO) + '" alt="' + esc(b.logo_alt || (b.title_line1 + ' ' + b.title_line2)) + '" data-fallback="' + esc(mark + text) + '">' + (b.show_title_with_logo ? text : '');
-    return mark + (text || '<span class="brand-text"><span class="l1">' + esc(C.seo.title) + '</span></span>');
+    var right = LOGO_RIGHT ? '<img class="brand-logo-r" src="' + esc(LOGO_RIGHT) + '" alt="">' : '';
+    if (LOGO) return '<img class="brand-logo" src="' + esc(LOGO) + '" alt="' + esc(b.logo_alt || (b.title_line1 + ' ' + b.title_line2)) + '" data-fallback="' + esc(mark + text) + '">' + (b.show_title_with_logo ? text : '') + right;
+    return mark + (text || '<span class="brand-text"><span class="l1">' + esc(C.seo.title) + '</span></span>') + right;
   }
   var brandName = function () { return ((C.branding.title_line1 + ' ' + C.branding.title_line2).trim() || C.branding.logo_alt || 'Home'); };
   var navItems = function () {
@@ -1223,7 +1226,7 @@ html:not(.js) .page-loader{display:none}
   function setMeta(selector, value) { var el = doc.querySelector(selector); if (el && value) el.setAttribute('content', value); }
 
   function render(data) {
-    C = data.content; COURSES = data.courses; FAQS = data.faqs; LOGO = data.logo;
+    C = data.content; COURSES = data.courses; FAQS = data.faqs; LOGO = data.logo; LOGO_RIGHT = data.logo_right || '';
     if (C.seo.title) doc.title = C.seo.title;
     setMeta('meta[name="description"]', C.seo.description);
     setMeta('meta[name="keywords"]', C.seo.keywords);
@@ -1253,12 +1256,17 @@ html:not(.js) .page-loader{display:none}
     foot.innerHTML = footer();
     foot.hidden = false;
 
-    /* A logo that does not load: the title text instead. */
+    /* A logo that does not load: the title text instead (and a right logo that does not load: nothing). */
     [].slice.call(doc.querySelectorAll('img.brand-logo')).forEach(function (img) {
       img.addEventListener('error', function () {
         var a = img.parentNode;
+        var r = a && a.querySelector('img.brand-logo-r');
         if (a) a.innerHTML = '<span class="brand-mark" aria-hidden="true">' + icon('cap') + '</span><span class="brand-text"><span class="l1">' + esc(C.branding.title_line1) + '</span><span class="l2">' + esc(C.branding.title_line2) + '</span></span>';
+        if (a && r) a.appendChild(r);
       });
+    });
+    [].slice.call(doc.querySelectorAll('img.brand-logo-r')).forEach(function (img) {
+      img.addEventListener('error', function () { if (img.parentNode) img.parentNode.removeChild(img); });
     });
     startReveal();
     onScroll();
@@ -1338,8 +1346,12 @@ html:not(.js) .page-loader{display:none}
      Loading: the last content seen is shown at once (if any), then what the
      CMS answers replaces it when it differs; without an answer, the defaults.
      ====================================================================== */
+  /* An image of the API: its address, with its version (a new image is never an old cached one); '' = none. */
+  function imageOf(l) {
+    return isObj(l) && /^\/[\w/-]+$/.test(String(l.path)) && API ? API + l.path + '?v=' + encodeURIComponent(String(l.version || '')) : '';
+  }
   function normalise(d) {
-    var logo = isObj(d.logo) && /^\/[\w/-]+$/.test(String(d.logo.path)) && API ? API + d.logo.path + '?v=' + encodeURIComponent(String(d.logo.version || '')) : '';
+    var logo = imageOf(d.logo);
     var content = merge(DEFAULT_CONTENT, isObj(d.content) ? d.content : {});
     /*
      * Students register at their centre, which fills in and follows up their form: unless the API says self-registration is
@@ -1350,10 +1362,11 @@ html:not(.js) .page-loader{display:none}
       content: content,
       courses: list(d.courses).filter(function (c) { return isObj(c) && c.title && c.is_active !== false; }),
       faqs: list(d.faqs).filter(function (f) { return isObj(f) && f.question && f.is_active !== false; }),
-      logo: logo
+      logo: logo,
+      logo_right: imageOf(d.logo_right)
     };
   }
-  var DEFAULTS = { content: DEFAULT_CONTENT, courses: DEFAULT_COURSES, faqs: DEFAULT_FAQS, logo: null };
+  var DEFAULTS = { content: DEFAULT_CONTENT, courses: DEFAULT_COURSES, faqs: DEFAULT_FAQS, logo: null, logo_right: '' };
   var shownOnce = false;
   function show(d) {
     var first = !shownOnce;

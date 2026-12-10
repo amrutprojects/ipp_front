@@ -9,8 +9,22 @@ import type { Doc, LandingDoc } from './cmsTypes';
 import CoursesPanel from './CoursesPanel';
 import FaqsPanel from './FaqsPanel';
 import { Fields } from './fields';
-import LogoCard from './LogoCard';
+import AppHeaderPanel from './AppHeaderPanel';
+import LogoCard, { WEBSITE_LEFT, type LogoSlotText } from './LogoCard';
 import { CMS_TABS, partsOf, withPortalLinks, type CmsTab } from './sections';
+
+/* The landing page's logo on the right of its title (the left one is its logo of before). */
+const WEBSITE_RIGHT: LogoSlotText = {
+  id: 'cms-logo-right-file',
+  endpoint: '/manage/cms/logos/website_right',
+  legend: 'Logo on the right',
+  alt: 'Current logo on the right of the landing page title',
+  empty: 'No logo: nothing is shown on the right of the title.',
+  saved: 'Logo on the right saved. The landing page shows it within a minute.',
+  removed: 'Logo on the right removed.',
+  removeNote: 'The landing page shows no logo on the right of its title. You can upload one again at any time.',
+};
+const WEBSITE_LEFT_SLOT: LogoSlotText = { ...WEBSITE_LEFT, legend: 'Logo on the left' };
 
 /*
  * Manage → CMS (/manage/cms/:tab): everything the public landing page shows. The texts, links, buttons and switches of
@@ -114,7 +128,7 @@ export default function CmsPage() {
   return (
     <ManageShell wide>
       <div className="row" style={{ marginBottom: 12 }}>
-        <h2 style={{ margin: 0 }}>Landing page</h2>
+        <h2 style={{ margin: 0 }}>{tab.extra === 'app-header' ? 'Signed-in pages' : 'Landing page'}</h2>
         <span className="spacer" />
         {typeof landingUrl === 'string' && /^https?:\/\//.test(landingUrl) ? (
           <a className="btn ghost sm" href={landingUrl} target="_blank" rel="noopener noreferrer">
@@ -135,9 +149,16 @@ export default function CmsPage() {
         ))}
       </nav>
       {!canEdit ? <Notice tone="info">View only: your account can see the landing page content but not change it.</Notice> : null}
-      {loadError ? <Notice tone="error">{loadError}</Notice> : null}
-      {!saved && !loadError ? <div className="loading">Loading…</div> : null}
-      {saved && doc ? (
+      {tab.extra === 'app-header' ? (
+        <section className="card" aria-labelledby="cms-tab-title">
+          <h2 id="cms-tab-title">{tab.label}</h2>
+          <p className="sub">{tab.intro}</p>
+          <AppHeaderPanel canEdit={canEdit} />
+        </section>
+      ) : null}
+      {tab.extra === 'app-header' ? null : loadError ? <Notice tone="error">{loadError}</Notice> : null}
+      {tab.extra !== 'app-header' && !saved && !loadError ? <div className="loading">Loading…</div> : null}
+      {tab.extra !== 'app-header' && saved && doc ? (
         <>
           {canEdit ? (
             <div className="cms-savebar" role="region" aria-label="Save the landing page">
@@ -170,8 +191,18 @@ export default function CmsPage() {
                 <LogoCard
                   logo={saved.logo}
                   canEdit={canEdit}
+                  slot={WEBSITE_LEFT_SLOT}
                   onChange={(logo, message) => {
                     setSaved((s) => (s ? { ...s, logo } : s));
+                    setDone(message);
+                  }}
+                />
+                <LogoCard
+                  logo={saved.logo_right ?? null}
+                  canEdit={canEdit}
+                  slot={WEBSITE_RIGHT}
+                  onChange={(logo, message) => {
+                    setSaved((s) => (s ? { ...s, logo_right: logo } : s));
                     setDone(message);
                   }}
                 />

@@ -60,8 +60,8 @@ describe('Create account', () => {
     expect(screen.getByText('Passwords do not match')).toBeInTheDocument();
     expect(screen.getByText('First name is required')).toBeInTheDocument();
     expect(screen.getByText('Please select your center')).toBeInTheDocument();
-    /* Only the documents list was fetched; nothing was submitted. */
-    expect(fetchSpy.mock.calls.every(([url]) => String(url).endsWith('/edp/options'))).toBe(true);
+    /* Only the documents list and the header were fetched; nothing was submitted. */
+    expect(fetchSpy.mock.calls.every(([url]) => /\/edp\/(options|app-header)$/.test(String(url)))).toBe(true);
   });
 
   it("sends the account and goes to the OTP page, which counts down the server's timing for the OTP and for Resend", async () => {

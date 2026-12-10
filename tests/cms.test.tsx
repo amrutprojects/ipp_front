@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import App from '../src/App';
+import { resetAppHeader } from '../src/appHeader';
 import type { CmsCourse, CmsFaq, Doc } from '../src/pages/manage/cms/cmsTypes';
 import { access, type TestRole } from './admins';
 
@@ -41,6 +42,9 @@ const FAQS: CmsFaq[] = [
   { id: 'f2', question: 'Is the programme free?', answer: 'Yes.', answer_kind: 'TEXT', display_order: 20, is_active: true, updated_at: '' },
 ];
 
+const HEADER_TEXTS = { title: '3 MONTH INTERNSHIP PLACEMENT PROGRAM', byline_en: 'by Sumago Infotech Pvt. Ltd.', byline_mr: 'सुमागो इन्फोटेक प्रा. लि. द्वारे' };
+const APP_HEADER = { ...HEADER_TEXTS, defaults: HEADER_TEXTS, logos: { left: null, right: null }, updated_at: null, updated_by: null };
+
 const PORTAL_LINKS = { register_url: 'https://testipp.example.test/register', login_url: 'https://testipp.example.test/login' };
 
 interface Opts {
@@ -62,11 +66,18 @@ function mockApi(opts: Opts = {}) {
       if (path === '/manage/cms/landing')
         return json(200, { message: 'Landing page saved', data: { content: (body as { content: Doc }).content, defaults: CONTENT, logo: null, updated_at: '2026-11-27T11:00:00Z', updated_by: 'Program Auditor' } });
       if (path.startsWith('/manage/cms/courses/')) return json(200, { data: { ...COURSES.find((c) => path.endsWith(c.id)), ...(body as object) } });
+      if (path === '/manage/cms/app-header')
+        return json(200, { data: { ...APP_HEADER, ...(body as object), updated_at: '2026-12-10T10:00:00Z', updated_by: 'Program Auditor' } });
+      const slot = /^\/manage\/cms\/logos\/(\w+)$/.exec(path)?.[1];
+      if (slot && method === 'PUT')
+        return json(200, { data: { mime_type: 'image/png', size_bytes: 2048, version: `v-${slot}`, updated_at: '', path: `/cms/logos/${slot}` } });
       return json(method === 'POST' ? 201 : 200, { data: {} });
     }
     if (path === '/manage/cms/landing')
       return json(200, { data: { content: CONTENT, defaults: CONTENT, portal_links: PORTAL_LINKS, logo: null, updated_at: null, updated_by: null } });
     if (path === '/manage/cms/courses') return json(200, { data: COURSES });
+    if (path === '/manage/cms/app-header') return json(200, { data: APP_HEADER });
+    if (path === '/app-header') return json(200, { data: { title: APP_HEADER.title, byline_en: APP_HEADER.byline_en, byline_mr: '', logos: { left: null, right: null } } });
     if (path === '/manage/cms/faqs') return json(200, { data: FAQS });
     return json(404, { message: 'not mocked' });
   });
@@ -87,6 +98,57 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks();
   localStorage.clear();
+  resetAppHeader();
+});
+
+describe('Manage → CMS → Signed-in header', () => {
+  it('saves the title and the line under it; the panel header shows them at once', async () => {
+    const calls = mockApi();
+    renderAt('/manage/cms/app-header');
+    const banner = await screen.findByRole('banner');
+    const title = await screen.findByLabelText(/^Title/);
+    expect(title).toHaveValue('3 MONTH INTERNSHIP PLACEMENT PROGRAM');
+    expect(screen.getByRole('button', { name: 'Save header' })).toBeDisabled();
+    await userEvent.clear(title);
+    await userEvent.type(title, 'IPP PORTAL');
+    const byline = screen.getByLabelText('Line under the title (English)');
+    await userEvent.clear(byline);
+    await userEvent.type(byline, 'by Sarthi');
+    await userEvent.click(screen.getByRole('button', { name: 'Save header' }));
+    expect(await screen.findByText('Header saved: every page shows it at once.')).toBeInTheDocument();
+    expect(writes(calls)).toEqual([
+      ['PUT', '/manage/cms/app-header', { title: 'IPP PORTAL', byline_en: 'by Sarthi', byline_mr: 'सुमागो इन्फोटेक प्रा. लि. द्वारे' }],
+    ]);
+    expect(within(banner).getByRole('heading', { name: 'IPP PORTAL' })).toBeInTheDocument();
+    expect(within(banner).getByText('by Sarthi')).toBeInTheDocument();
+  });
+
+  it('uploads a logo on the right of the title: the header shows it beside the title', async () => {
+    const calls = mockApi();
+    renderAt('/manage/cms/app-header');
+    const banner = await screen.findByRole('banner');
+    expect(await screen.findByText('No logo: nothing is shown on the right of the title.')).toBeInTheDocument();
+    /* Only the built-in logo on the left. */
+    expect(banner.querySelectorAll('.brand-mark img')).toHaveLength(1);
+    await userEvent.upload(screen.getByLabelText('Logo on the right image'), new File(['png'], 'right.png', { type: 'image/png' }));
+    await userEvent.click(within(screen.getByRole('group', { name: 'Logo on the right' })).getByRole('button', { name: 'Upload logo' }));
+    expect(await screen.findByText('Logo on the right saved: every page shows it at once.')).toBeInTheDocument();
+    expect(calls.filter((c) => c.method === 'PUT').map((c) => c.path)).toEqual(['/manage/cms/logos/app_right']);
+    const logos = [...banner.querySelectorAll('.brand-mark img')].map((i) => i.getAttribute('src'));
+    expect(logos).toEqual(['/sumago-logo.svg', expect.stringMatching(/\/cms\/logos\/app_right\?v=v-app_right$/)]);
+  });
+
+  it('the website has a logo on the left and one on the right (Site & links)', async () => {
+    const calls = mockApi();
+    renderAt('/manage/cms/site');
+    expect(await screen.findByRole('group', { name: 'Logo on the left' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Logo on the right' })).toBeInTheDocument();
+    await userEvent.upload(screen.getByLabelText('Logo on the right image'), new File(['png'], 'right.png', { type: 'image/png' }));
+    const right = screen.getByRole('group', { name: 'Logo on the right' });
+    await userEvent.click(within(right).getByRole('button', { name: 'Upload logo' }));
+    expect(await screen.findByText('Logo on the right saved. The landing page shows it within a minute.')).toBeInTheDocument();
+    expect(calls.filter((c) => c.method === 'PUT').map((c) => c.path)).toEqual(['/manage/cms/logos/website_right']);
+  });
 });
 
 describe('Manage → CMS', () => {

@@ -177,6 +177,7 @@ describe('Masters: technologies and limits', () => {
       'Code',
       'Name (English)',
       'Name (Marathi)',
+      'Centre',
       'Status',
       'Used',
       'Actions',

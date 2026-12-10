@@ -307,7 +307,7 @@ describe('Masters: technologies', () => {
     const calls = mockApi();
     renderAt('/manage/masters/technologies');
     expect(await screen.findByRole('region', { name: 'Technologies' })).toBeInTheDocument();
-    expect(screen.getByText(/Each centre's own login adds its technologies/)).toBeInTheDocument();
+    expect(screen.getByText(/Each technology belongs to a centre/)).toBeInTheDocument();
     const section = await screen.findByRole('region', { name: 'Centre-wise technologies' });
     const centre = await within(section).findByLabelText('Centre');
     expect([...(centre as HTMLSelectElement).options].map((o) => o.text)).toEqual([
@@ -340,14 +340,31 @@ describe('Masters: technologies', () => {
     ]);
   });
 
-  it('the Super Admin adds no technology: the centres’ own logins do', async () => {
-    mockApi();
+  it('the Super Admin sees each technology’s centre, and adds one under the list: the centre first', async () => {
+    const calls = mockApi();
     renderAt('/manage/masters/technologies');
-    const section = await screen.findByRole('region', { name: 'Centre-wise technologies' });
-    await userEvent.selectOptions(await within(section).findByLabelText('Centre'), 'c2');
-    expect(within(section).getByRole('button', { name: 'Save' })).toBeInTheDocument();
-    expect(within(section).queryByRole('form', { name: /Add technology/ })).not.toBeInTheDocument();
-    expect(within(section).getByText(/New technologies are added by each centre's own login/)).toBeInTheDocument();
+    const list = await screen.findByRole('region', { name: 'Technologies' });
+    expect(within(list).getByRole('columnheader', { name: 'Centre' })).toBeInTheDocument();
+    await waitFor(() => expect(within(list).getByRole('row', { name: /Web Design/ })).toHaveTextContent('Satara Centre (SAT-01)'));
+    expect(within(list).getByRole('row', { name: /Data Analytics/ })).toHaveTextContent('None');
+
+    await userEvent.click(screen.getByRole('button', { name: '+ Add technology' }));
+    const form = screen.getByRole('form', { name: 'Add technology' });
+    /* Nothing to fill in before the centre is chosen. */
+    expect(within(form).getByLabelText(/^Name \(English\)/)).toBeDisabled();
+    expect(within(form).getByRole('button', { name: 'Add technology' })).toBeDisabled();
+    await userEvent.selectOptions(within(form).getByLabelText(/^Centre/), 'c2');
+    await userEvent.type(within(form).getByLabelText(/^Name \(English\)/), 'Robotics');
+    await userEvent.click(within(form).getByRole('button', { name: 'Add technology' }));
+    expect(await screen.findByText('"Robotics" (T13) added to Satara Centre: it offers it now.')).toBeInTheDocument();
+    expect(writes(calls)).toEqual([['POST', '/manage/technologies/centres/c2/technologies', { name_en: 'Robotics' }]]);
+    expect(screen.queryByRole('form', { name: 'Add technology' })).not.toBeInTheDocument();
+
+    /* The centre's section has no add form of its own for the Super Admin: it points to the list. */
+    const section = screen.getByRole('region', { name: 'Centre-wise technologies' });
+    await userEvent.selectOptions(within(section).getByLabelText('Centre'), 'c2');
+    expect(within(section).queryByRole('form')).not.toBeInTheDocument();
+    expect(within(section).getByText(/use Add technology under the Technology list above/)).toBeInTheDocument();
   });
 
   it('a centre login adds a technology to its centre, with its Marathi name if given', async () => {

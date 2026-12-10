@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { docName, useLang } from '../i18n';
 import { HelpButton } from './HelpButton';
-import { BrandMark, ORGANISATION, PROGRAM, useOptions } from './ui';
+import { BrandMark, useBrand, useOptions } from './ui';
 
 /*
  * The sign-in screens' frame, in the AMRUT admin panel's sign-in design: the programme on a warm panel at the left
@@ -14,18 +14,19 @@ export function AuthLayout({ children, wide, panel = 'student' }: { children: Re
   const options = useOptions();
   /* Tolerates a partial response: the panel is informational and must never break the form beside it. */
   const docs = options?.document_types ?? [];
-  const byLine = T('सुमागो इन्फोटेक प्रा. लि. द्वारे', `by ${ORGANISATION}`);
+  const brand = useBrand();
 
   return (
     <div className="auth">
       <main className="auth-r">
         {/* Phones show the form before the programme panel, so the programme is named above the form. */}
         <div className="auth-mobile-brand" aria-hidden="true">
-          <BrandMark />
+          <BrandMark logo={brand.logos.left} />
           <div>
-            <b>{PROGRAM}</b>
-            <span>{byLine}</span>
+            <b>{brand.title}</b>
+            <span>{brand.byline}</span>
           </div>
+          <BrandMark logo={brand.logos.right} side="right" />
         </div>
         <div className={wide ? 'auth-box wide' : 'auth-box'}>
           <div className="auth-top">
@@ -37,11 +38,12 @@ export function AuthLayout({ children, wide, panel = 'student' }: { children: Re
 
       <aside className="auth-l" aria-label={T('कार्यक्रमाची माहिती', 'About the programme')}>
         <div className="auth-brand">
-          <BrandMark />
+          <BrandMark logo={brand.logos.left} />
           <div>
-            <b>{PROGRAM}</b>
-            <span>{byLine}</span>
+            <b>{brand.title}</b>
+            <span>{brand.byline}</span>
           </div>
+          <BrandMark logo={brand.logos.right} side="right" />
         </div>
 
         <div className="auth-main">
@@ -91,7 +93,8 @@ export function AuthLayout({ children, wide, panel = 'student' }: { children: Re
         </div>
 
         <div className="auth-foot">
-          © {new Date().getFullYear()} {PROGRAM} · {ORGANISATION}
+          © {new Date().getFullYear()} {brand.title}
+          {brand.byline ? ` · ${brand.byline}` : ''}
         </div>
       </aside>
 

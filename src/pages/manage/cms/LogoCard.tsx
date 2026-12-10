@@ -8,11 +8,44 @@ type Logo = LandingDoc['logo'];
 const MAX_BYTES = 1024 * 1024;
 const TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'];
 
+/* One logo slot: where it is uploaded, and what the card says about it. Left out: the landing page's (left) logo. */
+export interface LogoSlotText {
+  id: string;
+  /* PUT uploads, DELETE removes. */
+  endpoint: string;
+  legend: string;
+  alt: string;
+  empty: string;
+  saved: string;
+  removed: string;
+  removeNote: string;
+}
+export const WEBSITE_LEFT: LogoSlotText = {
+  id: 'cms-logo-file',
+  endpoint: '/manage/cms/landing/logo',
+  legend: 'Logo',
+  alt: 'Current logo of the landing page',
+  empty: 'No logo: the page shows the title text.',
+  saved: 'Logo saved. The landing page shows it within a minute.',
+  removed: 'Logo removed: the landing page shows its title text.',
+  removeNote: 'The landing page shows its title text instead. You can upload a logo again at any time.',
+};
+
 /*
- * The landing page's logo: uploaded and removed at once (not with the page's Save). Without a logo the page shows its title
- * text (Site & links → Title text) beside a graduation-cap mark.
+ * A logo of a header: uploaded and removed at once (not with the page's Save). Without the landing page's logo the page
+ * shows its title text (Site & links → Title text) beside a graduation-cap mark.
  */
-export default function LogoCard({ logo, canEdit, onChange }: { logo: Logo; canEdit: boolean; onChange: (logo: Logo, message: string) => void }) {
+export default function LogoCard({
+  logo,
+  canEdit,
+  onChange,
+  slot = WEBSITE_LEFT,
+}: {
+  logo: Logo;
+  canEdit: boolean;
+  onChange: (logo: Logo, message: string) => void;
+  slot?: LogoSlotText;
+}) {
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -28,10 +61,10 @@ export default function LogoCard({ logo, canEdit, onChange }: { logo: Logo; canE
     try {
       const fd = new FormData();
       fd.append('logo', file);
-      const res = await api<NonNullable<Logo>>('/manage/cms/landing/logo', { method: 'PUT', realm: 'manage', body: fd });
+      const res = await api<NonNullable<Logo>>(slot.endpoint, { method: 'PUT', realm: 'manage', body: fd });
       setFile(null);
       setInputKey((k) => k + 1);
-      onChange(res.data, 'Logo saved. The landing page shows it within a minute.');
+      onChange(res.data, slot.saved);
     } catch (e) {
       setError(messageOf(e, 'Could not upload the logo'));
     } finally {
@@ -41,13 +74,13 @@ export default function LogoCard({ logo, canEdit, onChange }: { logo: Logo; canE
 
   return (
     <fieldset className="cms-box wide">
-      <legend>Logo</legend>
+      <legend>{slot.legend}</legend>
       <div className="cms-logo">
         <div className="cms-logo-preview">
           {logo ? (
-            <img src={apiUrl(`${logo.path}?v=${encodeURIComponent(logo.version)}`)} alt="Current logo of the landing page" />
+            <img src={apiUrl(`${logo.path}?v=${encodeURIComponent(logo.version)}`)} alt={slot.alt} />
           ) : (
-            <span className="muted">No logo: the page shows the title text.</span>
+            <span className="muted">{slot.empty}</span>
           )}
         </div>
         <div className="cms-logo-tools">
@@ -58,12 +91,12 @@ export default function LogoCard({ logo, canEdit, onChange }: { logo: Logo; canE
           ) : null}
           {canEdit ? (
             <>
-              <label className="sr-only" htmlFor="cms-logo-file">
-                Logo image
+              <label className="sr-only" htmlFor={slot.id}>
+                {slot.legend} image
               </label>
               <input
                 key={inputKey}
-                id="cms-logo-file"
+                id={slot.id}
                 type="file"
                 accept={TYPES.join(',')}
                 onChange={(e) => {
@@ -89,12 +122,12 @@ export default function LogoCard({ logo, canEdit, onChange }: { logo: Logo; canE
       </div>
       {removing ? (
         <ConfirmDelete
-          name="the logo"
-          note="The landing page shows its title text instead. You can upload a logo again at any time."
+          name={slot === WEBSITE_LEFT ? 'the logo' : `the ${slot.legend.toLowerCase()}`}
+          note={slot.removeNote}
           remove={async () => {
-            await api('/manage/cms/landing/logo', { method: 'DELETE', realm: 'manage' });
+            await api(slot.endpoint, { method: 'DELETE', realm: 'manage' });
             setRemoving(false);
-            onChange(null, 'Logo removed: the landing page shows its title text.');
+            onChange(null, slot.removed);
           }}
           onClose={() => setRemoving(false)}
         />

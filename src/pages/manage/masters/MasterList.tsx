@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { api, type PageMeta } from '../../../api';
 import { Field, Notice } from '../../../components/ui';
 import { useCan } from '../../../session';
@@ -82,6 +82,7 @@ export default function MasterList({
   canAdd = true,
   canDelete = true,
   showCode = false,
+  extraColumn,
   onChanged,
 }: {
   kind: string;
@@ -90,6 +91,8 @@ export default function MasterList({
   canDelete?: boolean;
   /* The codes too (the technologies': T01, T02, …). */
   showCode?: boolean;
+  /* One more column after the names (the technologies' centres). */
+  extraColumn?: { label: string; cell: (row: MasterOption) => ReactNode };
   onChanged?: () => void;
 }) {
   const canEdit = useCan('masters.edit');
@@ -212,6 +215,7 @@ export default function MasterList({
               {showCode ? <th>Code</th> : null}
               <th>Name (English)</th>
               <th>Name (Marathi)</th>
+              {extraColumn ? <th>{extraColumn.label}</th> : null}
               <th>Status</th>
               <th>Used</th>
               <th>Actions</th>
@@ -220,7 +224,7 @@ export default function MasterList({
           <tbody>
             {rows.length === 0 ? (
               <tr>
-                <td colSpan={6 + (showCode ? 1 : 0)} className="center muted" style={{ padding: 28 }}>
+                <td colSpan={6 + (showCode ? 1 : 0) + (extraColumn ? 1 : 0)} className="center muted" style={{ padding: 28 }}>
                   {loading ? 'Loading…' : query || status ? 'Nothing matches.' : 'Nothing in the list yet.'}
                 </td>
               </tr>
@@ -234,6 +238,7 @@ export default function MasterList({
                     {r.is_system ? <div className="hint">Built in: can be renamed and switched off, not deleted.</div> : null}
                   </td>
                   <td lang="mr">{r.name_mr || '—'}</td>
+                  {extraColumn ? <td>{extraColumn.cell(r)}</td> : null}
                   <td>
                     <StatusBadge on={r.is_active} />
                   </td>
