@@ -17,7 +17,7 @@ import {
 import ApprovalHistory from './ApprovalHistory';
 import ApprovalStageCell from './ApprovalStageCell';
 import ApproveDialog from './ApproveDialog';
-import { RejectButton, ReturnsCard, useReturns } from './ReturnToCandidate';
+import { ReturnsCard, useReturns } from './ReturnToCandidate';
 import FollowUpDialog from './FollowUpDialog';
 import { ManageShell } from './ManageLayout';
 import { BatchTransfersCard, StudentActions } from './StudentBatchActions';
@@ -197,7 +197,6 @@ export default function ApplicantDetailPage() {
   const [changes, setChanges] = useState(0);
   const canEditForm = useCan('students.edit');
   const canApprove = useCan('approval.approve');
-  const canReturn = useCan('approval.return');
   const canVerify = useCan('documents.verify');
   const canManageChanges = useCan('batch_changes.manage');
   /* Follow-ups need their view permission (the API refuses their history and statuses without it), e.g. not a centre login. */
@@ -265,7 +264,7 @@ export default function ApplicantDetailPage() {
   /* With the Auditor (not sent back to the candidate): can be approved once every uploaded document is verified. */
   const withCandidate = !!returns.data?.open;
   const withAuditor = submitted && !detail.approval?.stage && !withCandidate;
-  /* With the Divisional Officer, COEP, Head Office or the Super Admin's final step: nobody edits it or its documents until it is rejected back. */
+  /* With the Divisional Officer, COEP, Head Office (or the old Super Admin stage): nobody edits it or its documents until it is rejected back. */
   const withOfficers = !!detail.approval?.stage && detail.approval.stage !== 'BATCH' && detail.approval.stage !== 'APPROVED';
   /* What the follow-up dialog needs to know about the student (it is shared with the list). */
   const applicant: Applicant = {
@@ -307,6 +306,8 @@ export default function ApplicantDetailPage() {
     ? (detail.history_clears ?? []).reduce<HistoryClear | null>((a, c) => (!a || Date.parse(c.at) > Date.parse(a.at) ? c : a), null)
     : null;
   const rejection = detail.active_rejection ?? null;
+  /* Rejected back to the Auditor by an officer, so still in its batch: approving it resubmits it to the officers in that batch. */
+  const resubmit = withAuditor && !!detail.approval?.batch;
 
   return (
     <ManageShell>
@@ -335,28 +336,21 @@ export default function ApplicantDetailPage() {
                 setApproving(true);
               }}
             >
-              Approve
+              {resubmit ? 'Resubmit to officers' : 'Approve'}
             </button>
-          ) : null}
-          {canReturn && withAuditor ? (
-            <RejectButton
-              id={account.id}
-              name={account.name || name}
-              returns={returns.data}
-              onDone={(message) => {
-                setFlash(message);
-                returns.reload();
-                void reload();
-              }}
-            />
           ) : null}
         </div>
         {canApprove && withAuditor && !allVerified ? (
           <p className="approve-why" id="approve-why">
             {uploaded.length
-              ? `First verify all documents, then approve (${verified.length} of ${uploaded.length} verified).`
+              ? `First verify all documents, then ${resubmit ? 'resubmit' : 'approve'} (${verified.length} of ${uploaded.length} verified).`
               : 'No document is uploaded yet, so the form cannot be approved.'}
           </p>
+        ) : null}
+        {resubmit && rejection ? (
+          <Notice tone="warn">
+            Sent back by {rejection.from.name} for correction: {rejection.reason}. Correct the form, then resubmit it to the officers.
+          </Notice>
         ) : null}
         <p className="sub" style={{ margin: '4px 0 0' }}>
           {reg ? (

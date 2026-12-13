@@ -190,9 +190,17 @@ export interface ApplicationListQuery {
   districtId?: string;
   /* The batch's centre code (GET /centres). */
   centreCode?: string;
+  /* As chosen in the form: a choice of GET /genders. */
+  genderId?: string;
+  /* The form's "Is Candidate Disability Above 40% ?" answer. */
+  disability?: Disability;
   sortBy?: ApplicationSort;
   sortOrder?: SortOrder;
 }
+
+/* "Disability Above 40%", as the form keeps it. */
+export const DISABILITY = ['Yes', 'No'] as const;
+export type Disability = (typeof DISABILITY)[number];
 
 export interface BatchRow {
   id: string;
@@ -215,6 +223,8 @@ export interface BatchRow {
   students: number;
   stages: Record<Stage, number>;
   toDecide: number;
+  /* Of those, approved by COEP (not rejected since): "Approved by COEP". Absent from an older API. */
+  coepApproved?: number;
 }
 
 export type BatchSort = 'receivedAt' | 'name';
@@ -260,7 +270,7 @@ export interface OfficersResult {
 }
 
 
-/* The officer levels that are on: one that is off is skipped (GET / PUT /chain). Head Office off = the Super Admin decides last. */
+/* The officer levels that are on: one that is off is skipped (GET / PUT /chain). The last level that is on decides last. */
 export interface Chain {
   division: boolean;
   coep: boolean;

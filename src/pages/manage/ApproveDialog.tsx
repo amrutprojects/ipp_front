@@ -16,8 +16,8 @@ export type ApproveTarget = { kind: 'one'; applicant: Applicant } | { kind: 'sel
 /*
  * The confirmation before approving — POST /manage/applicants/:id/approve or /manage/applicants/approve-selected on Yes. A
  * second approval (approval.reason_required, or the API says so: 422) asks for the reason, one for all the selected forms.
- * An approved form waits for a batch, which then goes to the Divisional Officer (IPP Approvals). A student sent back to the
- * Auditor is already in a batch: approving sends them straight back to the Divisional Officer in it.
+ * An approved form waits for a batch, which then goes for officer approval (IPP Approvals; the first officer level that is
+ * on). A student sent back to the Auditor is already in a batch: approving sends them straight back to the officers in it.
  */
 export default function ApproveDialog({
   target,
@@ -40,21 +40,31 @@ export default function ApproveDialog({
   const batch = target.kind === 'one' ? (target.applicant.approval?.batch ?? null) : null;
   /*
    * The student changed district (e.g. while correcting the form) but goes back into the batch of the old one: a warning only,
-   * the form goes to the Divisional Officer of the batch's district.
+   * the form goes back to the officers with the batch, of the batch's district.
    */
   const student = target.kind === 'one' ? target.applicant : null;
   const otherDistrict = !!(student?.district_id && batch?.district_id && student.district_id !== batch.district_id);
   /* Already in a batch (sent back to the Auditor), and the others, which will wait for one. */
   const back = applicants.filter((a) => a.approval?.batch).length;
   const wait = applicants.length - back;
+  /* One form rejected back by an officer: this resubmits it to the officers (the same approval, under its own name). */
+  const resubmit = target.kind === 'one' && !!batch;
 
   const confirm = async () => {
     if (asked && [...typed].length < APPROVAL_REASON_MIN) {
-      setReasonError(`Enter an approval reason of at least ${APPROVAL_REASON_MIN} characters.`);
+      setReasonError(
+        resubmit
+          ? `Enter what was corrected, in at least ${APPROVAL_REASON_MIN} characters.`
+          : `Enter an approval reason of at least ${APPROVAL_REASON_MIN} characters.`,
+      );
       return;
     }
     if (typed.length > APPROVAL_REASON_MAX) {
-      setReasonError(`The approval reason can have at most ${APPROVAL_REASON_MAX} characters.`);
+      setReasonError(
+        resubmit
+          ? `What was corrected can have at most ${APPROVAL_REASON_MAX} characters.`
+          : `The approval reason can have at most ${APPROVAL_REASON_MAX} characters.`,
+      );
       return;
     }
     setBusy(true);
@@ -69,8 +79,8 @@ export default function ApproveDialog({
         });
         onDone(
           batch
-            ? `${target.applicant.name}'s form approved and sent back to the Divisional Officer in batch ${batch.name}.`
-            : `${target.applicant.name}'s form approved. Put it into a batch to send it to the Divisional Officer.`,
+            ? `${target.applicant.name}'s form resubmitted to the officers in batch ${batch.name}.`
+            : `${target.applicant.name}'s form approved. Put it into a batch to send it for officer approval.`,
         );
         return;
       }
@@ -82,10 +92,10 @@ export default function ApproveDialog({
       const { approved, skipped } = res.data;
       const it = approved === 1 ? 'it' : 'them';
       const next = !back
-        ? `Put ${it} into a batch to send ${it} to the Divisional Officer.`
+        ? `Put ${it} into a batch to send ${it} for officer approval.`
         : !wait
-          ? 'Sent straight back to the Divisional Officer, in the same batch as before.'
-          : 'Put those not in a batch yet into one to send them to the Divisional Officer; those already in a batch went straight back to the Divisional Officer.';
+          ? 'Sent straight back to the officers, in the same batch as before.'
+          : 'Put those not in a batch yet into one to send them for officer approval; those already in a batch went straight back to the officers.';
       onDone(
         (approved
           ? `${approved} form${approved === 1 ? '' : 's'} approved. ${next}`
@@ -105,27 +115,33 @@ export default function ApproveDialog({
 
   const n = target.kind === 'selected' ? target.applicants.length : 1;
   return (
-    <Modal
+    <Modal closeLabel="Close"
       alert
-      title={target.kind === 'one' ? `Approve ${target.applicant.name}'s form?` : `Approve ${n} selected form${n === 1 ? '' : 's'}?`}
+      title={
+        target.kind === 'selected'
+          ? `Approve ${n} selected form${n === 1 ? '' : 's'}?`
+          : resubmit
+            ? `Resubmit ${target.applicant.name}'s form to the officers?`
+            : `Approve ${target.applicant.name}'s form?`
+      }
       onClose={() => !busy && onClose()}
     >
       {error ? <Notice tone="error">{error}</Notice> : null}
       {otherDistrict ? (
         <Notice tone="warn">
           This student&apos;s district ({student?.district ?? '—'}) differs from the batch&apos;s district ({batch?.district ?? '—'}). The form will go
-          to the Divisional Officer of {batch?.district ?? '—'}.
+          back to the officers with the batch of {batch?.district ?? '—'}.
         </Notice>
       ) : null}
       <p>
         {target.kind === 'one'
           ? batch
-            ? `The submitted form${target.applicant.registration_id ? ` (${target.applicant.registration_id})` : ''} will go straight back to the Divisional Officer, in the same batch (${batch.name}).`
-            : `The submitted form${target.applicant.registration_id ? ` (${target.applicant.registration_id})` : ''} will be approved and wait for a batch. Put it into a batch to send it to the Divisional Officer.`
+            ? `The submitted form${target.applicant.registration_id ? ` (${target.applicant.registration_id})` : ''} will go straight back to the officers, in the same batch (${batch.name}).`
+            : `The submitted form${target.applicant.registration_id ? ` (${target.applicant.registration_id})` : ''} will be approved and wait for a batch. Put it into a batch to send it for officer approval.`
           : [
-              wait ? `${wait} form${wait === 1 ? '' : 's'} will be approved and wait for a batch, to be sent to the Divisional Officer.` : '',
+              wait ? `${wait} form${wait === 1 ? '' : 's'} will be approved and wait for a batch, to be sent for officer approval.` : '',
               back
-                ? `${back} student${back === 1 ? ' is' : 's are'} already in a batch and will go straight back to the Divisional Officer in it.`
+                ? `${back} student${back === 1 ? ' is' : 's are'} already in a batch and will go straight back to the officers in it.`
                 : '',
             ]
               .filter(Boolean)
@@ -146,13 +162,13 @@ export default function ApproveDialog({
       {asked ? (
         <Field
           id="approve-reason"
-          label="Approval reason"
+          label={resubmit ? 'What was corrected' : 'Approval reason'}
           error={reasonError}
           hint={`${
             again && n > 1
               ? `${again} of these forms ${again === 1 ? 'was' : 'were'} rejected before, so this is a second approval. `
               : ''
-          }Why you approve it again${n > 1 ? ' (the same reason is kept for each form)' : ''}: shown in the approval history, also to the officers. ${typed.length}/${APPROVAL_REASON_MAX}`}
+          }${resubmit ? 'What you corrected' : 'Why you approve it again'}${n > 1 ? ' (the same reason is kept for each form)' : ''}: shown in the approval history, also to the officers. ${typed.length}/${APPROVAL_REASON_MAX}`}
         >
           <textarea
             id="approve-reason"
@@ -176,7 +192,7 @@ export default function ApproveDialog({
           Cancel
         </button>
         <button className="btn" onClick={() => void confirm()} disabled={busy || (asked && !typed)}>
-          {busy ? 'Approving…' : target.kind === 'selected' ? 'Yes, approve selected' : 'Yes, approve'}
+          {busy ? (resubmit ? 'Resubmitting…' : 'Approving…') : target.kind === 'selected' ? 'Yes, approve selected' : resubmit ? 'Yes, resubmit' : 'Yes, approve'}
         </button>
       </div>
     </Modal>

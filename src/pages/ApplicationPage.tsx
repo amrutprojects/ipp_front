@@ -9,6 +9,7 @@ import { WelcomeDialog } from '../components/WelcomeDialog';
 import { DocumentsReady, Footer, Header, Modal, Notice, useOptions } from '../components/ui';
 import { buildModel, fallbackView, viewRows, type FormModel } from '../form';
 import { docName, useLang, type Lang, type Pick } from '../i18n';
+import { readPending, writePending } from '../pendingValues';
 import { useStudent } from '../session';
 import type { Application, DocumentType, Form, Options, Submitted } from '../types';
 import { checkFields, fileIssue } from '../validation';
@@ -45,24 +46,6 @@ const correctThese = (e: Record<string, string>, options: Options, model: FormMo
   const names = keys.map((k) => labelOf(k, options, model)).join(', ');
   return keys.length ? model.T(`कृपया खूण केलेली माहिती दुरुस्त करा: ${names}.`, `Please correct the highlighted fields: ${names}.`) : '';
 };
-
-/* Values typed but not yet saved on the server (e.g. the connection dropped), kept in this browser until they are. */
-const pendingKey = (accountId: string) => `edp.pending.${accountId}`;
-function readPending(accountId: string): Record<number, Record<string, string>> {
-  try {
-    return JSON.parse(localStorage.getItem(pendingKey(accountId)) ?? '{}');
-  } catch {
-    return {};
-  }
-}
-function writePending(accountId: string, p: Record<number, Record<string, string>>) {
-  try {
-    if (Object.keys(p).length) localStorage.setItem(pendingKey(accountId), JSON.stringify(p));
-    else localStorage.removeItem(pendingKey(accountId));
-  } catch {
-    /* storage unavailable: autosave still works online */
-  }
-}
 
 export default function ApplicationPage() {
   const { user, signOut } = useStudent();
@@ -180,7 +163,7 @@ export function FormWizard({
 }: {
   app: Application;
   options: Options;
-  /* Whose unsaved values this browser keeps (localStorage edp.pending.<accountId>). */
+  /* Whose unsaved values this browser keeps (localStorage edp.pending.<accountId>; never the Aadhaar number). */
   accountId: string;
   onApp: (a: Application) => void;
   onDone: (message: string) => Promise<void>;
@@ -191,6 +174,8 @@ export function FormWizard({
   fixedLang?: Lang;
 }) {
   const { base, realm } = endpoints;
+  /* In the tracking panel every dialog has a ✕ in its corner; the student portal's keep their own buttons. */
+  const panelX = realm === 'student' ? undefined : 'Close';
   /* Resume where the student stopped. */
   const [step, setStep] = useState(() => Math.min(Math.max(app.current_step, 1), 3));
   const [form, setForm] = useState<Form>(app.form);
@@ -216,7 +201,8 @@ export function FormWizard({
   const timer = useRef<ReturnType<typeof setTimeout>>();
   /* The autosave being sent right now, so a save or a submit waits for it instead of racing it. */
   const inFlight = useRef<Promise<boolean> | null>(null);
-  /* Sends everything typed but not yet saved; false when that failed (the values stay pending in this browser). */
+  /* Sends everything typed but not yet saved; false when that failed (the values stay pending in this browser, the Aadhaar
+     number in memory only). */
   const flush = useCallback(async (): Promise<boolean> => {
     while (inFlight.current) await inFlight.current;
     clearTimeout(timer.current);
@@ -552,7 +538,7 @@ export function FormWizard({
       </section>
 
       {confirmNext ? (
-        <Modal alert title={`Save Step ${step} of 3 – ${STEPS[step - 1]}?`} onClose={() => !busy && setConfirmNext(false)}>
+        <Modal closeLabel={panelX} alert title={`Save Step ${step} of 3 – ${STEPS[step - 1]}?`} onClose={() => !busy && setConfirmNext(false)}>
           <p>
             Are you sure you want to save these details and go to{' '}
             <b>
@@ -573,7 +559,7 @@ export function FormWizard({
       ) : null}
 
       {preview ? (
-        <Modal wide title="Preview of your application" onClose={() => setPreview(false)}>
+        <Modal closeLabel={panelX} wide title="Preview of your application" onClose={() => setPreview(false)}>
           <p className="hint" style={{ marginTop: -6 }}>
             This is your application as it will be submitted. To change anything, close the preview and edit it; when everything
             is correct, choose Submit Application.
@@ -589,7 +575,7 @@ export function FormWizard({
       ) : null}
 
       {confirmSubmit ? (
-        <Modal alert title={realm === 'student' ? 'Submit your form?' : "Submit the student's form?"} onClose={() => !busy && setConfirmSubmit(false)}>
+        <Modal closeLabel={panelX} alert title={realm === 'student' ? 'Submit your form?' : "Submit the student's form?"} onClose={() => !busy && setConfirmSubmit(false)}>
           <p>
             {realm === 'student'
               ? 'Are you sure you want to submit your form? It goes to the programme office for verification.'

@@ -107,7 +107,7 @@ export function RowActions({
 /* A row's details, read only (View). A value left empty shows "—". */
 export function DetailsDialog({ title, rows, onClose }: { title: string; rows: readonly (readonly [label: string, value: ReactNode])[]; onClose: () => void }) {
   return (
-    <Modal title={title} onClose={onClose}>
+    <Modal closeLabel="Close" title={title} onClose={onClose}>
       <dl className="details">
         {rows.map(([label, value]) => (
           <div key={label} className="details-row">
@@ -190,7 +190,7 @@ export function FormDialog({
   };
 
   return (
-    <Modal title={title} onClose={() => !busy && onClose()}>
+    <Modal closeLabel="Close" title={title} onClose={() => !busy && onClose()}>
       <div ref={box}>
         {failure ? <Notice tone="error">{failure}</Notice> : null}
         <form onSubmit={(e) => void onSubmit(e)} noValidate>
@@ -235,7 +235,7 @@ export function ConfirmDelete({
     }
   };
   return (
-    <Modal alert title={`Delete ${name}?`} onClose={() => !busy && onClose()}>
+    <Modal closeLabel="Close" alert title={`Delete ${name}?`} onClose={() => !busy && onClose()}>
       {error ? <Notice tone="error">{error}</Notice> : null}
       <p>{note}</p>
       <div className="actions">

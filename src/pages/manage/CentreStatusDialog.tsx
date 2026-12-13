@@ -36,7 +36,7 @@ export default function CentreStatusDialog({
   };
 
   return (
-    <Modal alert title={`Set ${centre.name} to ${next}?`} onClose={() => !busy && onClose()}>
+    <Modal closeLabel="Close" alert title={`Set ${centre.name} to ${next}?`} onClose={() => !busy && onClose()}>
       {error ? <Notice tone="error">{error}</Notice> : null}
       <p>
         {activate

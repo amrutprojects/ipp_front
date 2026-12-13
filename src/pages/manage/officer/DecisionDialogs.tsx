@@ -86,7 +86,7 @@ export function ApproveModal({ title, message, confirmLabel, askReason, several,
   };
 
   return (
-    <Modal title={title} onClose={() => !busy && onClose()}>
+    <Modal closeLabel="Close" title={title} onClose={() => !busy && onClose()}>
       <form
         noValidate
         aria-label="Approve"
@@ -152,7 +152,7 @@ export function RejectModal({ name, registrationId, returnsTo, busy, error, onRe
     onReject(reason.trim());
   };
   return (
-    <Modal title={`Reject — ${name}`} onClose={() => !busy && onClose()}>
+    <Modal closeLabel="Close" title={`Reject — ${name}`} onClose={() => !busy && onClose()}>
       <form
         noValidate
         aria-label="Reject application"

@@ -159,7 +159,7 @@ export function BatchRunDialog({
       ? `${action === 'START' ? 'Start' : 'End'} batch ${batch.code ?? batch.name}?`
       : `${action === 'START' ? 'Start' : 'End'} batch: please confirm`;
   return (
-    <Modal alert wide title={title} onClose={() => !busy && onClose()}>
+    <Modal closeLabel="Close" alert wide title={title} onClose={() => !busy && onClose()}>
       {step === 1 ? (
         <>
           <p>

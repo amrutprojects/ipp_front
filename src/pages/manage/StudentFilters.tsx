@@ -22,6 +22,10 @@ export interface ListFilters {
   district_id: string;
   caste_id: string;
   technology_id: string;
+  /* A choice of Masters → Dropdown lists → GENDER, as chosen in the form. */
+  gender_id: string;
+  /* The form's "Is Candidate Disability Above 40% ?" answer. */
+  disability: Disability | '';
   stage: ApplicationStage | Stage | '';
   documents: VerifiedFilter | '';
   centre_id: string;
@@ -36,6 +40,8 @@ export const NO_FILTERS: ListFilters = {
   district_id: '',
   caste_id: '',
   technology_id: '',
+  gender_id: '',
+  disability: '',
   stage: '',
   documents: '',
   centre_id: '',
@@ -51,7 +57,7 @@ const CHECKS: readonly string[] = ['VERIFIED', 'NOT_VERIFIED'];
 
 /*
  * The filters a link opens the list with (the Dashboard's figures, Batches): ?application_stage= (or SUBMITTED, the
- * Form submitted tile), ?district_id=, ?caste_id=, ?technology_id=, ?centre_id=, ?documents=, ?final=, ?created_from=,
+ * Form submitted tile), ?district_id=, ?caste_id=, ?technology_id=, ?gender_id=, ?disability= (Yes, No), ?centre_id=, ?documents=, ?final=, ?created_from=,
  * ?created_to=, ?sort= (NAME_ASC, NAME_DESC, OLDEST, NEWEST). A value the list does not offer is left out.
  */
 export function filtersFromAddress(params: URLSearchParams): ListFilters {
@@ -66,6 +72,8 @@ export function filtersFromAddress(params: URLSearchParams): ListFilters {
     district_id: id('district_id'),
     caste_id: id('caste_id'),
     technology_id: id('technology_id'),
+    gender_id: id('gender_id'),
+    disability: DISABILITY.some((d) => d.value === params.get('disability')) ? (params.get('disability') as Disability) : '',
     centre_id: id('centre_id'),
     documents: check('documents'),
     final: check('final'),
@@ -83,6 +91,12 @@ export const dateRangeIssue = (f: Pick<ListFilters, 'created_from' | 'created_to
 const VERIFIED: { value: VerifiedFilter; label: string }[] = [
   { value: 'VERIFIED', label: 'Verified' },
   { value: 'NOT_VERIFIED', label: 'Not verified' },
+];
+/* "Disability Above 40%", as the form keeps it. */
+export type Disability = 'Yes' | 'No';
+const DISABILITY: { value: Disability; label: string }[] = [
+  { value: 'Yes', label: 'Yes' },
+  { value: 'No', label: 'No' },
 ];
 const choices = (list: FilterChoice[] | undefined) => (list ?? []).map((c) => ({ value: c.id, label: c.name }));
 
@@ -172,6 +186,20 @@ export default function StudentFilters({
           value={value.technology_id}
           options={choices(options?.technologies)}
           onChange={(v) => onChange({ technology_id: v })}
+        />
+        <Choice
+          label="Gender"
+          all="All genders"
+          value={value.gender_id}
+          options={choices(options?.genders)}
+          onChange={(v) => onChange({ gender_id: v })}
+        />
+        <Choice
+          label="Disability Above 40%"
+          all="All"
+          value={value.disability}
+          options={DISABILITY}
+          onChange={(v) => onChange({ disability: v as ListFilters['disability'] })}
         />
         <Choice
           label="Centre"

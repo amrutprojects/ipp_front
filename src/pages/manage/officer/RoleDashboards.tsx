@@ -3,23 +3,15 @@ import { Link } from 'react-router-dom';
 import { Card } from './common';
 import type { Chain, DashboardFigures } from './types';
 import { applicationsPath, batchesPath, fmt } from './utils';
-import { HBars, MeterList, PairBars, TargetMeter, type Series } from './DashboardCharts';
+import { HBars, PairBars, type Series } from './DashboardCharts';
 
 /*
- * The dashboards of the Head Office, the COEP and the Divisional Officer. Their figures come from GET /dashboard; what
- * SARTHI does not record (attendance, assessments and their scores, certification, placement) shows 0, and the note
- * under the charts says so. The placement target is the programme's 80%. A figure SARTHI records opens its list (the
- * applications or batches it counts); one it does not record opens nothing. With a centre chosen (centre = its code) every
- * figure is of that centre, and the list it opens is filtered by it.
+ * The dashboards of the Head Office, the COEP and the Divisional Officer. Their figures come from GET /dashboard, and each
+ * opens its list (the applications or batches it counts). With a centre chosen (centre = its code) every figure is of that
+ * centre, and the list it opens is filtered by it. What IPP does not record (attendance, assessments and their scores,
+ * certification, placement) is not shown: no tile, bar or meter of it, rather than a 0 that reads as a result.
  */
-const NOT_RECORDED = 0;
-const PLACEMENT_TARGET = 80;
-
-/* Maharashtra's six revenue divisions, in the order the programme reports them. */
-const DIVISIONS = ['Pune', 'Chhatrapati Sambhajinagar', 'Nashik', 'Konkan', 'Nagpur', 'Amravati'];
-
-const CERTIFIED: Series = { name: 'Certified', tone: 's1' };
-const PLACED: Series = { name: 'Placed', tone: 's2' };
+const APPLICATIONS: Series = { name: 'Applications', tone: 's1' };
 const ENROLLED: Series = { name: 'Enrolled', tone: 's2' };
 
 type Open = keyof NonNullable<DashboardFigures['open']>;
@@ -123,15 +115,7 @@ function Pipeline({ figures, centre, chain }: FiguresProps) {
   );
 }
 
-function Placement() {
-  return (
-    <Card title={`Placement vs ${PLACEMENT_TARGET}% target`}>
-      <TargetMeter part={NOT_RECORDED} whole={NOT_RECORDED} target={PLACEMENT_TARGET} partLabel="placed" wholeLabel="certified" />
-    </Card>
-  );
-}
-
-/* Applications, Approved, Batches, Certified, Placed (attendance is not shown). */
+/* Applications, Approved, Batches. */
 function ProgrammeTiles({ figures, centre }: FiguresProps) {
   return (
     <div className="dash-kpis mb14">
@@ -156,65 +140,47 @@ function ProgrammeTiles({ figures, centre }: FiguresProps) {
         to={batchesPath({ centre })}
         open={opens(figures, 'batches', figures.batches.total, 'the batches')}
       />
-      <Tile label="Certified" value={NOT_RECORDED} sub="Not recorded yet" />
-      <Tile label="Placed" value={NOT_RECORDED} sub="Not recorded yet" hero />
     </div>
   );
 }
 
-const zeros = (labels: string[]) => labels.map((label) => ({ label, values: [NOT_RECORDED, NOT_RECORDED] as [number, number] }));
-
-/* Statewide: the pipeline, certified vs placed by division, placement against the target. */
+/* Statewide: the tiles and the pipeline. */
 export function HeadOfficeDashboard({ figures, centre, chain }: FiguresProps) {
   return (
     <>
       <ProgrammeTiles figures={figures} centre={centre} />
-      <div className="dash-charts">
+      <div className="dash-charts single">
         <Pipeline figures={figures} centre={centre} chain={chain} />
-        <Card title="Division-wise: certified vs placed">
-          <PairBars label="Division-wise: certified vs placed" series={[CERTIFIED, PLACED]} rows={zeros(DIVISIONS)} />
-        </Card>
-        <Placement />
       </div>
     </>
   );
 }
 
-/* The officer's districts (all divisions for a user not limited to districts): the same figures, district by district. */
+/* The officer's districts (the whole programme for a user not limited to districts): the tiles and the pipeline of them. */
 export function DivisionDashboard({ figures, centre, chain }: FiguresProps) {
   const districts = figures.districts;
   return (
     <>
       <ProgrammeTiles figures={figures} centre={centre} />
-      <div className="dash-charts">
+      <div className={'dash-charts' + (districts ? '' : ' single')}>
         <Pipeline figures={figures} centre={centre} chain={chain} />
         {districts ? (
-          <Card title="District-wise: certified vs placed">
+          <Card title="Your districts">
             {districts.length ? (
-              <PairBars
-                label="District-wise: certified vs placed"
-                series={[CERTIFIED, PLACED]}
-                rows={zeros(districts.map((d) => d.name))}
-              />
+              <p className="fs12 oa-m0">{districts.map((d) => d.name).join(', ')}</p>
             ) : (
               <p className="muted fs12 oa-m0">No district is assigned to you yet.</p>
             )}
           </Card>
-        ) : (
-          <Card title="Division-wise: certified vs placed">
-            <PairBars label="Division-wise: certified vs placed" series={[CERTIFIED, PLACED]} rows={zeros(DIVISIONS)} />
-          </Card>
-        )}
-        <Placement />
+        ) : null}
       </div>
     </>
   );
 }
 
-/* Training, assessment and certification: ongoing batches, candidates in training, courses, certification. */
+/* Training: ongoing batches, candidates in training, and the courses' applications and enrolled. */
 export function CoepDashboard({ figures, centre }: FiguresProps) {
-  const pending = Math.max(0, figures.inTraining - NOT_RECORDED);
-  /* In training: final approved, in an ongoing batch. Pending: of them, not certified (certification is not recorded: all). */
+  /* In training: final approved, in an ongoing batch. */
   const inTraining = applicationsPath({ stage: 'APPROVED', batchStatus: 'ONGOING', centre });
   const training = opens(figures, 'inTraining', figures.inTraining, 'the candidates in training');
   return (
@@ -234,20 +200,16 @@ export function CoepDashboard({ figures, centre }: FiguresProps) {
           to={inTraining}
           open={training}
         />
-        <Tile label="Assessments done" value={NOT_RECORDED} sub="Not recorded yet" />
-        <Tile label="Avg. score" value={`${NOT_RECORDED}%`} sub="Not recorded yet" />
-        <Tile label="Certified" value={NOT_RECORDED} sub="Not recorded yet" hero />
-        <Tile label="Pending" value={pending} sub="In training, not certified" to={inTraining} open={training} />
       </div>
-      <div className="dash-charts lead-wide">
-        <Card title="Course-wise: enrolled vs certified" sub="Enrolled = final approved · click to open">
+      <div className="dash-charts single">
+        <Card title="Course-wise: applications vs enrolled" sub="In batches of the course · enrolled = final approved · click to open">
           {figures.courses.length ? (
             <PairBars
-              label="Course-wise: enrolled vs certified"
-              series={[ENROLLED, CERTIFIED]}
+              label="Course-wise: applications vs enrolled"
+              series={[APPLICATIONS, ENROLLED]}
               rows={figures.courses.map((c) => ({
                 label: c.name,
-                values: [c.enrolled, NOT_RECORDED] as [number, number],
+                values: [c.applications, c.enrolled] as [number, number],
                 to: applicationsPath({ stage: 'APPROVED', course: c.name, centre }),
                 hint: `Open the enrolled of ${c.name}`,
               }))}
@@ -255,16 +217,6 @@ export function CoepDashboard({ figures, centre }: FiguresProps) {
           ) : (
             <p className="muted fs12 oa-m0">No course yet: courses appear when IPP sends batches.</p>
           )}
-        </Card>
-        <Card title="Certification status">
-          <MeterList
-            label="Certification status"
-            rows={[
-              { label: 'Certified', value: NOT_RECORDED },
-              { label: 'In final assessment', value: NOT_RECORDED },
-              { label: 'Pending', value: pending, to: inTraining, hint: training.hint },
-            ]}
-          />
         </Card>
       </div>
     </>

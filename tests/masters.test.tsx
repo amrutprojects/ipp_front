@@ -276,7 +276,7 @@ describe('Masters: dropdown lists', () => {
     const details = screen.getByRole('dialog', { name: 'Pending follow-up' });
     expect(details).toHaveTextContent('Used in follow-ups');
     expect(details).not.toHaveTextContent('Used on forms');
-    await userEvent.click(within(details).getByRole('button', { name: 'Close' }));
+    await userEvent.click(within(details).getByText('Close', { selector: 'button' }));
 
     await userEvent.click(screen.getByRole('button', { name: 'Delete Not reachable' }));
     const ask = screen.getByRole('alertdialog', { name: 'Delete Not reachable?' });

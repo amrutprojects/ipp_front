@@ -1,7 +1,7 @@
 /*
  * The wording of the officers' screens, as in Sarthi (sarthi_admin src/modules/ipp-approvals/labels.ts).
  */
-import type { ApprovalEvent, BatchStatus, Chain, PastLevel, Stage } from './types';
+import { PAST_LEVELS, STAGES, type ApprovalEvent, type BatchStatus, type Chain, type PastLevel, type Stage } from './types';
 export type { Chain };
 
 /* The colour of a badge (styles.css .badge.tone-…). */
@@ -55,7 +55,7 @@ export const DECIDER: Partial<Record<Stage, string>> = {
 
 /*
  * The officer levels that are on (GET /summary's chain, GET /chain): a level that is off is skipped, its forms going to the
- * next level that is on. The Auditor and the final level (Head Office, or the Super Admin while it is off) are never skipped.
+ * next level that is on. The Auditor is never skipped, and the last level that is on gives the final approval.
  * The chain of a summary; an API that does not send it has every level on, Head Office as its switch says. */
 export const chainOf = (summary: { chain?: Chain; headOfficeEnabled: boolean }): Chain =>
   summary.chain ?? { division: true, coep: true, headOffice: summary.headOfficeEnabled };
@@ -68,6 +68,27 @@ const levelsOn = (chain: Chain): Stage[] => {
   ];
   return on.length ? on : ['SUPER_ADMIN'];
 };
+/*
+ * "Approved by COEP" on a batch: COEP has approved its students (each one's latest decision, not rejected since).
+ * Some of them only: "Approved by COEP: 12 of 30"; none (or an older API): null.
+ */
+export function coepApprovedLabel(approved: number | undefined, students: number): { text: string; all: boolean } | null {
+  if (!approved || approved <= 0 || students <= 0) return null;
+  return approved >= students
+    ? { text: 'Approved by COEP', all: true }
+    : { text: `Approved by COEP: ${approved.toLocaleString('en-IN')} of ${students.toLocaleString('en-IN')}`, all: false };
+}
+/* Whether an officer level is on in the approval chain (the Auditor and final approval always are). */
+export const stageOn = (stage: Stage, chain: Chain): boolean =>
+  stage === 'DIVISION' ? chain.division : stage === 'COEP' ? chain.coep : stage === 'HEAD_OFFICE' ? chain.headOffice : true;
+/*
+ * The Stage filter's choices: never the old Super Admin stage (no form reaches it now), nor a level the Super Admin
+ * switched off in the approval chain (its "With …" and its "… approved"). The one chosen (e.g. by a link) stays listed.
+ */
+export const stageChoices = (chain: Chain, chosen?: Stage): Stage[] =>
+  STAGES.filter((s) => s === chosen || (s !== 'SUPER_ADMIN' && stageOn(s, chain)));
+export const pastChoices = (chain: Chain, chosen?: PastLevel): PastLevel[] =>
+  PAST_LEVELS.filter((l) => l === chosen || stageOn(l, chain));
 /* The final level: the last level that is on (COEP while the Head Office is off, ...). */
 export const finalStage = (chain: Chain): Stage => levelsOn(chain)[levelsOn(chain).length - 1];
 /* The levels in order, as they are now: AUDITOR, then the officers' levels that are on. */

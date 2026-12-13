@@ -2,6 +2,8 @@ import { useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import ApplicationsTable from './ApplicationsTable';
 import BulkBar from './BulkBar';
+import { officerApi } from './api';
+import { useExcelExport } from './ExcelExport';
 import CentreFilter from './CentreFilter';
 import { useInSarthiFrame } from './SarthiFrame';
 import SarthiSelect from './SarthiSelect';
@@ -16,13 +18,26 @@ import {
   useExistingPage,
   useListParams,
   useOfficerDistricts,
+  useOfficerGenders,
   useRowSelection,
 } from './hooks';
-import { BATCH_STATUS_LABEL, PAST_LABEL, STAGE_LABEL, approveOneQuestion, batchDecisionStages, chainOf, stageAfterApproval, stageAfterRejection } from './labels';
+import {
+  BATCH_STATUS_LABEL,
+  PAST_LABEL,
+  STAGE_LABEL,
+  approveOneQuestion,
+  batchDecisionStages,
+  chainOf,
+  pastChoices,
+  stageAfterApproval,
+  stageAfterRejection,
+  stageChoices,
+} from './labels';
 import type { ServerSort } from './ServerTable';
 import {
   APPLICATION_VIEWS,
   BATCH_STATUSES,
+  DISABILITY,
   PAST_LEVELS,
   STAGES,
   type ApplicationRow,
@@ -85,12 +100,15 @@ export default function ApplicationsPanel({ summary, batch, defaultView }: Props
   /* The batch's centre (code), as the dashboard's "By centre" opens it. */
   const centreCode = batch ? '' : centreParam(text);
   const batchId = batch ? batch.id : id('batch');
+  /* As chosen in the form; also within one batch. */
+  const genderId = id('gender');
+  const disability = oneOf('disability', DISABILITY);
   const sortBy = oneOf('sort', SORTS);
   const sortOrder = oneOf('dir', ['ASC', 'DESC'] as const) ?? 'ASC';
   const sort: ServerSort | undefined = sortBy ? { sortBy, sortOrder } : undefined;
 
   const [searchInput, setSearchInput] = useDebouncedSearch(search, (q) => update({ q }));
-  const list = useApplications({
+  const query = {
     page,
     limit: PAGE_SIZE,
     view,
@@ -102,20 +120,25 @@ export default function ApplicationsPanel({ summary, batch, defaultView }: Props
     batchId: batchId || undefined,
     districtId: districtId || undefined,
     centreCode: centreCode || undefined,
+    genderId: genderId || undefined,
+    disability,
     sortBy,
     sortOrder: sortBy ? sortOrder : undefined,
-  });
+  };
+  const list = useApplications(query);
+  const excel = useExcelExport('the applications', () => officerApi.exportApplications(query));
   useExistingPage(page, list.isPlaceholderData ? undefined : list.data?.meta.totalPages, (p) => update({ page: String(p) }));
 
   /* Filter options: the officer's own districts, or all of them; the batches of the chosen district. */
   const allDistricts = useOfficerDistricts(!batch && !summary.districts);
+  const genders = useOfficerGenders().data ?? [];
   const districts = summary.districts ?? allDistricts.data ?? [];
   const batchOptions = useBatchOptions(districtId || undefined, !batch);
   const sarthi = useInSarthiFrame();
   const filteredBatch = useBatch(batch ? '' : batchId);
   const chosenBatch = batch ?? filteredBatch.data;
 
-  const scope = [view, search, stage, past, batchStatus, course, districtId, centreCode, batchId].join('|');
+  const scope = [view, search, stage, past, batchStatus, course, districtId, centreCode, batchId, genderId, disability].join('|');
   const decisions = useDecisions(scope);
   const selection = useRowSelection(scope);
   const [approving, setApproving] = useState<ApplicationRow | null>(null);
@@ -127,7 +150,7 @@ export default function ApplicationsPanel({ summary, batch, defaultView }: Props
   const counts: Partial<Record<ApplicationView, number>> = batch
     ? { TO_DECIDE: batch.toDecide, ALL: batch.students }
     : (summary.views ?? { TO_DECIDE: summary.toDecide, ALL: sum(summary.counts) });
-  const otherFilters = !!search || !!stage || !!past || !!batchStatus || !!course;
+  const otherFilters = !!search || !!stage || !!past || !!batchStatus || !!course || !!genderId || !!disability;
   const filtered = otherFilters || !!districtId || !!centreCode || (!batch && !!batchId);
 
   const label = (s: ReturnType<typeof stageAfterApproval>) => (s ? STAGE_LABEL[s] : null);
@@ -147,7 +170,7 @@ export default function ApplicationsPanel({ summary, batch, defaultView }: Props
 
   const reset = () => {
     setSearchInput('');
-    update({ q: '', stage: '', past: '', batchStatus: '', course: '', district: '', centre: '', batch: '' });
+    update({ q: '', stage: '', past: '', batchStatus: '', course: '', district: '', centre: '', batch: '', gender: '', disability: '' });
   };
   /* The batches of the chosen district, and of the chosen centre. */
   const batchChoices = [
@@ -204,19 +227,42 @@ export default function ApplicationsPanel({ summary, batch, defaultView }: Props
             >
               <option value="">All stages</option>
               <optgroup label="Where it is now">
-                {STAGES.map((s) => (
+                {stageChoices(chain, stage).map((s) => (
                   <option key={s} value={s}>
                     {STAGE_LABEL[s]}
                   </option>
                 ))}
               </optgroup>
               <optgroup label="Approved by a level, wherever it is now">
-                {PAST_LEVELS.map((l) => (
+                {pastChoices(chain, past).map((l) => (
                   <option key={l} value={`past:${l}`}>
                     {PAST_LABEL[l]}
                   </option>
                 ))}
               </optgroup>
+            </select>
+          </label>
+          <label htmlFor="ipp-gender">
+            Gender
+            <select id="ipp-gender" className="inp" value={genderId} onChange={(e) => update({ gender: e.target.value })}>
+              <option value="">All genders</option>
+              {genders.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.name}
+                </option>
+              ))}
+              {genderId && !genders.some((g) => g.id === genderId) ? <option value={genderId}>Selected gender</option> : null}
+            </select>
+          </label>
+          <label htmlFor="ipp-disability">
+            Disability Above 40%
+            <select id="ipp-disability" className="inp" value={disability ?? ''} onChange={(e) => update({ disability: e.target.value })}>
+              <option value="">All</option>
+              {DISABILITY.map((d) => (
+                <option key={d} value={d}>
+                  {d}
+                </option>
+              ))}
             </select>
           </label>
           {batch ? null : (
@@ -292,7 +338,9 @@ export default function ApplicationsPanel({ summary, batch, defaultView }: Props
         <button type="button" className="btn ghost sm" onClick={reset}>
           Reset
         </button>
+        {excel.button}
       </div>
+      {excel.problem}
 
       <DecisionNotice value={decisions.notice} />
 

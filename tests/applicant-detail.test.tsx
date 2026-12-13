@@ -426,14 +426,14 @@ describe('Tracking panel: one student', () => {
     expect(dialog).toHaveTextContent('The submitted form (IPP-000001) will be approved and wait for a batch.');
     expect(within(dialog).queryByLabelText(/^Approval reason/)).not.toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Yes, approve' }));
-    expect(await screen.findByText("Kavya Jadhav's form approved. Put it into a batch to send it to the Divisional Officer.")).toBeInTheDocument();
+    expect(await screen.findByText("Kavya Jadhav's form approved. Put it into a batch to send it for officer approval.")).toBeInTheDocument();
     expect(await screen.findByText('Approved: waiting for a batch')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
     expect(calls.some((u) => u.endsWith(`/manage/applicants/${ID}/approve`))).toBe(true);
   });
 
   it('a centre login without followups.view has no follow-ups at all (no card, no button, no request the API would refuse)', async () => {
-    const centre: TestRole = ['dashboard.view', 'students.view', 'students.create', 'students.edit', 'documents.view', 'documents.verify', 'approval.approve', 'approval.return', 'batches.view', 'batches.create', 'batches.edit'];
+    const centre: TestRole = ['dashboard.view', 'students.view', 'students.create', 'students.edit', 'documents.view', 'documents.verify', 'approval.approve', 'batches.view', 'batches.create', 'batches.edit'];
     const calls = mockApi(() => json(200, { data: detail() }), centre);
     const page = renderAt(`/manage/applicants/${ID}`);
     await screen.findByRole('region', { name: 'Documents' });

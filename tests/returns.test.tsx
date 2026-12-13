@@ -9,8 +9,9 @@ import type { ApplicantDetail, Application, Form, Options } from '../src/types';
 import { access } from './admins';
 
 /*
- * "Enable Rejection Email Notification and Resubmission": the Settings card, the Auditor's "Reject and send back to
- * candidate" on the student page, and the candidate correcting the form and saving it, which resubmits it.
+ * Forms sent back to the candidate: the setting is not in Settings, the Auditor's student page has no "send back" (the
+ * centre corrects a form itself; an officer's rejection is resubmitted to the officers), a return made before is still
+ * shown, and the candidate's own correction view, which no form can reach any more.
  */
 
 const ID = '11111111-1111-4111-8111-111111111111';
@@ -88,23 +89,18 @@ const RETURN: FormReturn = {
 };
 
 describe("The Auditor's student page", () => {
-  it('rejects a form with a reason and sends it back; it then shows as with the candidate, without Approve', async () => {
+  /* The panel's answers for the student page; `over` changes the student's detail. */
+  const mockPage = (over: Partial<ApplicantDetail> = {}) => {
     localStorage.setItem('edp.manage.token', 'manage-token');
-    let returns: Returns = { enabled: true, open: null, can_return: true, returns: [] };
     const calls: Call[] = [];
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const url = String(input);
       const method = init?.method ?? 'GET';
-      const body = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
-      calls.push({ method, url, body });
+      calls.push({ method, url, body: undefined });
       if (url.endsWith('/manage/me')) return json(200, { data: { id: 'm1', name: 'Program Admin', email: 'admin@example.com', ...access('ADMIN') } });
-      if (url.endsWith(`/manage/applicants/${ID}/return`) && method === 'POST') {
-        returns = { enabled: true, open: RETURN, can_return: false, returns: [RETURN] };
-        return json(200, { data: { email: 'SENT' } });
-      }
-      if (url.endsWith(`/manage/applicants/${ID}/returns`)) return json(200, { data: returns });
+      if (url.endsWith(`/manage/applicants/${ID}/returns`)) return json(200, { data: { open: null, returns: [] } satisfies Returns });
       if (url.endsWith('/follow-ups')) return json(200, { data: [] });
-      if (url.endsWith(`/manage/applicants/${ID}`)) return json(200, { data: detail() });
+      if (url.endsWith(`/manage/applicants/${ID}`)) return json(200, { data: { ...detail(), ...over } });
       return json(404, { message: 'not mocked' });
     });
     render(
@@ -112,35 +108,45 @@ describe("The Auditor's student page", () => {
         <App />
       </MemoryRouter>,
     );
-    const reject = await screen.findByRole('button', { name: 'Reject and send back to candidate' });
-    expect(screen.getByRole('button', { name: 'Approve' })).toBeInTheDocument();
-    await userEvent.click(reject);
-    const dialog = await screen.findByRole('alertdialog');
-    const confirm = within(dialog).getByRole('button', { name: 'Yes, reject and send back' });
-    expect(confirm).toBeDisabled();
-    await userEvent.type(within(dialog).getByLabelText(/Rejection reason/), 'no');
-    await userEvent.click(confirm);
-    expect(within(dialog).getByText('Enter a rejection reason of at least 3 characters.')).toBeInTheDocument();
-    await userEvent.clear(within(dialog).getByLabelText(/Rejection reason/));
-    await userEvent.type(within(dialog).getByLabelText(/Rejection reason/), RETURN.reason);
-    await userEvent.click(confirm);
+    return calls;
+  };
 
-    expect(await screen.findByText(/form was sent back to the candidate\. An e-mail with the reason was sent/)).toBeInTheDocument();
-    expect(calls.find((c) => c.method === 'POST' && c.url.endsWith('/return'))?.body).toEqual({ reason: RETURN.reason });
-    const card = await screen.findByRole('region', { name: 'Sent back to the candidate' });
-    expect(within(card).getByText(/^With the candidate for correction\./)).toBeInTheDocument();
-    expect(within(card).getByText(RETURN.reason)).toBeInTheDocument();
-    expect(within(card).getByText(/E-mail sent to the candidate/)).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument());
-    expect(screen.queryByRole('button', { name: 'Reject and send back to candidate' })).not.toBeInTheDocument();
+  it('has no "send back to the candidate": a form with the Auditor is edited and approved at the centre', async () => {
+    const calls = mockPage();
+    expect(await screen.findByRole('button', { name: 'Approve' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Edit form' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /send back|reject/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Sent back to the candidate' })).not.toBeInTheDocument();
+    expect(calls.some((c) => c.method !== 'GET')).toBe(false);
   });
 
-  it('offers no rejection while the setting is off', async () => {
+  it("a form an officer rejected back is resubmitted to the officers, with the officer's reason on top", async () => {
+    mockPage({
+      approval: {
+        stage: null,
+        stage_label: null,
+        stage_updated_at: '2026-12-15T10:00:00Z',
+        approved_at: null,
+        approved_by: null,
+        last_event: null,
+        register_id: null,
+        batch: { id: 'b1', name: 'Pune Batch 1', district_id: 'd1', district: 'Pune' },
+        reason_required: true,
+      },
+      active_rejection: { from: { stage: 'COEP', name: 'COEP' }, reason: 'Photo is not clear', by: 'COEP Officer', at: '2026-12-15T10:00:00Z' },
+    } as unknown as Partial<ApplicantDetail>);
+    expect(await screen.findByRole('button', { name: 'Resubmit to officers' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
+    expect(screen.getByText('Sent back by COEP for correction: Photo is not clear. Correct the form, then resubmit it to the officers.')).toBeInTheDocument();
+    expect(screen.getByText('No document is uploaded yet, so the form cannot be approved.')).toBeInTheDocument();
+  });
+
+  it('still shows a return made before sending back was taken out', async () => {
     localStorage.setItem('edp.manage.token', 'manage-token');
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = String(input);
       if (url.endsWith('/manage/me')) return json(200, { data: { id: 'm1', name: 'Program Admin', email: 'admin@example.com', ...access('ADMIN') } });
-      if (url.endsWith(`/manage/applicants/${ID}/returns`)) return json(200, { data: { enabled: false, open: null, can_return: false, returns: [] } });
+      if (url.endsWith(`/manage/applicants/${ID}/returns`)) return json(200, { data: { open: null, returns: [{ ...RETURN, resubmitted_at: '2026-11-27T10:00:00Z' }] } satisfies Returns });
       if (url.endsWith('/follow-ups')) return json(200, { data: [] });
       if (url.endsWith(`/manage/applicants/${ID}`)) return json(200, { data: detail() });
       return json(404, { message: 'not mocked' });
@@ -150,8 +156,9 @@ describe("The Auditor's student page", () => {
         <App />
       </MemoryRouter>,
     );
-    expect(await screen.findByRole('button', { name: 'Approve' })).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Reject and send back to candidate' })).not.toBeInTheDocument());
+    const card = await screen.findByRole('region', { name: 'Sent back to the candidate' });
+    expect(within(card).getByText(RETURN.reason)).toBeInTheDocument();
+    expect(within(card).getByText(/Corrected and resubmitted by the candidate/)).toBeInTheDocument();
   });
 });
 

@@ -15,6 +15,7 @@ import type {
   District,
   HeadOfficeChange,
   HeadOfficeState,
+  NamedRef,
   Officer,
   OfficersResult,
 } from './types';
@@ -31,6 +32,12 @@ const BATCH_OPTION_PAGES = 10;
 const documentPath = (id: string, code: string) => `${BASE}/applications/${encodeURIComponent(id)}/documents/${encodeURIComponent(code)}`;
 
 type Query = Record<string, string | number | undefined>;
+
+/* IPP_Officer_Applications_2026-12-13.xlsx: the name the server gives, when the browser does not pass it on. */
+const xlsxName = (list: string, d = new Date()) =>
+  `IPP_Officer_${list}_${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.xlsx`;
+/* The list's query without its page: the export has every row. */
+const allPages = <Q extends { page?: number; limit?: number }>({ page: _page, limit: _limit, ...rest }: Q) => rest as Query;
 
 async function list<T>(path: string, query: Query & { limit: number }) {
   const { data, meta } = await api<T[]>(path, { realm, query });
@@ -49,10 +56,15 @@ export const officerApi = {
   /* centreCode: the figures of that centre only (within the user's districts, for a Divisional Officer). */
   dashboard: (centreCode?: string) => get<DashboardFigures>(`${BASE}/dashboard`, { centreCode: centreCode || undefined }),
   districts: () => get<District[]>(`${BASE}/districts`),
+  /* The Gender filter's choices (Masters → Dropdown lists → GENDER). */
+  genders: () => get<NamedRef[]>(`${BASE}/genders`),
   /* The centres of the batches, for the filters: codes and names only. */
   centres: () => get<Centre[]>(`${BASE}/centres`),
 
   applications: (query: ApplicationListQuery) => list<ApplicationRow>(`${BASE}/applications`, { ...query }),
+  /* Every application of the list, as filtered, searched and sorted: an Excel workbook. */
+  exportApplications: (query: ApplicationListQuery) =>
+    downloadFile(`${BASE}/applications/export.xlsx`, realm, xlsxName('Applications'), allPages(query)),
   application: (id: string) => get<ApplicationDetail>(`${BASE}/applications/${encodeURIComponent(id)}`),
   documentBlob: (id: string, code: string, signal?: AbortSignal) => fetchBlob(documentPath(id, code), realm, signal),
   downloadDocument: (id: string, code: string, fileName: string) => downloadFile(documentPath(id, code), realm, fileName),
@@ -67,6 +79,8 @@ export const officerApi = {
   reject: (id: string, reason: string) => send<ApplicationDetail>('POST', `${BASE}/applications/${encodeURIComponent(id)}/reject`, { reason }),
 
   batches: (query: BatchListQuery) => list<BatchRow>(`${BASE}/batches`, { ...query }),
+  /* Every batch of the list, as filtered, searched and sorted: an Excel workbook. */
+  exportBatches: (query: BatchListQuery) => downloadFile(`${BASE}/batches/export.xlsx`, realm, xlsxName('Batches'), allPages(query)),
   batch: (id: string) => get<BatchRow>(`${BASE}/batches/${encodeURIComponent(id)}`),
   batchOptions: async (districtId?: string) => {
     const all: BatchRow[] = [];

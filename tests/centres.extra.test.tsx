@@ -6,8 +6,10 @@ import type { Centre } from '../src/types';
 import { access, type TestRole } from './admins';
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
-const NOTE = 'It is no longer offered. A center that students or batches use cannot be deleted; set it to Inactive instead.';
-const REFUSAL = 'This center is used by student applications or registrations. Set it to Inactive instead.';
+const NOTE =
+  'It is no longer offered. A center that students, batches or users use cannot be deleted: set it to Inactive instead, or first give its users other centers (Users).';
+/* As the API refuses a center given to a user (and says it at the question). */
+const REFUSAL = 'This center cannot be deleted while 1 user references it. Set it to Inactive instead, or give those users other centers first (Users).';
 
 const centre = (over: Partial<Centre> = {}): Centre => ({
   id: 'c1',

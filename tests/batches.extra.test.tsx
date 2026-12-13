@@ -3,9 +3,9 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import App from '../src/App';
 import { addPicks, choseOther, toPick } from '../src/pages/manage/batchPicks';
-import { batchDates, NO_PLAN, planBody, planChanges, planIssues, plusMonths } from '../src/pages/manage/batchPlan';
+import { batchDates, NO_PLAN, otherTechnologyText, planBody, planChanges, planIssues, plusMonths } from '../src/pages/manage/batchPlan';
 import type { Applicant, Batch, BatchDetail, BatchMember, MasterOption } from '../src/types';
-import { access, type TestRole } from './admins';
+import { access, CENTRE_ALL, type TestRole } from './admins';
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 const PUNE = 'd1111111-1111-4111-8111-111111111111';
@@ -140,7 +140,7 @@ function mockApi(opts: Opts = {}) {
     const body: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
     const page = Number(url.searchParams.get('page') ?? 1);
     calls.push({ method, path, query: url.searchParams, body });
-    if (path === '/manage/me') return json(200, { data: { id: 'm1', name: 'Program Auditor', email: 'a@example.com', ...access(opts.role ?? 'ADMIN') } });
+    if (path === '/manage/me') return json(200, { data: { id: 'm1', name: 'Program Auditor', email: 'a@example.com', ...access(opts.role ?? CENTRE_ALL) } });
     if (path === '/manage/summary')
       return json(200, { data: { total: 3, counts: {}, stages: [], follow_ups: { NONE: 3, PENDING: 0, CALLED: 0, SECOND_CALL: 0, FORM_FILLED: 0 }, approvals: { BATCH: 3 } } });
     if (path === '/manage/filters') return json(200, { data: { districts: [], categories: [], centres: [], stages: [] } });
@@ -246,6 +246,23 @@ describe('Batch dates, delivery mode and technology (rules)', () => {
     expect(batchDates({ ...BATCH, end_date: null })).toBe('From 01/12/2026');
     expect(batchDates({ ...BATCH, start_date: null })).toBe('Until 01/03/2027');
     expect(batchDates(OLD)).toBe('—');
+  });
+
+  it("warns of the students who chose another technology than the batch's, or none; not when an older API does not say", () => {
+    const pick = (technology?: string | null) => ({ technology });
+    const allowed = ' This is allowed: check that it is meant.';
+    expect(otherTechnologyText([pick('Web Design'), pick(' web design ')], 'Web Design')).toBe('');
+    expect(otherTechnologyText([pick('Web Design'), pick('Data Analytics'), pick('Data Analytics'), pick('Java')], 'Web Design')).toBe(
+      `3 of 4 students chose another technology than Web Design: Data Analytics (2), Java (1).${allowed}`,
+    );
+    expect(otherTechnologyText([pick('Web Design'), pick(null)], 'Web Design')).toBe(`1 of 2 has no technology in the form.${allowed}`);
+    expect(otherTechnologyText([pick('Java'), pick(null), pick(null)], 'Web Design')).toBe(
+      `1 of 3 students chose another technology than Web Design: Java (1). 2 of 3 have no technology in the form.${allowed}`,
+    );
+    /* Not told (an older API), or no technology chosen for the batch yet: nothing to say. */
+    expect(otherTechnologyText([pick(undefined)], 'Web Design')).toBe('');
+    expect(otherTechnologyText([pick('Java')], null)).toBe('');
+    expect(otherTechnologyText([], 'Web Design')).toBe('');
   });
 
   it('counts the students who chose another center: by its id, else by its name', () => {
@@ -456,7 +473,7 @@ describe('Batches: code, dates, delivery mode and technology', () => {
   it('shows them on the batch page, with the technology each student chose', async () => {
     mockApi();
     renderAt('/manage/batches/b1');
-    expect(await screen.findByRole('heading', { name: 'Pune Batch 1' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Batch Details - Pune Batch 1' })).toBeInTheDocument();
     const line = screen.getByText('IPP-B-0007').closest('p')!;
     expect(line).toHaveTextContent(
       'Code: IPP-B-0007 · Delivery mode: Blended · Technology: Web Design (T03) · 2 of 30 students chose another center',
@@ -550,7 +567,7 @@ describe('Batches: code, dates, delivery mode and technology', () => {
   it('does not break when an older API leaves everything out', async () => {
     const calls = mockApi({ detail: { ...OLD, members: [OLD_MEMBER] }, patch: () => json(200, { data: { ...OLD, name: 'Pune Batch One', members: [OLD_MEMBER] } }) });
     renderAt('/manage/batches/b1');
-    expect(await screen.findByRole('heading', { name: 'Pune Batch 1' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Batch Details - Pune Batch 1' })).toBeInTheDocument();
     expect(screen.getByText(/^Code:/)).toHaveTextContent('Code: — · Delivery mode: — · Technology: —');
     expect(screen.queryByText(/chose another center/)).not.toBeInTheDocument();
     expect(within(row(/Asha Kulkarni/)).getByText('Technology').nextElementSibling).toHaveTextContent('—');

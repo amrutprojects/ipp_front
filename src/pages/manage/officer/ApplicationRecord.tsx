@@ -1,8 +1,8 @@
 import { Link } from 'react-router-dom';
-import { Card, KvList, Wrap } from './common';
+import { Card, KvList } from './common';
 import { useShowNames } from './hooks';
 import { auditorLabel } from './labels';
-import type { ApplicationDetail, ApplicationEdit, ApplicationField } from './types';
+import type { ApplicationDetail, ApplicationField } from './types';
 import { batchPath, fieldText } from './utils';
 
 /* The parts of an application's page that only show what was recorded (Sarthi's ApplicationRecord). */
@@ -56,46 +56,3 @@ export function FormCards({ fields }: { fields: ApplicationField[] }) {
   );
 }
 
-export function EditsCard({ edits }: { edits: ApplicationEdit[] }) {
-  const names = useShowNames();
-  return (
-    <Card title="Corrections by the IPP Auditor">
-      {edits.length ? (
-        <div className="tbl-wrap">
-          <table className="tbl">
-            <thead>
-              <tr>
-                <th scope="col">Field</th>
-                <th scope="col">Before</th>
-                <th scope="col">After</th>
-                <th scope="col">Corrected by</th>
-              </tr>
-            </thead>
-            <tbody>
-              {edits.flatMap((e, i) =>
-                e.changes.map((c) => (
-                  <tr key={`${i}-${c.key}`}>
-                    <td>
-                      <Wrap min={90}>{c.label}</Wrap>
-                    </td>
-                    <td className="muted">
-                      <Wrap min={90}>{c.from}</Wrap>
-                    </td>
-                    <td>
-                      <Wrap min={90}>{c.to}</Wrap>
-                    </td>
-                    <td className="fs12">
-                      <Wrap min={110}>{auditorLabel(e.by, names)}</Wrap>
-                    </td>
-                  </tr>
-                )),
-              )}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <span className="muted">The Auditor has corrected nothing in this form.</span>
-      )}
-    </Card>
-  );
-}

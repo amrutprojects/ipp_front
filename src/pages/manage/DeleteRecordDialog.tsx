@@ -17,7 +17,7 @@ export default function DeleteRecordDialog({ applicant, onClose, onDone }: { app
       setBusy(false);
     }
   };
-  return <Modal alert title="Delete record" onClose={() => { if (!busy) onClose(); }}>
+  return <Modal closeLabel="Close" alert title="Delete record" onClose={() => { if (!busy) onClose(); }}>
     <p>Are you sure you want to delete this record?</p>
     <p><b>{applicant.name}</b></p>
     {error ? <Notice tone="error">{error}</Notice> : null}

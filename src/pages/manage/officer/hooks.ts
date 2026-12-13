@@ -77,6 +77,7 @@ export const useApprovalSummary = () => useLoad('summary', officerApi.summary);
 export const useDashboardFigures = (centreCode?: string) => useLoad(`dashboard:${centreCode ?? ''}`, () => officerApi.dashboard(centreCode), true);
 export const useOfficerDistricts = (enabled = true) => useLoad(enabled ? 'districts' : null, officerApi.districts);
 export const useOfficerCentres = (enabled = true) => useLoad(enabled ? 'centres' : null, officerApi.centres);
+export const useOfficerGenders = () => useLoad('genders', officerApi.genders);
 /* Server-paged list; the previous page stays on screen while the next one loads. */
 export const useApplications = (query: ApplicationListQuery) =>
   useLoad(`applications:${JSON.stringify(query)}`, () => officerApi.applications(query), true);

@@ -129,7 +129,7 @@ describe('Tracking panel follow-ups', () => {
     expect(within(dialog).getByText('Will upload documents by Friday')).toBeInTheDocument();
 
     /* The list is reloaded: the row shows the latest follow-up. */
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    await userEvent.click(within(dialog).getByText('Close', { selector: 'button' }));
     await waitFor(() => expect(screen.getByRole('row', { name: /Rohan Pawar/ })).toHaveTextContent('Follow-up call'));
   });
 

@@ -452,7 +452,7 @@ describe('View-only accounts', () => {
     expect(await within(dialog).findByText('Will upload by Friday')).toBeInTheDocument();
     expect(within(dialog).queryByRole('button', { name: 'Save follow-up' })).not.toBeInTheDocument();
     expect(within(dialog).queryByLabelText(/Follow-up status/)).not.toBeInTheDocument();
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    await userEvent.click(within(dialog).getByText('Close', { selector: 'button' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 

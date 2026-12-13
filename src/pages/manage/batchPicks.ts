@@ -10,6 +10,8 @@ export interface BatchPick {
   /* The center chosen in the form; its id is null from an older API. */
   centre: string | null;
   centre_id: string | null;
+  /* The name of the technology chosen in the form; null = none, undefined = not told (an older API). */
+  technology?: string | null;
 }
 
 export const toPick = (r: Applicant): BatchPick => ({
@@ -20,6 +22,7 @@ export const toPick = (r: Applicant): BatchPick => ({
   district: r.district ?? '—',
   centre: r.centre,
   centre_id: r.centre_id ?? null,
+  technology: r.technology,
 });
 
 /* How many of these students chose another center than this one (told by the id, else by the name). */
