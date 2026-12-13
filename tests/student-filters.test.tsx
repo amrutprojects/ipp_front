@@ -91,9 +91,9 @@ afterEach(() => {
   localStorage.clear();
 });
 
-const renderPage = () =>
+const renderPage = (at = '/manage') =>
   render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[at]}>
       <SessionProvider>
         <ManagePage />
       </SessionProvider>
@@ -117,7 +117,6 @@ describe('Tracking panel filters', () => {
     const controls = screen.getByRole('group', { name: 'Filters' }).querySelectorAll('label, button');
     expect([...controls].map((c) => c.firstChild!.textContent)).toEqual([
       'District',
-      'Category',
       'Technology',
       'Gender',
       'Disability Above 40%',
@@ -141,7 +140,8 @@ describe('Tracking panel filters', () => {
     expect(texts(bar.getByLabelText('Gender'))).toEqual(['All genders', 'Male', 'Female', 'Others']);
     expect(texts(bar.getByLabelText('Centre'))).toEqual(['All centres', 'Pune Centre']);
     expect(texts(bar.getByLabelText('District'))).toEqual(['All districts', 'Pune', 'Satara']);
-    expect(texts(bar.getByLabelText('Category'))).toEqual(['All categories', 'Maratha']);
+    /* No Category filter in the panel (the form still asks the Category). */
+    expect(bar.queryByLabelText('Category')).not.toBeInTheDocument();
     expect(texts(bar.getByLabelText('Documents'))).toEqual(['All', 'Verified', 'Not verified']);
     expect(texts(bar.getByLabelText('Final verification'))).toEqual(['All', 'Verified', 'Not verified']);
     await waitFor(() =>
@@ -176,13 +176,23 @@ describe('Tracking panel filters', () => {
     expect(screen.getAllByRole('combobox', { name: /stage/i })).toHaveLength(1);
   });
 
+  it('has no Category filter, but a link with ?caste_id= (the Dashboard\'s Category figures) still filters by it; Clear filters drops it', async () => {
+    const lists = mockApi();
+    renderPage(`/manage?caste_id=${CASTE}`);
+    const bar = await filterBar();
+    expect(bar.queryByLabelText('Category')).not.toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'All categories' })).not.toBeInTheDocument();
+    await waitFor(() => expect(sent(lists)).toEqual({ caste_id: CASTE }));
+    await userEvent.click(bar.getByRole('button', { name: 'Clear filters' }));
+    await waitFor(() => expect(sent(lists)).toEqual({}));
+  });
+
   it('sends each filter as its own parameter', async () => {
     const lists = mockApi();
     renderPage();
     const bar = await filterBar();
     expect(sent(lists)).toEqual({});
     await userEvent.selectOptions(bar.getByLabelText('District'), 'Pune');
-    await userEvent.selectOptions(bar.getByLabelText('Category'), 'Maratha');
     await userEvent.selectOptions(bar.getByLabelText('Technology'), 'Full Stack Python');
     await userEvent.selectOptions(bar.getByLabelText('Gender'), 'Female');
     /* "Disability Above 40%": All, Yes or No, as the form keeps it. */
@@ -198,7 +208,6 @@ describe('Tracking panel filters', () => {
       () =>
         expect(sent(lists)).toEqual({
           district_id: DISTRICT,
-          caste_id: CASTE,
           technology_id: TECHNOLOGY,
           gender_id: FEMALE,
           disability: 'Yes',
@@ -352,7 +361,6 @@ describe('Tracking panel filters', () => {
     expect(lists[lists.length - 1]!.get('page')).toBe('1');
     for (const label of [
       'District',
-      'Category',
       'Technology',
       'Gender',
       'Disability Above 40%',

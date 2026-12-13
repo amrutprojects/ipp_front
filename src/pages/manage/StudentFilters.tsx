@@ -70,6 +70,7 @@ export function filtersFromAddress(params: URLSearchParams): ListFilters {
     ...NO_FILTERS,
     stage: stage === 'SUBMITTED' || (APPLICATION_STAGES as readonly string[]).includes(stage) ? (stage as ApplicationStage | Stage) : '',
     district_id: id('district_id'),
+    /* The Category filter is not shown in the panel, but a link with ?caste_id= (the Dashboard's Category figures) still filters by it. */
     caste_id: id('caste_id'),
     technology_id: id('technology_id'),
     gender_id: id('gender_id'),
@@ -172,13 +173,6 @@ export default function StudentFilters({
           value={value.district_id}
           options={choices(options?.districts)}
           onChange={(v) => onChange({ district_id: v })}
-        />
-        <Choice
-          label="Category"
-          all="All categories"
-          value={value.caste_id}
-          options={choices(options?.categories)}
-          onChange={(v) => onChange({ caste_id: v })}
         />
         <Choice
           label="Technology"
