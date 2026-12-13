@@ -407,9 +407,10 @@ export interface Applicant {
 }
 
 /*
- * Approval stages: after the Auditor (this panel) approves, the form waits for a batch (BATCH); the batch goes to Sarthi, to the
- * Divisional Officer (of its district) → COEP → Head Office, or the Super Admin (ADMIN) while Head Office approval is off;
- * APPROVED = final. A rejection sends the one student back one stage, still in the same batch.
+ * Approval stages: after the Auditor (this panel) approves, the form waits for a batch (BATCH); the batch goes to the
+ * Divisional Officer (of its district) → COEP → Head Office, a level that is off being skipped; the last level that is on gives
+ * APPROVED = final (ADMIN, the Super Admin's old final step, is no longer reached). A rejection sends the one student back one
+ * level, still in the same batch.
  */
 export type ApprovalStage = 'BATCH' | 'DIVISION' | 'COEP' | 'HEAD_OFFICE' | 'ADMIN' | 'APPROVED';
 export type StagePoint = 'AUDITOR' | ApprovalStage;
@@ -449,6 +450,8 @@ export interface ListFilterOptions {
   categories: FilterChoice[];
   /* Absent from an older API. */
   technologies?: FilterChoice[];
+  /* Masters → Dropdown lists → GENDER. Absent from an older API. */
+  genders?: FilterChoice[];
   centres: FilterChoice[];
   stages: { code: ApplicationStage; label: string }[];
   /* Every follow-up status that is not deleted, in order (also switched-off ones: students may hold them). Absent from an older API. */
@@ -518,7 +521,7 @@ export interface HistoryClear {
 
 /*
  * Batches (/manage/batches): up to the batch size of students of one district (its capacity, saved with it), at a Center
- * Master centre. Making one sends it to the Divisional Officer, and every stage approves it batch by batch. Free places are
+ * Master centre. Making one sends it to the first officer level that is on, and every level approves it batch by batch. Free places are
  * filled with Add candidates; it starts only when complete.
  */
 export type BatchPlace = Exclude<StagePoint, 'BATCH'>;
@@ -551,6 +554,8 @@ export interface Batch {
   stages: Record<BatchPlace, number>;
   /* Students whose latest move was a rejection, not approved again yet. */
   rejected: number;
+  /* Students COEP has approved (not rejected since): "Approved by COEP". Absent from an older API. */
+  coep_approved?: number;
   created_at: string;
   created_by: string | null;
   updated_at: string;
@@ -893,7 +898,6 @@ export type Permission =
   | 'documents.view'
   | 'documents.verify'
   | 'approval.approve'
-  | 'approval.return'
   /* "Final approved candidates: View": without it a final approved student shows as still with the last officer. */
   | 'final_approved.view'
   | 'followups.view'

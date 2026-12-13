@@ -50,7 +50,7 @@ function RoleDialog({
   };
 
   return (
-    <Modal title={role ? `Edit role ${role.name}` : 'Add role'} onClose={() => !busy && onClose()} wide>
+    <Modal closeLabel="Close" title={role ? `Edit role ${role.name}` : 'Add role'} onClose={() => !busy && onClose()} wide>
       {error ? <Notice tone="error">{error}</Notice> : null}
       <div className="grid">
         <Field id="role-name" label="Role name" error={errors.name}>

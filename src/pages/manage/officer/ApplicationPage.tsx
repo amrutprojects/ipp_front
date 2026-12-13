@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { EditsCard, FormCards, SummaryCard } from './ApplicationRecord';
+import { FormCards, SummaryCard } from './ApplicationRecord';
 import { Callout, DecisionNotice, LoadProblem, Loading, OfficerShell, PageHead, StageBadge } from './common';
 import { ApproveModal, RejectModal } from './DecisionDialogs';
 import DocumentsCard from './DocumentsCard';
@@ -32,7 +32,7 @@ function StandingNote({ application: a }: { application: ApplicationDetail }) {
   );
 }
 
-/* One application: the form, its documents, the Auditor's corrections, the history, and the decision when it is the user's. */
+/* One application: the form (as corrected; the Auditor's corrections are not listed), its documents, the history, and the decision when it is the user's. */
 export default function OfficerApplicationPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
@@ -133,7 +133,6 @@ export default function OfficerApplicationPage() {
             </div>
             <div className="oa-col">
               <DocumentsCard applicationId={a.id} documents={a.documentList} />
-              <EditsCard edits={a.edits} />
             </div>
           </div>
         </>

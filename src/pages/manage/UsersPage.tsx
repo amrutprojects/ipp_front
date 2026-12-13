@@ -59,7 +59,7 @@ function UserStatusDialog({ user, onClose, onDone }: { user: ManageUser; onClose
   };
 
   return (
-    <Modal alert title={`${verb} ${user.name}?`} onClose={() => !busy && onClose()}>
+    <Modal closeLabel="Close" alert title={`${verb} ${user.name}?`} onClose={() => !busy && onClose()}>
       {error ? <Notice tone="error">{error}</Notice> : null}
       <p>
         {activate

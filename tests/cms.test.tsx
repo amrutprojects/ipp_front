@@ -253,7 +253,7 @@ describe('Manage → CMS', () => {
     await userEvent.click(screen.getByRole('button', { name: 'View Certification Course in Cyber Defence' }));
     const view = screen.getByRole('dialog', { name: 'Certification Course in Cyber Defence' });
     expect(within(view).getByText('Shown in lists as')).toBeInTheDocument();
-    await userEvent.click(within(view).getByRole('button', { name: 'Close' }));
+    await userEvent.click(within(view).getByText('Close', { selector: 'button' }));
 
     await userEvent.click(screen.getByRole('button', { name: 'Edit Certification Course in Cyber Defence' }));
     const dialog = screen.getByRole('dialog', { name: 'Edit Certification Course in Cyber Defence' });

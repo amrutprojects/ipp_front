@@ -20,7 +20,7 @@ const LIMIT = 25;
 
 /* What deleting a center means, asked before it is done (also on the center's own page). */
 export const CENTRE_DELETE_NOTE =
-  'It is no longer offered. A center that students or batches use cannot be deleted; set it to Inactive instead.';
+  'It is no longer offered. A center that students, batches or users use cannot be deleted: set it to Inactive instead, or first give its users other centers (Users).';
 
 /* Center Master list: search, district and status filters, pages; view / edit / Active / Inactive / delete. */
 export default function CentresPage() {

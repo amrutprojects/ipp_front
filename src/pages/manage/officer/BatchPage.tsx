@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import ApplicationsPanel from './ApplicationsPanel';
-import { Callout, Card, DecisionNotice, KvList, LoadProblem, Loading, OfficerShell, PageHead, StageCounts } from './common';
+import { Badge, Callout, Card, DecisionNotice, KvList, LoadProblem, Loading, OfficerShell, PageHead, StageCounts } from './common';
 import { DecideAs, ReadOnlyNote } from './DecideAs';
 import { ApproveModal } from './DecisionDialogs';
 import { useApprovalSummary, useBatch, useDecisions, useShowNames } from './hooks';
-import { approveManyQuestion, auditorLabel, batchDecisionStages, chainOf, plural, titleCase } from './labels';
+import { approveManyQuestion, auditorLabel, batchDecisionStages, chainOf, coepApprovedLabel, plural, titleCase } from './labels';
 import type { BatchRow } from './types';
 import { BATCHES_PATH, fmt, isStatus } from './utils';
 
@@ -45,12 +45,14 @@ export default function OfficerBatchPage() {
   const decisions = useDecisions(id);
   const [confirm, setConfirm] = useState(false);
   const batch = q.data;
+  const coep = batch ? coepApprovedLabel(batch.coepApproved, batch.students) : null;
   const close = () => setConfirm(false);
 
   return (
     <OfficerShell crumbs={[{ l: 'Batches', to: BATCHES_PATH }, { l: batch?.code ?? 'Batch' }]} docTitle={batch ? `Batch ${batch.code}` : 'IPP batch'}>
       <PageHead
         title={batch ? batch.name : 'IPP batch'}
+        badge={coep ? <Badge tone={coep.all ? 'green' : 'blue'}>{coep.text}</Badge> : undefined}
         sub={summary.data ? <DecideAs summary={summary.data} /> : undefined}
         actions={
           <>

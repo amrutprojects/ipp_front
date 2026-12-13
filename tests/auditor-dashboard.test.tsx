@@ -188,12 +188,13 @@ describe('Student tracking opened from a link', () => {
     const from = (q: string) => filtersFromAddress(new URLSearchParams(q));
     expect(from('')).toEqual(NO_FILTERS);
     expect(
-      from(`district_id=${PUNE}&caste_id=${MARATHA}&technology_id=${T01}&centre_id=${CENTRE}&documents=VERIFIED&final=NOT_VERIFIED`),
+      from(`district_id=${PUNE}&caste_id=${MARATHA}&technology_id=${T01}&gender_id=${T01}&centre_id=${CENTRE}&documents=VERIFIED&final=NOT_VERIFIED`),
     ).toEqual({
       ...NO_FILTERS,
       district_id: PUNE,
       caste_id: MARATHA,
       technology_id: T01,
+      gender_id: T01,
       centre_id: CENTRE,
       documents: 'VERIFIED',
       final: 'NOT_VERIFIED',

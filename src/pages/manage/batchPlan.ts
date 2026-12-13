@@ -61,6 +61,33 @@ export function batchDates(b: Batch): string {
 export const deliveryLabel = (b: Batch) => (b.delivery_mode ? (DELIVERY_MODE_LABEL[b.delivery_mode] ?? b.delivery_mode) : '—');
 export const technologyLabel = (b: Batch) => (b.technology ? `${b.technology.name} (${b.technology.code})` : '—');
 
+/*
+ * A warning, never a refusal: of these students, those who chose another technology in the form than the batch's, and those
+ * who chose none. Told by the name (a centre has one technology of each name). '' when every one chose the batch's.
+ */
+export function otherTechnologyText(picks: { technology?: string | null }[], technology: string | null | undefined): string {
+  if (!technology || !picks.length) return '';
+  const same = (name: string) => name.trim().toLowerCase() === technology.trim().toLowerCase();
+  const others = new Map<string, number>();
+  let none = 0;
+  for (const p of picks) {
+    if (p.technology === undefined) continue;
+    if (!p.technology) none++;
+    else if (!same(p.technology)) others.set(p.technology, (others.get(p.technology) ?? 0) + 1);
+  }
+  const other = [...others.values()].reduce((a, b) => a + b, 0);
+  const n = picks.length;
+  const parts: string[] = [];
+  if (other)
+    parts.push(
+      `${other} of ${n} student${n === 1 ? '' : 's'} chose another technology than ${technology}: ${[...others]
+        .map(([name, count]) => `${name} (${count})`)
+        .join(', ')}.`,
+    );
+  if (none) parts.push(`${none} of ${n} ${none === 1 ? 'has' : 'have'} no technology in the form.`);
+  return parts.length ? `${parts.join(' ')} This is allowed: check that it is meant.` : '';
+}
+
 /* "2 of 30 students chose another center"; '' when none did. */
 export const otherCentreText = (other: number | undefined, students: number) =>
   other ? `${other} of ${students} student${students === 1 ? '' : 's'} chose another center` : '';

@@ -89,7 +89,7 @@ export function ClearHistoryDialog({ id, name, onClose, onDone }: { id: string; 
     }
   };
   return (
-    <Modal alert title={`Clear the approval history of ${name}?`} onClose={() => !busy && onClose()}>
+    <Modal closeLabel="Close" alert title={`Clear the approval history of ${name}?`} onClose={() => !busy && onClose()}>
       {error ? <Notice tone="error">{error}</Notice> : null}
       <p>
         The approval and rejection history of <b>{name}</b> will be cleared, for the officers too. The records are kept for audit and this cannot be
@@ -161,7 +161,7 @@ export function ChangeBatchDialog({ id, name, onClose, onDone }: { id: string; n
 
   if (step === 2 && data && to)
     return (
-      <Modal key="confirm" alert title={`Move ${name} from ${data.current.name} to ${to.name}?`} onClose={() => !busy && onClose()}>
+      <Modal closeLabel="Close" key="confirm" alert title={`Move ${name} from ${data.current.name} to ${to.name}?`} onClose={() => !busy && onClose()}>
         {error ? <Notice tone="error">{error}</Notice> : null}
         <p>
           <b>{name}</b> leaves {data.current.name} ({data.current.code}) and joins <b>{to.name}</b> ({to.code}), at {centreText(to)}. The
@@ -191,7 +191,7 @@ export function ChangeBatchDialog({ id, name, onClose, onDone }: { id: string; n
 
   const current = data?.current;
   return (
-    <Modal key="choose" title={`Change the batch of ${name}`} onClose={onClose}>
+    <Modal closeLabel="Close" key="choose" title={`Change the batch of ${name}`} onClose={onClose}>
       {loadError ? <Notice tone="error">{loadError}</Notice> : null}
       {!data && !loadError ? <p className="muted">Loading the batches…</p> : null}
       {current ? (

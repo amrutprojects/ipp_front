@@ -3,7 +3,7 @@ import { api, apiAll, ApiError } from '../../api';
 import { Field, Modal, Notice } from '../../components/ui';
 import type { BatchDetail, BatchSizes, Centre } from '../../types';
 import { choseOther, pickedDistrict, sizeFor, type BatchPick, type BatchRules } from './batchPicks';
-import { NO_PLAN, otherCentreText, planBody } from './batchPlan';
+import { NO_PLAN, otherCentreText, otherTechnologyText, planBody } from './batchPlan';
 import BatchPlanFields, { checkPlan, useTechnologies } from './BatchPlanFields';
 
 /* The boxes of a batch, which the API's errors are shown at (also on the batch page). */
@@ -51,8 +51,8 @@ export function useBatchSize(wanted: boolean) {
 
 /*
  * "Create batch": the selected students (approved by the Auditor, waiting for a batch, all of one district, at most its
- * batch size; fewer leaves free places) become a named batch at an active Center Master centre, which goes to the Divisional Officer of that district
- * at once — POST /manage/batches. Its dates, delivery mode and technology may be given now or later. The API checks the
+ * batch size; fewer leaves free places) become a named batch at an active Center Master centre, which goes for officer
+ * approval (the first officer level that is on) at once — POST /manage/batches. Its dates, delivery mode and technology may be given now or later. The API checks the
  * number, the district and that each student still waits for a batch.
  */
 export default function CreateBatchDialog({
@@ -83,6 +83,8 @@ export default function CreateBatchDialog({
   const district = pickedDistrict(students) ?? centre?.districtName ?? null;
   const wanted = sizeFor(students, rules);
   const otherCentre = centre ? otherCentreText(choseOther(students, centre), n) : '';
+  /* Once a technology is chosen: who chose another one in the form (a warning only). */
+  const otherTechnology = otherTechnologyText(students, technologies?.find((t) => t.id === plan.technology)?.name);
 
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -101,7 +103,7 @@ export default function CreateBatchDialog({
         body: { name: name.trim(), centre_id: centreId, ids: students.map((s) => s.id), ...planBody(plan) },
       });
       const { name: saved, students: count } = res.data;
-      onDone(`Batch "${saved}" created with ${count} student${count === 1 ? '' : 's'} and sent to the Divisional Officer of ${res.data.district?.name ?? district ?? '—'}.`);
+      onDone(`Batch "${saved}" created with ${count} student${count === 1 ? '' : 's'} (${res.data.district?.name ?? district ?? '—'}) and sent for officer approval.`);
     } catch (err) {
       if (err instanceof ApiError) {
         const fields = err.fields();
@@ -114,12 +116,12 @@ export default function CreateBatchDialog({
   };
 
   return (
-    <Modal title={`Create a batch of ${n} student${n === 1 ? '' : 's'}`} onClose={() => !busy && onClose(refused)}>
+    <Modal closeLabel="Close" title={`Create a batch of ${n} student${n === 1 ? '' : 's'}`} onClose={() => !busy && onClose(refused)}>
       {error ? <Notice tone="error">{error}</Notice> : null}
       {centresError ? <Notice tone="error">{centresError}</Notice> : null}
       {centres && !centres.length ? <Notice tone="warn">No active centre yet: add one in Center Master first.</Notice> : null}
       <p>
-        When it is created, the batch is sent to the Divisional Officer of <b>{district ?? 'the district of its centre'}</b>. Its capacity is saved
+        When it is created, the batch (district <b>{district ?? 'of its centre'}</b>) is sent for officer approval. Its capacity is saved
         with it; until it starts, only a student sent back to the Auditor can be moved out, and free places filled with Add candidates.
       </p>
       <form onSubmit={(e) => void submit(e)} noValidate>
@@ -156,6 +158,11 @@ export default function CreateBatchDialog({
         <div className="grid" style={{ marginTop: 14 }}>
           <BatchPlanFields id="batch" value={plan} onChange={setPlan} errors={errors} technologies={technologies} failed={technologiesFailed} />
         </div>
+        {otherTechnology ? (
+          <p className="approve-why" role="status">
+            {otherTechnology}
+          </p>
+        ) : null}
         <p className="hint" style={{ margin: '10px 0 6px' }}>
           Students ({n}):
         </p>

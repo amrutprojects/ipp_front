@@ -2053,6 +2053,10 @@ a.btn {
   background: var(--surface-2);
   color: var(--text);
 }
+/* A long title stays clear of the ✕. */
+.modal-x + h3 {
+  padding-right: 34px;
+}
 
 /* The congratulations dialog, shown once the account is created (the wording comes from the tracking panel). */
 /* Its heading is centred over the tick and the message; the ✕ sits clear of it. */
@@ -2930,6 +2934,30 @@ a.dash-row:focus-visible {
 .oa-doc-media {
   max-height: 68vh;
 }
+/* The viewer's zoom (− 100% +), above the document. */
+.oa-doc-zoom {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+  margin: -4px 0 8px;
+}
+.oa-doc-zoom .btn {
+  min-width: 34px;
+}
+.oa-doc-zoom .oa-doc-zoom-level {
+  min-width: 64px;
+  font-variant-numeric: tabular-nums;
+}
+/* Zoomed in or out: the box scrolls, and what is larger than it can be reached on every side. */
+.oa-doc-body.zoomed {
+  display: flex;
+  overflow: auto;
+}
+.oa-doc-body.zoomed > * {
+  margin: auto;
+  flex-shrink: 0;
+}
 .oa-picker {
   border: 0;
   margin: 0;
@@ -3057,6 +3085,13 @@ a.kpi.hero .kpi-t::after {
 }
 .dash-charts.lead-wide {
   grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 0.95fr);
+}
+/* One chart, or the pipeline with the officer's districts beside it. */
+.dash-charts.single {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+.dash-charts:not(.single):has(> .card:nth-child(2):last-child) {
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
 }
 .dash-charts > .card + .card,
 .dash-lists > .card + .card {
@@ -3865,7 +3900,8 @@ a.kpi.hero .kpi-t::after {
   }
 }
 @media (max-width: 600px) {
-  .sa-tb-user-meta {
+  .sa-tb-user-meta,
+  .sa-tb-decide-txt {
     display: none;
   }
 }
@@ -5750,6 +5786,39 @@ a.kpi.hero .kpi-t::after {
 }
 .sa-tb-user-meta span {
   color: var(--muted);
+}
+/* The top bar's "To decide" (SarthiFrame ToDecide): the forms waiting for the officer, with their count. */
+.sa-tb-decide {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 11px;
+  border-radius: 99px;
+  border: 1px solid #e4e6ee;
+  background: #fff;
+  color: var(--indigo-800);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.sa-tb-decide:hover {
+  background: #f4f5fc;
+}
+.sa-tb-decide.has {
+  border-color: var(--saffron);
+  background: var(--saffron-100);
+}
+.sa-tb-count {
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: var(--saffron);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+  line-height: 18px;
 }
 .sa-pop-h .sa-avatar {
   background: var(--indigo-700);

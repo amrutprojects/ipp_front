@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Modal } from '../../../components/ui';
 import { officerApi } from './api';
 import { Badge, Callout, ForWhom, Wrap } from './common';
@@ -41,10 +41,42 @@ function useDocumentUrl(applicationId: string, doc: UploadedDocument) {
   return { url, error, retry: () => setAttempt((n) => n + 1) };
 }
 
+/* The zoom of the viewer, in %: 100 = fitted in the box, as it opens. */
+export const ZOOM_LEVELS = [50, 75, 100, 125, 150, 200, 250, 300] as const;
+const zoomStep = (zoom: number, by: 1 | -1) =>
+  by > 0 ? (ZOOM_LEVELS.find((z) => z > zoom) ?? zoom) : ([...ZOOM_LEVELS].reverse().find((z) => z < zoom) ?? zoom);
+const canZoom = (file: DocumentFile) => file.mime === 'application/pdf' || file.mime.startsWith('image/');
+
+/*
+ * An image zoomed from the size it has fitted in the box (measured once loaded at 100%), so 200% is twice what was seen.
+ * Before it is measured, a zoom is a share of the box's width.
+ */
+function ZoomedImage({ url, file, zoom }: { url: string; file: DocumentFile; zoom: number }) {
+  const ref = useRef<HTMLImageElement>(null);
+  const [fit, setFit] = useState<{ w: number; h: number } | null>(null);
+  const measure = () => {
+    const img = ref.current;
+    if (img && zoom === 100 && img.clientWidth) setFit({ w: img.clientWidth, h: img.clientHeight });
+  };
+  const free: CSSProperties = { maxWidth: 'none', maxHeight: 'none' };
+  const style: CSSProperties | undefined =
+    zoom === 100 ? undefined : fit ? { ...free, width: (fit.w * zoom) / 100, height: (fit.h * zoom) / 100 } : { ...free, width: `${zoom}%` };
+  return <img ref={ref} className="doc-view-img oa-doc-media" src={url} alt={file.name} style={style} onLoad={measure} />;
+}
+
 /* PDF, image or video in place (as the panel's document viewer shows them); anything else can only be downloaded. */
-function DocumentView({ url, file }: { url: string; file: DocumentFile }) {
-  if (file.mime === 'application/pdf') return <iframe className="doc-view-pdf oa-doc-frame" src={url} title={file.name} />;
-  if (file.mime.startsWith('image/')) return <img className="doc-view-img oa-doc-media" src={url} alt={file.name} />;
+function DocumentView({ url, file, zoom }: { url: string; file: DocumentFile; zoom: number }) {
+  /* A PDF is zoomed by its frame's size: the browser's viewer fits the page to the wider (or narrower) frame, sharp. */
+  if (file.mime === 'application/pdf')
+    return (
+      <iframe
+        className="doc-view-pdf oa-doc-frame"
+        src={url}
+        title={file.name}
+        style={zoom === 100 ? undefined : { width: `${zoom}%`, height: zoom > 100 ? `calc(68vh * ${zoom / 100})` : '68vh' }}
+      />
+    );
+  if (file.mime.startsWith('image/')) return <ZoomedImage key={url} url={url} file={file} zoom={zoom} />;
   if (file.mime.startsWith('video/')) return <video className="doc-view-video oa-doc-media" src={url} controls aria-label={file.name} />;
   return (
     <Callout tone="info" title="No preview for this kind of file. ">
@@ -82,20 +114,62 @@ function DocumentPreview({
   const doc = docs[index]!;
   const { url, error, retry } = useDocumentUrl(applicationId, doc);
   const last = docs.length - 1;
+  /* Each document opens fitted (100%). */
+  const [zoom, setZoom] = useState(100);
+  const zoomable = canZoom(doc.file);
+  const go = (to: number) => {
+    setZoom(100);
+    onIndex(to);
+  };
+  const goRef = useRef(go);
+  goRef.current = go;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       /* The arrow keys belong to a playing video. */
       if (e.target instanceof HTMLVideoElement) return;
-      if (e.key === 'ArrowLeft' && index > 0) onIndex(index - 1);
-      if (e.key === 'ArrowRight' && index < last) onIndex(index + 1);
+      if (e.key === 'ArrowLeft' && index > 0) goRef.current(index - 1);
+      if (e.key === 'ArrowRight' && index < last) goRef.current(index + 1);
+      /* + / − zoom in and out, 0 goes back to 100%. */
+      if (zoomable && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        if (e.key === '+' || e.key === '=') setZoom((z) => zoomStep(z, 1));
+        else if (e.key === '-' || e.key === '_') setZoom((z) => zoomStep(z, -1));
+        else if (e.key === '0') setZoom(100);
+      }
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [index, last, onIndex]);
+  }, [index, last, zoomable]);
 
   return (
     <Modal wide title={`${doc.name} — ${index + 1} of ${docs.length}`} onClose={onClose} closeLabel="Close">
-      <div className="oa-doc-body">
+      {zoomable ? (
+        <div className="oa-doc-zoom" role="group" aria-label="Zoom">
+          <button type="button" className="btn ghost sm" onClick={() => setZoom((z) => zoomStep(z, -1))} disabled={zoom <= ZOOM_LEVELS[0]} aria-label="Zoom out" title="Zoom out (−)">
+            −
+          </button>
+          <button
+            type="button"
+            className="btn ghost sm oa-doc-zoom-level"
+            onClick={() => setZoom(100)}
+            disabled={zoom === 100}
+            aria-label={`Zoom ${zoom}%: back to 100%`}
+            title="Back to 100% (0)"
+          >
+            {zoom}%
+          </button>
+          <button
+            type="button"
+            className="btn ghost sm"
+            onClick={() => setZoom((z) => zoomStep(z, 1))}
+            disabled={zoom >= ZOOM_LEVELS[ZOOM_LEVELS.length - 1]}
+            aria-label="Zoom in"
+            title="Zoom in (+)"
+          >
+            +
+          </button>
+        </div>
+      ) : null}
+      <div className={zoom === 100 ? 'oa-doc-body' : 'oa-doc-body zoomed'}>
         {error ? (
           <Callout tone="err" title="The document could not be opened. ">
             {error}{' '}
@@ -108,15 +182,15 @@ function DocumentPreview({
             Loading document…
           </p>
         ) : (
-          <DocumentView url={url} file={doc.file} />
+          <DocumentView url={url} file={doc.file} zoom={zoomable ? zoom : 100} />
         )}
       </div>
       <div className="actions">
         <div className="row">
-          <button type="button" className="btn ghost" disabled={index === 0} onClick={() => onIndex(index - 1)} aria-label="Previous document">
+          <button type="button" className="btn ghost" disabled={index === 0} onClick={() => go(index - 1)} aria-label="Previous document">
             ‹ Previous
           </button>
-          <button type="button" className="btn ghost" disabled={index >= last} onClick={() => onIndex(index + 1)} aria-label="Next document">
+          <button type="button" className="btn ghost" disabled={index >= last} onClick={() => go(index + 1)} aria-label="Next document">
             Next ›
           </button>
         </div>

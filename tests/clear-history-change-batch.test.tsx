@@ -316,7 +316,7 @@ describe('Clear history and Change batch on a batch page', () => {
   it('shows both buttons for each student, off with the reason (tooltip and description) as the API says', async () => {
     mockApi();
     renderAt('/manage/batches/b1');
-    await screen.findByRole('heading', { name: 'Pune Batch 1' });
+    await screen.findByRole('heading', { name: 'Batch Details - Pune Batch 1' });
     const expected: [string, string | null, string | null][] = [
       ['Div Student', WHY.DIVISION, WHY.DIVISION],
       ['Coep Student', WHY.COEP, WHY.COEP],
@@ -349,7 +349,7 @@ describe('Clear history and Change batch on a batch page', () => {
   it('a view-only account gets neither button', async () => {
     mockApi({ role: 'VIEWER' });
     renderAt('/manage/batches/b1');
-    await screen.findByRole('heading', { name: 'Pune Batch 1' });
+    await screen.findByRole('heading', { name: 'Batch Details - Pune Batch 1' });
     expect(within(row('Returned Student')).getByRole('button', { name: 'History of Returned Student' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Clear history of/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Change batch of/ })).not.toBeInTheDocument();
@@ -454,7 +454,7 @@ describe('Change batch', () => {
     expect(await within(dialog).findByText('No other batch of this district has a free place.')).toBeInTheDocument();
     expect(within(dialog).queryByRole('combobox')).toBeNull();
     expect(within(dialog).queryByRole('button', { name: 'Continue' })).toBeNull();
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    await userEvent.click(within(dialog).getByText('Close', { selector: 'button' }));
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
@@ -613,6 +613,34 @@ describe("A batch's saved capacity", () => {
     expect(screen.queryByRole('button', { name: 'Add candidates' })).toBeNull();
   });
 
+  it("shows each student's technology, and warns without refusing of those who chose another than the batch's", async () => {
+    const open: BatchDetail = {
+      ...DETAIL,
+      technology: { id: 't3', code: 'T03', name: 'Web Design' },
+      capacity: { size: 8, students: 6, remaining: 2, complete: false },
+    };
+    const calls = mockApi({
+      batch: () => open,
+      waiting: [waiting('n1', 'New One', { technology: 'Web Design' }), waiting('n2', 'New Two', { technology: 'Data Analytics' })],
+      add: () => json(200, { data: { ...open, students: 8, capacity: { size: 8, students: 8, remaining: 0, complete: true } } }),
+    });
+    renderAt('/manage/batches/b1');
+    await userEvent.click(await screen.findByRole('button', { name: 'Add candidates' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add candidates to Pune Batch 1' });
+    await within(dialog).findByRole('checkbox', { name: 'Add New One' });
+    expect(within(dialog).getByRole('columnheader', { name: 'Technology' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('row', { name: /New Two/ })).toHaveTextContent('Data Analytics');
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Add New One' }));
+    expect(within(dialog).queryByText(/another technology/)).not.toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Add New Two' }));
+    expect(
+      within(dialog).getByText('1 of 2 students chose another technology than Web Design: Data Analytics (1). This is allowed: check that it is meant.'),
+    ).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add 2 candidates' }));
+    expect(await screen.findByText('2 candidates added to Pune Batch 1 and sent for officer approval.')).toBeInTheDocument();
+    expect(posts(calls, '/manage/batches/b1/members')[0]!.body).toEqual({ ids: ['n1', 'n2'] });
+  });
+
   it('adds at most the free places, of approved students of the district waiting for a batch, and shows the updated batch', async () => {
     const open: BatchDetail = { ...DETAIL, capacity: { size: 8, students: 6, remaining: 2, complete: false } };
     const calls = mockApi({
@@ -658,7 +686,7 @@ describe("A batch's saved capacity", () => {
     expect(third).toHaveAttribute('title', '2 of 2 are selected');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Add 2 candidates' }));
 
-    expect(await screen.findByText('2 candidates added to Pune Batch 1 and sent to the Divisional Officer of Pune.')).toBeInTheDocument();
+    expect(await screen.findByText('2 candidates added to Pune Batch 1 and sent for officer approval.')).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(posts(calls, '/manage/batches/b1/members')[0]!.body).toEqual({ ids: ['n1', 'n2'] });
     expect(screen.getByRole('group', { name: 'Batch capacity' })).toHaveTextContent('Batch is complete.');
@@ -724,9 +752,10 @@ describe("Approve: the student's district differs from the batch's", () => {
     render(<ApproveDialog target={{ kind: 'one', applicant: student(SATARA, 'Satara') }} onClose={() => {}} onDone={onDone} />);
     const dialog = screen.getByRole('alertdialog');
     expect(dialog).toHaveTextContent(
-      "This student's district (Satara) differs from the batch's district (Pune). The form will go to the Divisional Officer of Pune.",
+      "This student's district (Satara) differs from the batch's district (Pune). The form will go back to the officers with the batch of Pune.",
     );
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Yes, approve' }));
+    /* In a batch, rejected back by an officer: this resubmits it. */
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Yes, resubmit' }));
     await waitFor(() => expect(onDone).toHaveBeenCalled());
   });
 

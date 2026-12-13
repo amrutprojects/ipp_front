@@ -173,7 +173,7 @@ describe('no Sarthi', () => {
     expect(row).toHaveTextContent('Divisional Officer 1 · Super Admin 1');
     expect(row).not.toHaveTextContent(/Sarthi/);
     await userEvent.click(within(row).getByRole('link', { name: /View|Pune Batch 1/ }));
-    expect(await screen.findByRole('heading', { name: 'Pune Batch 1' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Batch Details - Pune Batch 1' })).toBeInTheDocument();
     expect(screen.queryByText(/Sarthi/)).not.toBeInTheDocument();
     expect(calls.some((c) => c.path.startsWith('/manage/link'))).toBe(false);
   });

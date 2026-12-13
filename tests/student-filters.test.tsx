@@ -12,6 +12,7 @@ const DISTRICT = 'd1111111-1111-4111-8111-111111111111';
 const CASTE = 'c1111111-1111-4111-8111-111111111111';
 const CENTRE = 'e1111111-1111-4111-8111-111111111111';
 const TECHNOLOGY = 'f1111111-1111-4111-8111-111111111111';
+const FEMALE = 'a1111111-1111-4111-8111-111111111111';
 
 /* GET /manage/filters. */
 const OPTIONS: ListFilterOptions = {
@@ -23,6 +24,12 @@ const OPTIONS: ListFilterOptions = {
   technologies: [
     { id: TECHNOLOGY, name: 'Full Stack Python' },
     { id: 'f2222222-2222-4222-8222-222222222222', name: 'Cyber Security' },
+  ],
+  /* Masters → Dropdown lists → GENDER ("Transgender" is named "Others" there). */
+  genders: [
+    { id: 'a0000000-0000-4000-8000-000000000000', name: 'Male' },
+    { id: FEMALE, name: 'Female' },
+    { id: 'a2222222-2222-4222-8222-222222222222', name: 'Others' },
   ],
   centres: [{ id: CENTRE, name: 'Pune Centre' }],
   stages: [
@@ -112,6 +119,8 @@ describe('Tracking panel filters', () => {
       'District',
       'Category',
       'Technology',
+      'Gender',
+      'Disability Above 40%',
       'Centre',
       'Stage of application',
       'Documents',
@@ -129,6 +138,7 @@ describe('Tracking panel filters', () => {
     expect(screen.getAllByRole('searchbox')).toHaveLength(1);
     expect(screen.getByRole('searchbox', { name: 'Search' })).toHaveAttribute('placeholder', 'Search name, email, mobile or registration ID');
     expect(texts(bar.getByLabelText('Technology'))).toEqual(['All technologies', 'Full Stack Python', 'Cyber Security']);
+    expect(texts(bar.getByLabelText('Gender'))).toEqual(['All genders', 'Male', 'Female', 'Others']);
     expect(texts(bar.getByLabelText('Centre'))).toEqual(['All centres', 'Pune Centre']);
     expect(texts(bar.getByLabelText('District'))).toEqual(['All districts', 'Pune', 'Satara']);
     expect(texts(bar.getByLabelText('Category'))).toEqual(['All categories', 'Maratha']);
@@ -174,6 +184,10 @@ describe('Tracking panel filters', () => {
     await userEvent.selectOptions(bar.getByLabelText('District'), 'Pune');
     await userEvent.selectOptions(bar.getByLabelText('Category'), 'Maratha');
     await userEvent.selectOptions(bar.getByLabelText('Technology'), 'Full Stack Python');
+    await userEvent.selectOptions(bar.getByLabelText('Gender'), 'Female');
+    /* "Disability Above 40%": All, Yes or No, as the form keeps it. */
+    expect(texts(bar.getByLabelText('Disability Above 40%'))).toEqual(['All', 'Yes', 'No']);
+    await userEvent.selectOptions(bar.getByLabelText('Disability Above 40%'), 'Yes');
     await userEvent.selectOptions(bar.getByLabelText('Centre'), 'Pune Centre');
     await userEvent.selectOptions(bar.getByLabelText('Stage of application'), 'ADMIN');
     await userEvent.selectOptions(bar.getByLabelText('Documents'), 'Verified');
@@ -186,6 +200,8 @@ describe('Tracking panel filters', () => {
           district_id: DISTRICT,
           caste_id: CASTE,
           technology_id: TECHNOLOGY,
+          gender_id: FEMALE,
+          disability: 'Yes',
           centre_id: CENTRE,
           application_stage: 'ADMIN',
           documents: 'VERIFIED',
@@ -318,6 +334,7 @@ describe('Tracking panel filters', () => {
     const bar = await filterBar();
     await userEvent.selectOptions(bar.getByLabelText('District'), 'Satara');
     await userEvent.selectOptions(bar.getByLabelText('Technology'), 'Cyber Security');
+    await userEvent.selectOptions(bar.getByLabelText('Gender'), 'Others');
     await userEvent.selectOptions(bar.getByLabelText('Centre'), 'Pune Centre');
     await userEvent.selectOptions(bar.getByLabelText('Final verification'), 'Verified');
     await userEvent.click(screen.getByRole('button', { name: /Step 2 filled/ }));
@@ -337,6 +354,8 @@ describe('Tracking panel filters', () => {
       'District',
       'Category',
       'Technology',
+      'Gender',
+      'Disability Above 40%',
       'Centre',
       'Stage of application',
       'Documents',

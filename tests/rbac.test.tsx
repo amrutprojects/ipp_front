@@ -171,6 +171,17 @@ describe('Tracking panel login', () => {
     expect(localStorage.getItem('edp.manage.token')).toBe('new-token');
   });
 
+  it('the panel beside the form names Student tracking and Batches & reports; not the officer approvals', async () => {
+    mockApi();
+    renderAt('/manage/login');
+    const about = await screen.findByRole('complementary', { name: 'About the programme' });
+    const items = within(about).getAllByRole('listitem').map((li) => li.textContent ?? '');
+    expect(items).toHaveLength(2);
+    expect(items[0]).toContain('Student tracking');
+    expect(items[1]).toContain('Batches & reports');
+    expect(within(about).queryByText(/Officer approvals|Divisional Officer → COEP/)).not.toBeInTheDocument();
+  });
+
   it('asks for both before sending anything', async () => {
     const calls = mockApi();
     renderAt('/manage/login');

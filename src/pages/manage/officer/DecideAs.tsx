@@ -1,6 +1,6 @@
 import { useCan } from '../../../session';
 import { Callout } from './common';
-import { DECIDER, plural } from './labels';
+import { chainOf, DECIDER, plural } from './labels';
 import type { ApprovalSummary } from './types';
 
 /* "You decide as Divisional Officer for: Pune, Satara" and how much waits. */
@@ -21,10 +21,12 @@ export function DecideAs({ summary }: { summary: ApprovalSummary }) {
 
 /*
  * Why the user only reads, or has nothing to decide yet. The Head Officer decides only while Head Office approval is on;
- * while it is off, the COEP gives the final approval.
+ * while it is off, the COEP gives the final approval. A Divisional Officer or COEP whose level the Super Admin switched off
+ * (Approval chain) is told so: they still see their applications, and decide none.
  */
 export function ReadOnlyNote({ summary }: { summary: ApprovalSummary }) {
   const division = useCan('officer.division');
+  const coep = useCan('officer.coep');
   const finalLevel = useCan('officer.head_office');
   if (summary.districts && !summary.districts.length && division) {
     return (
@@ -34,6 +36,19 @@ export function ReadOnlyNote({ summary }: { summary: ApprovalSummary }) {
     );
   }
   if (summary.stages.length) return null;
+  const chain = chainOf(summary);
+  const divisionOff = division && !chain.division;
+  const coepOff = coep && !chain.coep;
+  if (divisionOff || coepOff) {
+    const first = chain.division ? 'the Divisional Officer' : chain.coep ? 'COEP' : chain.headOffice ? 'the Head Office' : 'the Super Admin';
+    const levels = [divisionOff ? 'Divisional Officer' : '', coepOff ? 'COEP' : ''].filter(Boolean).join(' and ');
+    return (
+      <Callout tone="warn" title={`${levels} approval is switched off. `}>
+        The Super Admin switched it off in the approval chain, so you decide no applications now
+        {divisionOff ? `: new batches go straight to ${first}. You still see the applications of your districts.` : '. You still see the applications.'}
+      </Callout>
+    );
+  }
   return (
     <Callout tone="info" title="Read only. ">
       {!finalLevel

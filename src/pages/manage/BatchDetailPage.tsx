@@ -7,6 +7,7 @@ import type { ApplicantDetail, ApprovalEvent, BatchDetail } from '../../types';
 import ApprovalHistory from './ApprovalHistory';
 import ApprovalStageCell from './ApprovalStageCell';
 import { batchPlaces } from './BatchesPage';
+import { coepApprovedLabel } from './officer/labels';
 import { deliveryLabel, NO_PLAN, otherCentreText, planChanges, planOf, technologyLabel } from './batchPlan';
 import BatchPlanFields, { checkPlan, useTechnologies } from './BatchPlanFields';
 import { CapacityBlock } from './BatchCapacity';
@@ -41,6 +42,8 @@ function MemberHistory({ id }: { id: string }) {
 export default function BatchDetailPage() {
   const { id = '' } = useParams();
   const canEdit = useCan('batches.edit');
+  /* Export to Excel: only for a login the API lets export a batch (batches.export); others would get an error. */
+  const canExport = useCan('batches.export');
   const canRun = useCan('batches.run');
   const canManageChanges = useCan('batch_changes.manage');
   const { centres } = useActiveCentres();
@@ -143,6 +146,7 @@ export default function BatchDetailPage() {
       return next;
     });
   const otherCentre = otherCentreText(batch.other_centre, batch.students);
+  const coep = coepApprovedLabel(batch.coep_approved, batch.students);
   /* The centre may be inactive now: it still shows, so the current value stays selectable. */
   const centreOptions = [
     ...(centres ?? []),
@@ -157,8 +161,13 @@ export default function BatchDetailPage() {
         <Link to="/manage/batches">← Batches</Link>
       </p>
       <div className="row" style={{ marginBottom: 6 }}>
-        <h2 style={{ margin: 0 }}>{batch.name}</h2>
+        <h2 style={{ margin: 0 }}>Batch Details - {batch.name}</h2>
         {batch.rejected ? <span className="badge do-REJECTED">{batch.rejected} rejected</span> : null}
+        {coep ? (
+          <span className={`badge ${coep.all ? 'do-APPROVED' : 'do-PENDING'}`} title="COEP has approved these students of the batch">
+            {coep.text}
+          </span>
+        ) : null}
         <span className="spacer" />
         <span className="muted">
           {batch.students} student{batch.students === 1 ? '' : 's'}
@@ -253,20 +262,22 @@ export default function BatchDetailPage() {
         <h3 style={{ margin: 0 }}>Students in this batch</h3>
         <span className="spacer" />
         {/* The saved batch and every student of it, as the server has them now (the details form need not be saved first). */}
-        <button
-          type="button"
-          className="btn sm"
-          disabled={exporting}
-          onClick={() => {
-            setExportError('');
-            setExporting(true);
-            void downloadFile(`/manage/batches/${encodeURIComponent(id)}/export.xlsx`, 'manage', `${batch.name}.xlsx`)
-              .catch(() => setExportError('Could not export the batch to Excel. Please try again.'))
-              .finally(() => setExporting(false));
-          }}
-        >
-          {exporting ? 'Preparing Excel…' : 'Export to Excel'}
-        </button>
+        {canExport ? (
+          <button
+            type="button"
+            className="btn sm"
+            disabled={exporting}
+            onClick={() => {
+              setExportError('');
+              setExporting(true);
+              void downloadFile(`/manage/batches/${encodeURIComponent(id)}/export.xlsx`, 'manage', `${batch.name}.xlsx`)
+                .catch(() => setExportError('Could not export the batch to Excel. Please try again.'))
+                .finally(() => setExporting(false));
+            }}
+          >
+            {exporting ? 'Preparing Excel…' : 'Export to Excel'}
+          </button>
+        ) : null}
       </div>
       {exportError ? <Notice tone="error">{exportError}</Notice> : null}
       <div className="tbl-wrap">
@@ -356,7 +367,7 @@ export default function BatchDetailPage() {
       </div>
       <p className="hint mt16">
         One student can be rejected without stopping the rest: a student sent back to the Auditor is approved again in{' '}
-        <Link to="/manage?application_stage=RETURNED">Applicants (sent back)</Link> and goes straight back to the Divisional Officer in this
+        <Link to="/manage?application_stage=RETURNED">Applicants (sent back)</Link> and goes straight back to the officers in this
         batch. While a student is back with the Auditor, an admin can clear the student&apos;s approval history or move the student to another
         batch of the district with a free place.
       </p>

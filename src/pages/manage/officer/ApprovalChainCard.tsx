@@ -134,7 +134,7 @@ export function ApprovalChainCard() {
         </div>
       ) : null}
       {asking && ask ? (
-        <Modal alert title={ask.title} onClose={() => !set.isPending && setAsking(null)}>
+        <Modal closeLabel="Close" alert title={ask.title} onClose={() => !set.isPending && setAsking(null)}>
           <p>{ask.message}</p>
           <div className="actions">
             <button type="button" className="btn ghost" onClick={() => setAsking(null)} disabled={set.isPending} data-autofocus>

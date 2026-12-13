@@ -226,6 +226,9 @@ describe('Final submission: preview, then "are you sure"', () => {
     expect(within(preview).getByText('photo.pdf')).toBeInTheDocument();
     expect(within(preview).queryByRole('button', { name: /submit/i })).not.toBeInTheDocument();
 
+    /* The student portal's preview has its own Close only: the panel's ✕ in the corner is not added here. */
+    expect(within(preview).getAllByRole('button', { name: 'Close' })).toHaveLength(1);
+    expect(preview.querySelector('.modal-x')).toBeNull();
     await userEvent.click(within(preview).getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
@@ -740,5 +743,31 @@ describe('Step 3: Upload Documents', () => {
     await userEvent.upload(screen.getByLabelText('Upload Applicant Video with Aadhaar'), new File(['v'], 'video.mp4', { type: 'video/mp4' }));
     await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.url.endsWith('/application/documents'))).toBe(true));
     expect([...(calls.find((c) => c.url.endsWith('/application/documents'))!.raw as FormData).keys()]).toEqual(['APPLICANT_VIDEO']);
+  });
+});
+
+describe('The Aadhaar number is never kept in this browser', () => {
+  const stored = () => JSON.parse(localStorage.getItem('edp.pending.a1') ?? 'null');
+
+  it('keeps the other unsaved values when the connection drops, but not the Aadhaar number', async () => {
+    mockApi(draft(), { autosaveFails: true });
+    renderPage();
+    await userEvent.type(await screen.findByLabelText(/^Father Name/), 'x');
+    const aadhaar = screen.getByLabelText(/^Aadhaar Number/);
+    await userEvent.clear(aadhaar);
+    await userEvent.type(aadhaar, '234123412346');
+    expect(await screen.findByText(/Not saved – no connection/, undefined, { timeout: 3000 })).toBeInTheDocument();
+    expect(stored()).toEqual({ 1: { father_name: `${FORM.father_name}x` } });
+    expect(localStorage.getItem('edp.pending.a1')).not.toMatch(/2341/);
+  });
+
+  it('sends the values an earlier version left, without the Aadhaar number, and forgets it', async () => {
+    localStorage.setItem('edp.pending.a1', JSON.stringify({ 1: { father_name: 'Ramesh', aadhaar_number: '234123412346' } }));
+    const calls = mockApi(draft());
+    renderPage();
+    await waitFor(() => expect(calls.some((c) => c.method === 'PUT' && c.url.endsWith('/application/steps/1'))).toBe(true));
+    const sent = calls.find((c) => c.method === 'PUT' && c.url.endsWith('/application/steps/1'))!;
+    expect(sent.body).toEqual({ complete: false, data: { father_name: 'Ramesh' } });
+    await waitFor(() => expect(localStorage.getItem('edp.pending.a1')).toBeNull());
   });
 });

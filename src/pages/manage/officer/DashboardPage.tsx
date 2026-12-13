@@ -49,7 +49,8 @@ function shownStage(s: Stage, chain: Chain, counts: Record<Stage, number>): bool
   if (s === 'DIVISION') return chain.division || waiting;
   if (s === 'COEP') return chain.coep || waiting;
   if (s === 'HEAD_OFFICE') return chain.headOffice || waiting;
-  if (s === 'SUPER_ADMIN') return !chain.headOffice || waiting;
+  /* The old Super Admin stage is no longer reached (the last level that is on is final): shown only while forms are left there. */
+  if (s === 'SUPER_ADMIN') return waiting;
   return true;
 }
 
@@ -92,8 +93,10 @@ function WorkLists({ summary, batches }: { summary: ApprovalSummary; batches: nu
 
 /*
  * Whose dashboard: the Head Office's (statewide), the COEP's (training, assessment, certification) or the Divisional
- * Officer's (their districts). A user sees the one of each level they hold, the Head Office's when they decide at none
- * (the Super Admin holds every level and can switch between the three). A level that is off has no dashboard.
+ * Officer's (their districts). A user sees the one of each level they hold (the Super Admin holds every level and can switch
+ * between the three). A level that is off has no dashboard, unless the user holds no level that is on: then they see the
+ * one of their own level (its figures are of their scope, e.g. their districts) with a note that it is off. The Head
+ * Office's is the one of a user who holds no level at all (officer.view alone).
  */
 const PERSONAS = {
   HO: { label: 'Head Office', title: 'Head Office Dashboard', sub: 'How the programme is doing statewide, live.' },
@@ -107,12 +110,9 @@ function usePersonas(chain: Chain | undefined): { personas: Persona[]; persona: 
   const coep = useCan('officer.coep');
   const division = useCan('officer.division');
   const [params, setParams] = useSearchParams();
-  const held: Persona[] = [
-    ...(ho ? (['HO'] as const) : []),
-    ...(coep && chain?.coep !== false ? (['COEP'] as const) : []),
-    ...(division && chain?.division !== false ? (['DO'] as const) : []),
-  ];
-  const personas = held.length ? held : (['HO'] as Persona[]);
+  const held: Persona[] = [...(ho ? (['HO'] as const) : []), ...(coep ? (['COEP'] as const) : []), ...(division ? (['DO'] as const) : [])];
+  const on = held.filter((p) => (p === 'COEP' ? chain?.coep !== false : p === 'DO' ? chain?.division !== false : true));
+  const personas: Persona[] = on.length ? on : held.length ? held : ['HO'];
   const asked = params.get('as') as Persona | null;
   const persona = asked && personas.includes(asked) ? asked : personas[0]!;
   /* The chosen centre stays. */
@@ -191,8 +191,8 @@ export default function OfficerDashboardPage() {
             <CentreBreakdown figures={figures.data} />
           </div>
           <p className="dash-note">
-            Click a figure or a bar to open its list. Assessments and their scores, certification and placement are not recorded yet:
-            they show 0.
+            Click a figure or a bar to open its list. Assessments and their scores, certification and placement are not recorded in
+            IPP yet, so they are not shown.
           </p>
         </>
       ) : figures.isError ? (

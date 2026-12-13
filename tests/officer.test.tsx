@@ -1,9 +1,10 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import App from '../src/App';
 import { resetAppHeader, showAppHeader } from '../src/appHeader';
 import { homeOf } from '../src/pages/manage/ManageLayout';
+import { TO_DECIDE_POLL_MS } from '../src/pages/manage/officer/SarthiFrame';
 import type {
   ApplicationDetail,
   ApplicationRow,
@@ -150,11 +151,22 @@ interface Opts {
   summary?: ApprovalSummary;
   rows?: ApplicationRow[];
   detail?: ApplicationDetail;
+  /* GET /batches/:id. */
+  batchRow?: BatchRow;
+  /* GET …/export.xlsx: this answer instead of the workbook (an error, or one still on its way). */
+  exportAnswer?: () => Response | Promise<Response>;
   /* The answer of a write: the detail after it, or an error. */
   approve?: () => Response;
   reject?: () => Response;
 }
 type Call = { method: string; path: string; query: URLSearchParams; body: unknown };
+
+/* GET /manage/officer/genders: Masters → Dropdown lists → GENDER ("Transgender" is named "Others" there). */
+const GENDERS = [
+  { id: 'a0000000-0000-4000-8000-000000000000', name: 'Male' },
+  { id: 'a1111111-1111-4111-8111-111111111111', name: 'Female' },
+  { id: 'a2222222-2222-4222-8222-222222222222', name: 'Others' },
+];
 
 function mockApi(opts: Opts = {}) {
   const calls: Call[] = [];
@@ -173,7 +185,16 @@ function mockApi(opts: Opts = {}) {
     if (path === `${O}/dashboard`) return json(200, { data: FIGURES });
     if (path === `${O}/districts`) return json(200, { data: [{ ...PUNE, code: 'PN' }, { id: '22222222-2222-4222-8222-222222222222', name: 'Satara', code: 'ST' }] });
     if (path === `${O}/centres`) return json(200, { data: [{ code: 'SHV', name: 'Shivajinagar Centre' }] });
+    if (path === `${O}/genders`) return json(200, { data: GENDERS });
     if (path === `${O}/applications` && method === 'GET') return json(200, page(opts.rows ?? [row()]));
+    if (path === `${O}/applications/export.xlsx` || path === `${O}/batches/export.xlsx`) {
+      if (opts.exportAnswer) return opts.exportAnswer();
+      const list = path.includes('batches') ? 'Batches' : 'Applications';
+      return new Response(new Blob(['xlsx']), {
+        status: 200,
+        headers: { 'Content-Disposition': `attachment; filename="IPP_Officer_${list}_2026-12-13.xlsx"` },
+      });
+    }
     if (path === `${O}/applications/app-1`) return json(200, { data: opts.detail ?? detail() });
     if (path.startsWith(`${O}/applications/app-1/documents/`)) return new Response(new Blob(['file'], { type: 'application/octet-stream' }), { status: 200 });
     if (path === `${O}/applications/app-1/approve` || path === `${O}/applications/app-2/approve`)
@@ -181,7 +202,7 @@ function mockApi(opts: Opts = {}) {
     if (path === `${O}/applications/app-1/reject`) return opts.reject?.() ?? json(200, { data: detail({ stage: 'AUDITOR', stageLabel: 'With IPP Auditor', canDecide: false }) });
     if (path === `${O}/approve`) return json(200, { data: { approved: 1, skipped: 0, applications: [] } });
     if (path === `${O}/batches` && method === 'GET') return json(200, page([batch()]));
-    if (path === `${O}/batches/${BATCH_ID}`) return json(200, { data: batch() });
+    if (path === `${O}/batches/${BATCH_ID}`) return json(200, { data: opts.batchRow ?? batch() });
     if (path === `${O}/officers`) return json(200, { data: { officers: [{ id: 'u-do', name: 'Divya Officer', email: 'do@example.invalid', isActive: true, districts: [PUNE] }], withoutOfficer: [] } });
     if (path === `${O}/chain` && method === 'PUT') {
       chain = { ...chain, ...(body as Partial<ChainState>) };
@@ -326,6 +347,46 @@ describe('Approvals in the menu', () => {
     mockApi({ role: ['officer.view', 'officer.division'] });
     renderAt('/manage/officer/officers');
     await waitFor(() => expect(where()).toBe('/manage/officer'));
+  });
+});
+
+describe('"To decide" in the top bar', () => {
+  const OFFICER: TestRole = ['officer.view', 'officer.coep'];
+  const summaryCalls = (calls: Call[]) => calls.filter((c) => c.path === '/manage/officer/summary').length;
+  afterEach(() => vi.useRealTimers());
+
+  it('shows how many forms wait for the officer, and opens the To decide list', async () => {
+    const calls = mockApi({ role: OFFICER });
+    renderAt('/manage/officer');
+    const decide = await screen.findByRole('link', { name: 'To decide: 12 forms wait for your decision (2 sent back to you)' });
+    expect(decide).toHaveAttribute('href', '/manage/officer/applications?view=TO_DECIDE');
+    expect(decide).toHaveTextContent('To decide12');
+    /* Read only: it asks, never writes. */
+    expect(writes(calls)).toEqual([]);
+    await userEvent.click(decide);
+    await waitFor(() => expect(where()).toBe('/manage/officer/applications?view=TO_DECIDE'));
+  });
+
+  it('says when no form waits, and asks again every minute', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const opts: Opts = { role: OFFICER, summary: summary({ toDecide: 0, sentBack: 0 }) };
+    const calls = mockApi(opts);
+    renderAt('/manage/officer/applications');
+    const decide = await screen.findByRole('link', { name: 'To decide: no form waits for your decision' });
+    expect(decide).toHaveTextContent(/^To decide$/);
+    /* A batch reaches the officer: the count shows within a minute, without reloading the page. */
+    opts.summary = summary({ toDecide: 1, sentBack: 0 });
+    const before = summaryCalls(calls);
+    act(() => vi.advanceTimersByTime(TO_DECIDE_POLL_MS));
+    expect(await screen.findByRole('link', { name: 'To decide: 1 form waits for your decision' })).toHaveTextContent('To decide1');
+    expect(summaryCalls(calls)).toBe(before + 1);
+  });
+
+  it('is not shown to a login that only reads', async () => {
+    mockApi({ role: ['officer.view'], summary: readOnlySummary(), rows: [row({ canDecide: false })] });
+    renderAt('/manage/officer/applications');
+    await screen.findByRole('link', { name: 'Asha Patil' });
+    expect(screen.queryByRole('link', { name: /^To decide:/ })).not.toBeInTheDocument();
   });
 });
 
@@ -491,6 +552,16 @@ describe('Read only: officer.view alone', () => {
     expect(screen.getByRole('region', { name: 'Application' })).not.toHaveTextContent('Auditor One');
   });
 
+  it('lists no corrections by the IPP Auditor; the form shows the corrected values', async () => {
+    const edits = [{ at: '2026-11-19T06:00:00.000Z', by: 'Auditor One', changes: [{ key: 'taluka', label: 'Taluka', from: 'Nashik', to: 'Nashikk' }] }];
+    mockApi({ detail: detail({ edits }) });
+    renderAt('/manage/officer/applications/app-1');
+    expect(await screen.findByRole('heading', { name: /Asha Patil/ })).toBeInTheDocument();
+    expect(screen.queryByText('Corrections by the IPP Auditor')).not.toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: 'Corrected by' })).not.toBeInTheDocument();
+    expect(screen.queryByText('The Auditor has corrected nothing in this form.')).not.toBeInTheDocument();
+  });
+
   it('the Super Admin sees no approval history there either', async () => {
     const history = [event({ event: 'APPROVED', from: 'DIVISION', to: 'COEP', by: 'Prasad Pawar', role: 'Divisional Officer' }), event()];
     mockApi({ detail: detail({ history }) });
@@ -545,6 +616,53 @@ describe('The application’s documents', () => {
     await waitFor(() => expect(calls.some((c) => c.path === '/manage/officer/applications/app-1/documents/CASTE CERT')).toBe(true));
     expect(screen.getByRole('button', { name: 'Next document' })).toBeDisabled();
   });
+
+  it('zooms the document in and out (buttons, or the keys + − 0), from 50% to 300%; the next document opens at 100%', async () => {
+    mockApi({ role: ['officer.division'] });
+    renderAt('/manage/officer/applications/app-1');
+    const docs = await screen.findByRole('region', { name: 'Documents' });
+    await userEvent.click(within(docs).getByRole('button', { name: 'Preview Photo' }));
+    const dialog = screen.getByRole('dialog', { name: 'Photo — 1 of 2' });
+    const img = await within(dialog).findByRole('img', { name: 'photo.png' });
+    const zoom = within(dialog).getByRole('group', { name: 'Zoom' });
+    const zoomIn = within(zoom).getByRole('button', { name: 'Zoom in' });
+    const zoomOut = within(zoom).getByRole('button', { name: 'Zoom out' });
+    /* Opens fitted in the box. */
+    expect(within(zoom).getByRole('button', { name: 'Zoom 100%: back to 100%' })).toBeDisabled();
+    expect(img.style.width).toBe('');
+    await userEvent.click(zoomIn);
+    await userEvent.click(zoomIn);
+    expect(within(zoom).getByRole('button', { name: 'Zoom 150%: back to 100%' })).toHaveTextContent('150%');
+    /* Not measured in a test page: a share of the box's width; the box scrolls. */
+    expect(img).toHaveStyle({ width: '150%', maxWidth: 'none' });
+    expect(img.parentElement).toHaveClass('oa-doc-body', 'zoomed');
+    for (let i = 0; i < 6; i++) await userEvent.click(zoomIn);
+    expect(within(zoom).getByRole('button', { name: 'Zoom 300%: back to 100%' })).toBeInTheDocument();
+    expect(zoomIn).toBeDisabled();
+    await userEvent.click(within(zoom).getByRole('button', { name: 'Zoom 300%: back to 100%' }));
+    expect(img.style.width).toBe('');
+    await userEvent.click(zoomOut);
+    await userEvent.click(zoomOut);
+    expect(within(zoom).getByRole('button', { name: 'Zoom 50%: back to 100%' })).toBeInTheDocument();
+    expect(zoomOut).toBeDisabled();
+    /* The keys. */
+    await userEvent.keyboard('+');
+    expect(within(zoom).getByRole('button', { name: 'Zoom 75%: back to 100%' })).toBeInTheDocument();
+    await userEvent.keyboard('0');
+    expect(within(zoom).getByRole('button', { name: 'Zoom 100%: back to 100%' })).toBeInTheDocument();
+    await userEvent.keyboard('=');
+    await userEvent.keyboard('-');
+    await userEvent.keyboard('+');
+    expect(within(zoom).getByRole('button', { name: 'Zoom 125%: back to 100%' })).toBeInTheDocument();
+    /* The next document (a PDF) opens at 100%, and zooms by the size of its frame. */
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Next document' }));
+    const next = await screen.findByRole('dialog', { name: 'Caste certificate — 2 of 2' });
+    const frame = await within(next).findByTitle('caste.pdf');
+    expect(within(next).getByRole('button', { name: 'Zoom 100%: back to 100%' })).toBeInTheDocument();
+    expect(frame.style.width).toBe('');
+    await userEvent.click(within(next).getByRole('button', { name: 'Zoom in' }));
+    expect(frame).toHaveStyle({ width: '125%' });
+  });
 });
 
 describe('The approval chain (Super Admin)', () => {
@@ -598,6 +716,266 @@ describe('The approval chain (Super Admin)', () => {
     const pipeline = await screen.findByRole('list', { name: 'Approval pipeline' });
     expect(within(pipeline).queryByText('Division approved')).not.toBeInTheDocument();
     expect(within(pipeline).getByText('COEP approved')).toBeInTheDocument();
+  });
+});
+
+describe('The Stage filter of Applications', () => {
+  const choices = async () => {
+    const select = await screen.findByRole('combobox', { name: 'Stage' });
+    return within(select).getAllByRole('option').map((o) => o.textContent);
+  };
+
+  it('never offers With Super Admin; every level that is on is offered', async () => {
+    mockApi();
+    renderAt('/manage/officer/applications');
+    expect(await choices()).toEqual([
+      'All stages',
+      'With IPP Auditor',
+      'With Divisional Officer',
+      'With COEP',
+      'With Head Office',
+      'Final approved',
+      'Auditor approved',
+      'Division approved',
+      'COEP approved',
+    ]);
+  });
+
+  it('leaves out a level switched off in the approval chain: its "With …" and its "… approved"', async () => {
+    mockApi({ summary: summary({ stages: ['COEP'], districts: null, chain: { division: false, coep: true, headOffice: false } }) });
+    renderAt('/manage/officer/applications');
+    expect(await choices()).toEqual(['All stages', 'With IPP Auditor', 'With COEP', 'Final approved', 'Auditor approved', 'COEP approved']);
+  });
+
+  it('COEP switched off: no With COEP, no COEP approved', async () => {
+    mockApi({ summary: summary({ chain: { division: true, coep: false, headOffice: true } }) });
+    renderAt('/manage/officer/applications');
+    const offered = await choices();
+    expect(offered).not.toContain('With COEP');
+    expect(offered).not.toContain('COEP approved');
+    expect(offered).toContain('With Divisional Officer');
+  });
+
+  it('a link to a stage that is not offered keeps it chosen and listed, so the filter shows what is applied', async () => {
+    mockApi({ summary: summary({ stages: ['COEP'], districts: null, chain: { division: false, coep: true, headOffice: true } }) });
+    renderAt('/manage/officer/applications?view=ALL&stage=DIVISION');
+    const select = await screen.findByRole('combobox', { name: 'Stage' });
+    expect(select).toHaveValue('DIVISION');
+    expect(await choices()).toContain('With Divisional Officer');
+    expect(await choices()).not.toContain('With Super Admin');
+  });
+});
+
+describe('The Gender filter of Applications', () => {
+  it('offers the genders of the master and sends the one chosen; Reset drops it', async () => {
+    const calls = mockApi();
+    renderAt('/manage/officer/applications?view=ALL');
+    const gender = await screen.findByRole('combobox', { name: 'Gender' });
+    await waitFor(() => expect(within(gender).getAllByRole('option').map((o) => o.textContent)).toEqual(['All genders', 'Male', 'Female', 'Others']));
+    expect(lastQuery(calls, '/manage/officer/applications')?.has('genderId')).toBe(false);
+    await userEvent.selectOptions(gender, 'Female');
+    await waitFor(() => expect(lastQuery(calls, '/manage/officer/applications')?.get('genderId')).toBe(GENDERS[1]!.id));
+    expect(where()).toContain(`gender=${GENDERS[1]!.id}`);
+    expect(writes(calls)).toEqual([]);
+    await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    await waitFor(() => expect(lastQuery(calls, '/manage/officer/applications')?.has('genderId')).toBe(false));
+    expect(gender).toHaveValue('');
+  });
+
+  it('is on a batch\'s page too, within that batch', async () => {
+    const calls = mockApi();
+    renderAt(`/manage/officer/batches/${BATCH_ID}?gender=${GENDERS[0]!.id}`);
+    const gender = await screen.findByRole('combobox', { name: 'Gender' });
+    await waitFor(() => expect(gender).toHaveValue(GENDERS[0]!.id));
+    await waitFor(() => {
+      const q = lastQuery(calls, '/manage/officer/applications');
+      expect(q?.get('genderId')).toBe(GENDERS[0]!.id);
+      expect(q?.get('batchId')).toBe(BATCH_ID);
+    });
+  });
+});
+
+describe('The "Disability Above 40%" filter of Applications', () => {
+  it('offers All, Yes and No, sends the one chosen (also to Export to Excel); Reset drops it', async () => {
+    const calls = mockApi();
+    renderAt('/manage/officer/applications?view=ALL');
+    const disability = await screen.findByRole('combobox', { name: 'Disability Above 40%' });
+    expect(within(disability).getAllByRole('option').map((o) => o.textContent)).toEqual(['All', 'Yes', 'No']);
+    await waitFor(() => expect(lastQuery(calls, '/manage/officer/applications')).toBeTruthy());
+    expect(lastQuery(calls, '/manage/officer/applications')?.has('disability')).toBe(false);
+    await userEvent.selectOptions(disability, 'No');
+    await waitFor(() => expect(lastQuery(calls, '/manage/officer/applications')?.get('disability')).toBe('No'));
+    expect(where()).toContain('disability=No');
+    expect(writes(calls)).toEqual([]);
+    await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    await waitFor(() => expect(lastQuery(calls, '/manage/officer/applications')?.has('disability')).toBe(false));
+    expect(disability).toHaveValue('');
+  });
+
+  it('is on a batch\'s page too, within that batch; a value that is not Yes or No is not sent', async () => {
+    const calls = mockApi();
+    renderAt(`/manage/officer/batches/${BATCH_ID}?disability=Yes`);
+    const disability = await screen.findByRole('combobox', { name: 'Disability Above 40%' });
+    await waitFor(() => expect(disability).toHaveValue('Yes'));
+    await waitFor(() => {
+      const q = lastQuery(calls, '/manage/officer/applications');
+      expect(q?.get('disability')).toBe('Yes');
+      expect(q?.get('batchId')).toBe(BATCH_ID);
+    });
+  });
+
+  it('ignores a value in the address that is not Yes or No', async () => {
+    const calls = mockApi();
+    renderAt('/manage/officer/applications?view=ALL&disability=maybe');
+    const disability = await screen.findByRole('combobox', { name: 'Disability Above 40%' });
+    await waitFor(() => expect(lastQuery(calls, '/manage/officer/applications')).toBeTruthy());
+    expect(lastQuery(calls, '/manage/officer/applications')?.has('disability')).toBe(false);
+    expect(disability).toHaveValue('');
+  });
+});
+
+describe('Export to Excel of the officers\' lists', () => {
+  /* The files saved by the browser, by name. */
+  function saving() {
+    const saved: string[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      saved.push(this.download);
+    });
+    return saved;
+  }
+  const exportsOf = (calls: Call[], list: string) => calls.filter((c) => c.path === `/manage/officer/${list}/export.xlsx`);
+
+  it('Applications: beside Reset, every page of the list as filtered, searched and sorted; writes nothing', async () => {
+    const calls = mockApi({ role: ['officer.view', 'officer.coep'] });
+    const saved = saving();
+    renderAt(`/manage/officer/applications?view=ALL&gender=${GENDERS[1]!.id}&q=Asha&sort=name&dir=DESC&page=2`);
+    const button = await screen.findByRole('button', { name: 'Export to Excel' });
+    expect(button.previousElementSibling).toHaveTextContent('Reset');
+    await waitFor(() => expect(lastQuery(calls, '/manage/officer/applications')?.get('genderId')).toBe(GENDERS[1]!.id));
+    await userEvent.click(button);
+    await waitFor(() => expect(saved).toEqual(['IPP_Officer_Applications_2026-12-13.xlsx']));
+    const [sent] = exportsOf(calls, 'applications');
+    expect(Object.fromEntries(sent!.query)).toEqual({ view: 'ALL', genderId: GENDERS[1]!.id, search: 'Asha', sortBy: 'name', sortOrder: 'DESC' });
+    expect(writes(calls)).toEqual([]);
+  });
+
+  it('Batches: with its filters, without the page', async () => {
+    const calls = mockApi({ role: ['officer.view', 'officer.head_office'] });
+    const saved = saving();
+    renderAt('/manage/officer/batches?status=ONGOING&page=3');
+    await userEvent.click(await screen.findByRole('button', { name: 'Export to Excel' }));
+    await waitFor(() => expect(saved).toEqual(['IPP_Officer_Batches_2026-12-13.xlsx']));
+    expect(Object.fromEntries(exportsOf(calls, 'batches')[0]!.query)).toEqual({ status: 'ONGOING' });
+  });
+
+  it('a batch\'s page exports the applications of that batch', async () => {
+    const calls = mockApi();
+    saving();
+    renderAt(`/manage/officer/batches/${BATCH_ID}`);
+    await userEvent.click(await screen.findByRole('button', { name: 'Export to Excel' }));
+    await waitFor(() => expect(exportsOf(calls, 'applications')).toHaveLength(1));
+    expect(exportsOf(calls, 'applications')[0]!.query.get('batchId')).toBe(BATCH_ID);
+  });
+
+  it('says it is preparing the file, sends one request for two clicks, and gives the server\'s reason when it fails', async () => {
+    let answer: (r: Response) => void = () => undefined;
+    const calls = mockApi({ exportAnswer: () => new Promise<Response>((resolve) => (answer = resolve)) });
+    renderAt('/manage/officer/batches');
+    const button = await screen.findByRole('button', { name: 'Export to Excel' });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(await screen.findByRole('button', { name: 'Preparing Excel…' })).toBeDisabled();
+    expect(exportsOf(calls, 'batches')).toHaveLength(1);
+    answer(json(409, { message: 'There are more rows than one Excel sheet can hold. Narrow the filters and export again.', error: { code: 'EXPORT_TOO_LARGE' } }));
+    expect(await screen.findByText('There are more rows than one Excel sheet can hold. Narrow the filters and export again.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Export to Excel' })).toBeEnabled();
+  });
+});
+
+describe('"Approved by COEP" on a batch', () => {
+  const heading = () => screen.findByRole('heading', { name: /Pune 1/ });
+
+  it('says so when COEP has approved every student of the batch', async () => {
+    mockApi({ role: ['officer.view', 'officer.head_office'], batchRow: batch({ students: 30, stages: counts({ HEAD_OFFICE: 30 }), toDecide: 30, coepApproved: 30 }) });
+    renderAt(`/manage/officer/batches/${BATCH_ID}`);
+    expect(await heading()).toHaveTextContent('Approved by COEP');
+    expect(screen.getByText('Approved by COEP')).toHaveClass('badge', 'tone-green');
+  });
+
+  it('says how many when COEP has approved some of them', async () => {
+    mockApi({ batchRow: batch({ students: 30, stages: counts({ COEP: 2, HEAD_OFFICE: 28 }), toDecide: 2, coepApproved: 28 }) });
+    renderAt(`/manage/officer/batches/${BATCH_ID}`);
+    expect(await heading()).toHaveTextContent('Approved by COEP: 28 of 30');
+  });
+
+  it('says nothing before COEP has approved any, or with an older API', async () => {
+    mockApi({ batchRow: batch({ coepApproved: 0 }) });
+    renderAt(`/manage/officer/batches/${BATCH_ID}`);
+    await heading();
+    expect(screen.queryByText(/Approved by COEP/)).not.toBeInTheDocument();
+  });
+});
+
+describe('An officer whose level is switched off', () => {
+  const OFF = { division: false, coep: true, headOffice: true };
+
+  it('a Divisional Officer sees their own dashboard, not the Head Office’s, and is told the level is off', async () => {
+    mockApi({ role: ['officer.view', 'officer.division'], summary: readOnlySummary({ districts: [PUNE], chain: OFF }) });
+    renderAt('/manage/officer');
+    expect(await screen.findByRole('heading', { name: 'Divisional Officer Dashboard' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Head Office Dashboard' })).not.toBeInTheDocument();
+    expect(screen.getByText('Divisional Officer approval is switched off.')).toBeInTheDocument();
+    expect(
+      screen.getByText(/The Super Admin switched it off in the approval chain, so you decide no applications now: new batches go straight to COEP\. You still see the applications of your districts\./),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Your role sees the applications but does not decide on them.')).not.toBeInTheDocument();
+  });
+
+  it('the note is on the Applications list too', async () => {
+    mockApi({ role: ['officer.view', 'officer.division'], summary: readOnlySummary({ districts: [PUNE], chain: OFF }), rows: [row({ canDecide: false })] });
+    renderAt('/manage/officer/applications');
+    expect(await screen.findByText('Divisional Officer approval is switched off.')).toBeInTheDocument();
+  });
+
+  it('a user who also holds a level that is on sees only that one’s dashboard', async () => {
+    mockApi({ role: ['officer.view', 'officer.division', 'officer.head_office'], summary: summary({ stages: ['HEAD_OFFICE'], districts: null, chain: OFF }) });
+    renderAt('/manage/officer');
+    expect(await screen.findByRole('heading', { name: 'Head Office Dashboard' })).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Dashboard of' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/approval is switched off/)).not.toBeInTheDocument();
+  });
+
+  it('officer.view alone still gets the Head Office dashboard', async () => {
+    mockApi({ role: ['officer.view'], summary: readOnlySummary({ chain: OFF }) });
+    renderAt('/manage/officer');
+    expect(await screen.findByRole('heading', { name: 'Head Office Dashboard' })).toBeInTheDocument();
+    expect(screen.getByText('Your role sees the applications but does not decide on them.')).toBeInTheDocument();
+  });
+});
+
+describe('The dashboards show only what IPP records', () => {
+  const NOT_RECORDED = /Certified|Placed|Placement|Assessments|Avg\. score|Certification|In final assessment|certified/;
+  /* What names them on the page, other than the menu's brand and the note under the charts. */
+  const notRecorded = () =>
+    screen.queryAllByText(NOT_RECORDED).map((e) => e.textContent).filter((t) => t !== 'Internship & Placement' && !t?.startsWith('Click a figure'));
+
+  it('COEP: batches, candidates in training and the courses (applications vs enrolled); no certification or assessment', async () => {
+    mockApi({ role: ['officer.view', 'officer.coep'], summary: summary({ stages: ['COEP'] }) });
+    renderAt('/manage/officer');
+    expect(await screen.findByText('Candidates in training')).toBeInTheDocument();
+    expect(screen.getByText('Batches ongoing')).toBeInTheDocument();
+    expect(screen.getByText('Course-wise: applications vs enrolled')).toBeInTheDocument();
+    expect(screen.getAllByText('Data Analytics').length).toBeGreaterThan(0);
+    expect(notRecorded()).toEqual([]);
+    expect(screen.getByText(/certification and placement are not recorded in IPP yet, so they are not shown/)).toBeInTheDocument();
+  });
+
+  it('Head Office: applications, approved, batches and the pipeline; no placement or certification', async () => {
+    mockApi({ role: ['officer.view', 'officer.head_office'], summary: summary({ stages: ['HEAD_OFFICE'] }) });
+    renderAt('/manage/officer');
+    expect(await screen.findByRole('list', { name: 'Approval pipeline' })).toBeInTheDocument();
+    expect(screen.getByText('Received from IPP')).toBeInTheDocument();
+    expect(notRecorded()).toEqual([]);
   });
 });
 

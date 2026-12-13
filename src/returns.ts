@@ -25,9 +25,7 @@ export interface FormReturn {
 
 /* /manage/applicants/:id/returns */
 export interface Returns {
-  enabled: boolean;
   open: FormReturn | null;
-  can_return: boolean;
   returns: FormReturn[];
 }
 

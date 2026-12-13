@@ -63,7 +63,7 @@ function OfficerDistrictsDialog({
   };
 
   return (
-    <Modal wide title={`Districts — ${officer.name}`} onClose={() => !save.isPending && onClose()}>
+    <Modal closeLabel="Close" wide title={`Districts — ${officer.name}`} onClose={() => !save.isPending && onClose()}>
       <form
         noValidate
         aria-label={`Districts of ${officer.name}`}
@@ -125,7 +125,7 @@ function Confirm({
   onClose: () => void;
 }) {
   return (
-    <Modal alert title={title} onClose={() => !busy && onClose()}>
+    <Modal closeLabel="Close" alert title={title} onClose={() => !busy && onClose()}>
       {error ? <Callout tone="err">{error}</Callout> : null}
       <p>{message}</p>
       <div className="actions">

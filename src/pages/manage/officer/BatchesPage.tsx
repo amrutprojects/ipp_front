@@ -1,5 +1,7 @@
 import { Link } from 'react-router-dom';
+import { officerApi } from './api';
 import CentreFilter from './CentreFilter';
+import { useExcelExport } from './ExcelExport';
 import { Badge, ForWhom, LoadProblem, Loading, OfficerShell, PageHead, StageCounts, Wrap } from './common';
 import { useApprovalSummary, useBatches, useDebouncedSearch, useExistingPage, useListParams, useOfficerDistricts } from './hooks';
 import { BATCH_STATUS_LABEL, BATCH_STATUS_TONE } from './labels';
@@ -83,7 +85,7 @@ export default function OfficerBatchesPage() {
   const own = summary.data?.districts;
   const allDistricts = useOfficerDistricts(summary.isSuccess && !own);
   const districts = own ?? allDistricts.data ?? [];
-  const list = useBatches({
+  const query = {
     page,
     limit: PAGE_SIZE,
     search: search || undefined,
@@ -92,7 +94,9 @@ export default function OfficerBatchesPage() {
     centreCode: centreCode || undefined,
     sortBy,
     sortOrder: sortBy ? sortOrder : undefined,
-  });
+  };
+  const list = useBatches(query);
+  const excel = useExcelExport('the batches', () => officerApi.exportBatches(query));
   useExistingPage(page, list.isPlaceholderData ? undefined : list.data?.meta.totalPages, (p) => update({ page: String(p) }));
 
   return (
@@ -140,7 +144,9 @@ export default function OfficerBatchesPage() {
         >
           Reset
         </button>
+        {excel.button}
       </div>
+      {excel.problem}
 
       {list.isError ? (
         <LoadProblem error={list.error} what="the batches" onRetry={list.refetch} />

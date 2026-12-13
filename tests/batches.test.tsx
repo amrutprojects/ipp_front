@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import App from '../src/App';
 import type { Applicant, ApplicantDetail, Approval, ApprovalEvent, Batch, BatchDetail, BatchMember } from '../src/types';
-import { access, type TestRole } from './admins';
+import { access, CENTRE_ALL, type TestRole } from './admins';
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 const PUNE = 'd1111111-1111-4111-8111-111111111111';
@@ -124,6 +124,8 @@ interface Opts {
   batches?: Batch[];
   pages?: Applicant[][];
   exportXlsx?: () => Response;
+  /* GET /manage/batches/b1 (DETAIL when not given). */
+  detail?: BatchDetail;
 }
 /* Technologies are centre-wise (GET /edp/options → centre_technologies): every test centre offers these. */
 const CENTRE_TECHNOLOGIES = Object.fromEntries(['c1', 'c2', 'c3', 'c9'].map((c) => [c, ['T01', 'T02', 'T03', 'T04', 'T05', 'T06']]));
@@ -135,7 +137,7 @@ function mockApi(opts: Opts = {}) {
     const method = init?.method ?? 'GET';
     const body: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
     calls.push({ method, url, body });
-    if (url.endsWith('/manage/me')) return json(200, { data: { id: 'm1', name: 'Program Auditor', email: 'a@example.com', ...access(opts.role ?? 'ADMIN') } });
+    if (url.endsWith('/manage/me')) return json(200, { data: { id: 'm1', name: 'Program Auditor', email: 'a@example.com', ...access(opts.role ?? CENTRE_ALL) } });
     if (url.endsWith('/manage/summary'))
       return json(200, {
         data: {
@@ -189,7 +191,7 @@ function mockApi(opts: Opts = {}) {
     }
     if (url.endsWith('/manage/batches/b1') && method === 'PATCH')
       return opts.patch ? opts.patch(body) : json(200, { data: { ...DETAIL, ...(body as object) } });
-    if (url.endsWith('/manage/batches/b1')) return json(200, { data: DETAIL });
+    if (url.endsWith('/manage/batches/b1')) return json(200, { data: opts.detail ?? DETAIL });
     if (url.endsWith('/manage/batches/b1/export.xlsx'))
       return opts.exportXlsx
         ? opts.exportXlsx()
@@ -314,11 +316,11 @@ describe('Create batch (tracking panel)', () => {
     expect(centre).toBeDisabled();
     expect(within(dialog).getByRole('option', { name: 'Pune Centre (PUN) – Pune' })).toBeInTheDocument();
     expect(within(dialog).queryByRole('option', { name: /Baramati Centre/ })).not.toBeInTheDocument();
-    expect(dialog).toHaveTextContent('the batch is sent to the Divisional Officer of Pune. Its capacity is saved with it');
+    expect(dialog).toHaveTextContent('the batch (district Pune) is sent for officer approval. Its capacity is saved with it');
     await waitFor(() => expect(within(dialog).getByRole('option', { name: 'Data Analytics (T01)' })).toBeInTheDocument());
     await userEvent.selectOptions(within(dialog).getByLabelText(/^Technology/), 'tech1');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Create batch' }));
-    expect(await screen.findByText('Batch "Open batch" created with 1 student and sent to the Divisional Officer of Pune.')).toBeInTheDocument();
+    expect(await screen.findByText('Batch "Open batch" created with 1 student (Pune) and sent for officer approval.')).toBeInTheDocument();
     expect(calls.find((c) => c.method === 'POST')).toMatchObject({ body: { name: 'Open batch', centre_id: 'c1', ids: ['s4'] } });
   });
 
@@ -416,7 +418,7 @@ describe('Create batch (tracking panel)', () => {
     await userEvent.click(await screen.findByRole('checkbox', { name: 'Select Pooja Kale for a batch' }));
     await userEvent.click(createButton(3));
     const dialog = screen.getByRole('dialog', { name: 'Create a batch of 3 students' });
-    expect(dialog).toHaveTextContent('the batch is sent to the Divisional Officer of Pune. Its capacity is saved with it');
+    expect(dialog).toHaveTextContent('the batch (district Pune) is sent for officer approval. Its capacity is saved with it');
     /* Also the students of the other page. */
     expect(within(dialog).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
       'Asha Kulkarni · IPP-000001',
@@ -432,12 +434,36 @@ describe('Create batch (tracking panel)', () => {
     await waitFor(() => expect(within(dialog).getByRole('option', { name: 'Data Analytics (T01)' })).toBeInTheDocument());
     await userEvent.selectOptions(within(dialog).getByLabelText(/^Technology/), 'tech1');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Create batch' }));
-    expect(await screen.findByText('Batch "Pune Batch 1" created with 3 students and sent to the Divisional Officer of Pune.')).toBeInTheDocument();
+    expect(await screen.findByText('Batch "Pune Batch 1" created with 3 students (Pune) and sent for officer approval.')).toBeInTheDocument();
     expect(calls.find((c) => c.method === 'POST')).toMatchObject({
       url: expect.stringMatching(/\/manage\/batches$/),
       body: { name: 'Pune Batch 1', centre_id: 'c1', ids: ['s1', 's2', 's6'], technology: 'tech1' },
     });
     expect(screen.getByRole('button', { name: 'Create batch (0)' })).toBeDisabled();
+  });
+
+  it('warns, without refusing, when a student chose another technology in the form than the batch\'s', async () => {
+    const calls = mockApi({ pages: PAGES.map((p) => p.map((r) => ({ ...r, technology: r.id === 's2' ? 'Web Design' : 'Data Analytics' }))) });
+    renderAt('/manage');
+    await screen.findByText('Asha Kulkarni');
+    await waitFor(() => expect(box('Asha Kulkarni')).toBeEnabled());
+    await userEvent.click(box('Asha Kulkarni'));
+    await userEvent.click(box('Nikhil Deshpande'));
+    await userEvent.click(createButton(2));
+    const dialog = screen.getByRole('dialog', { name: 'Create a batch of 2 students' });
+    await userEvent.type(within(dialog).getByLabelText(/Batch name/), 'Pune Batch 1');
+    /* Nothing to say before the batch's technology is chosen. */
+    expect(within(dialog).queryByText(/another technology/)).not.toBeInTheDocument();
+    await waitFor(() => expect(within(dialog).getByRole('option', { name: 'Data Analytics (T01)' })).toBeInTheDocument());
+    await userEvent.selectOptions(within(dialog).getByLabelText(/^Technology/), 'tech1');
+    expect(
+      within(dialog).getByText(
+        '1 of 2 students chose another technology than Data Analytics: Web Design (1). This is allowed: check that it is meant.',
+      ),
+    ).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Create batch' }));
+    expect(await screen.findByText(/Batch "Pune Batch 1" created with/)).toBeInTheDocument();
+    expect(calls.find((c) => c.method === 'POST')).toMatchObject({ body: { ids: ['s1', 's2'], technology: 'tech1' } });
   });
 
   it('shows why the API refused the batch, and keeps the selection', async () => {
@@ -589,10 +615,30 @@ describe('Batches (tracking panel)', () => {
     await waitFor(() => expect(calls.some((c) => c.url.includes('/manage/applicants?') && c.url.includes('application_stage=BATCH'))).toBe(true));
   });
 
+  it('"Approved by COEP" beside the name: all of its students, some of them, or none yet', async () => {
+    const all = { ...DETAIL, students: 30, stages: { AUDITOR: 0, DIVISION: 0, COEP: 0, HEAD_OFFICE: 30, ADMIN: 0, APPROVED: 0 }, rejected: 0, coep_approved: 30 };
+    mockApi({ detail: all });
+    const view = renderAt('/manage/batches/b1');
+    expect(await screen.findByRole('heading', { name: 'Batch Details - Pune Batch 1' })).toBeInTheDocument();
+    expect(screen.getByText('Approved by COEP')).toHaveClass('badge', 'do-APPROVED');
+    view.unmount();
+    vi.restoreAllMocks();
+    mockApi({ detail: { ...all, stages: { ...all.stages, COEP: 3, HEAD_OFFICE: 27 }, coep_approved: 27 } });
+    const some = renderAt('/manage/batches/b1');
+    expect(await screen.findByText('Approved by COEP: 27 of 30')).toHaveClass('badge', 'do-PENDING');
+    some.unmount();
+    vi.restoreAllMocks();
+    /* None yet (DETAIL: with the Divisional Officer and COEP), or an older API without the count. */
+    mockApi();
+    renderAt('/manage/batches/b1');
+    expect(await screen.findByRole('heading', { name: 'Batch Details - Pune Batch 1' })).toBeInTheDocument();
+    expect(screen.queryByText(/Approved by COEP/)).not.toBeInTheDocument();
+  });
+
   it('shows each student of a batch with the stage, a rejection and the whole history; an older API offers no changes to the students', async () => {
     const calls = mockApi();
     renderAt('/manage/batches/b1');
-    expect(await screen.findByRole('heading', { name: 'Pune Batch 1' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Batch Details - Pune Batch 1' })).toBeInTheDocument();
     expect(screen.getByText('Divisional Officer 2 · COEP 27 · Sent back 1')).toBeInTheDocument();
     expect(screen.getByText('2 rejected')).toBeInTheDocument();
     expect(within(row('Asha Kulkarni')).getByText('With COEP')).toBeInTheDocument();
@@ -630,7 +676,8 @@ describe('Batches (tracking panel)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save details' }));
     expect(await screen.findByText('Batch details saved.')).toBeInTheDocument();
     expect(calls.find((c) => c.method === 'PATCH')!.body).toEqual({ name: 'Pune Batch One' });
-    expect(screen.getByRole('heading', { name: 'Pune Batch One' })).toBeInTheDocument();
+    /* The page's heading: "Batch Details - " and the batch's name. */
+    expect(screen.getByRole('heading', { name: 'Batch Details - Pune Batch One' })).toBeInTheDocument();
   });
 
   it('shows why a change was refused', async () => {
@@ -645,7 +692,7 @@ describe('Batches (tracking panel)', () => {
   it('a view-only account sees the batch and the histories without the form to change it', async () => {
     mockApi({ role: 'VIEWER' });
     renderAt('/manage/batches/b1');
-    expect(await screen.findByRole('heading', { name: 'Pune Batch 1' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Batch Details - Pune Batch 1' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Save details' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'History of Asha Kulkarni' })).toBeInTheDocument();
   });
@@ -697,5 +744,13 @@ describe('Export a batch to Excel', () => {
     expect(await screen.findByText('Could not export the batch to Excel. Please try again.')).toBeInTheDocument();
     expect(saved).toEqual([]);
     expect(screen.queryByLabelText(/Batch name/)).not.toBeInTheDocument();
+  });
+
+  it('is not shown without "Batches: Export" (as the Documentation Team on live), which the API would refuse', async () => {
+    const calls = mockApi({ role: ['batches.view', 'students.view', 'students.export'] });
+    renderAt('/manage/batches/b1');
+    expect(await screen.findByRole('heading', { name: 'Students in this batch' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Export to Excel' })).not.toBeInTheDocument();
+    expect(calls.some((c) => c.url.includes('/export.xlsx'))).toBe(false);
   });
 });

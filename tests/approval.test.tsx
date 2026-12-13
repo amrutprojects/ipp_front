@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import ManagePage from '../src/pages/manage/ManagePage';
 import { SessionProvider } from '../src/session';
 import type { Applicant, Approval, StagePoint } from '../src/types';
-import { access, type TestRole } from './admins';
+import { access, CENTRE_ALL, type TestRole } from './admins';
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
@@ -62,7 +62,7 @@ const ID = {
   unverified: '88888888-8888-4888-8888-888888888888',
 };
 
-function mockApi(role: TestRole = 'ADMIN') {
+function mockApi(role: TestRole = CENTRE_ALL) {
   const approved = new Set<string>();
   const calls: { method: string; url: string; body?: unknown }[] = [];
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
@@ -310,13 +310,13 @@ describe('Tracking panel approval stages', () => {
     await userEvent.click(await screen.findByRole('button', { name: "Approve Asha Kulkarni's form" }));
     const dialog = screen.getByRole('alertdialog', { name: "Approve Asha Kulkarni's form?" });
     expect(dialog).toHaveTextContent(
-      'The submitted form will be approved and wait for a batch. Put it into a batch to send it to the Divisional Officer. This cannot be undone.',
+      'The submitted form will be approved and wait for a batch. Put it into a batch to send it for officer approval. This cannot be undone.',
     );
     /* A first approval: no reason is asked. */
     expect(within(dialog).queryByLabelText(/^Approval reason/)).not.toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Yes, approve' }));
     expect(
-      await screen.findByText("Asha Kulkarni's form approved. Put it into a batch to send it to the Divisional Officer."),
+      await screen.findByText("Asha Kulkarni's form approved. Put it into a batch to send it for officer approval."),
     ).toBeInTheDocument();
     expect(calls.find((c) => c.method === 'POST' && c.url.endsWith(`/manage/applicants/${ID.submitted}/approve`))?.body).toEqual({});
     await waitFor(() => expect(within(row('Asha Kulkarni')).getByText('Approved: waiting for a batch')).toBeInTheDocument());
@@ -326,24 +326,49 @@ describe('Tracking panel approval stages', () => {
     expect(row('Asha Kulkarni')).toHaveTextContent('Approved by Auditor (Program Auditor)');
   });
 
-  it('asks the reason of a second approval (a form rejected before): 3 to 500 characters, said at the box', async () => {
+  it('the ✕ in the corner closes the dialog without approving; while the approval is being sent it waits', async () => {
     const calls = mockApi();
     renderPage();
-    await userEvent.click(await screen.findByRole('button', { name: "Approve Meera Joshi's form" }));
-    const dialog = screen.getByRole('alertdialog', { name: "Approve Meera Joshi's form?" });
-    const box = within(dialog).getByLabelText(/^Approval reason/);
-    const yes = within(dialog).getByRole('button', { name: 'Yes, approve' });
+    await userEvent.click(await screen.findByRole('button', { name: "Approve Asha Kulkarni's form" }));
+    let dialog = screen.getByRole('alertdialog', { name: "Approve Asha Kulkarni's form?" });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(calls.filter((c) => c.method !== 'GET')).toEqual([]);
+    /* Sent, not answered yet: the ✕ does nothing, as Cancel and Escape. */
+    const fetchSpy = vi.mocked(globalThis.fetch);
+    const answer = fetchSpy.getMockImplementation()!;
+    let release: () => void = () => undefined;
+    fetchSpy.mockImplementation(async (input, init) => {
+      if ((init?.method ?? 'GET') === 'POST') await new Promise<void>((r) => (release = r));
+      return answer(input, init);
+    });
+    await userEvent.click(screen.getByRole('button', { name: "Approve Asha Kulkarni's form" }));
+    dialog = screen.getByRole('alertdialog', { name: "Approve Asha Kulkarni's form?" });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Yes, approve' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    expect(screen.getByRole('alertdialog', { name: "Approve Asha Kulkarni's form?" })).toBeInTheDocument();
+    release();
+    expect(await screen.findByText("Asha Kulkarni's form approved. Put it into a batch to send it for officer approval.")).toBeInTheDocument();
+  });
+
+  it('asks what was corrected when resubmitting a form rejected before: 3 to 500 characters, said at the box', async () => {
+    const calls = mockApi();
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: "Resubmit Meera Joshi's form to the officers" }));
+    const dialog = screen.getByRole('alertdialog', { name: "Resubmit Meera Joshi's form to the officers?" });
+    const box = within(dialog).getByLabelText(/^What was corrected/);
+    const yes = within(dialog).getByRole('button', { name: 'Yes, resubmit' });
     expect(box).toHaveFocus();
     expect(yes).toBeDisabled();
     await userEvent.type(box, '  ok ');
     await userEvent.click(yes);
-    expect(within(dialog).getByText('Enter an approval reason of at least 3 characters.')).toBeInTheDocument();
+    expect(within(dialog).getByText('Enter what was corrected, in at least 3 characters.')).toBeInTheDocument();
     expect(box).toHaveAttribute('aria-invalid', 'true');
     await userEvent.clear(box);
     await userEvent.click(box);
     await userEvent.paste('x'.repeat(501));
     await userEvent.click(yes);
-    expect(within(dialog).getByText('The approval reason can have at most 500 characters.')).toBeInTheDocument();
+    expect(within(dialog).getByText('What was corrected can have at most 500 characters.')).toBeInTheDocument();
     /* Nothing was sent. */
     expect(calls.some((c) => c.url.includes('/approve'))).toBe(false);
   });
@@ -390,15 +415,17 @@ describe('Tracking panel approval stages', () => {
     }
   });
 
-  it('approves a student sent back from a batch straight to the Divisional Officer, in the same batch', async () => {
+  it('resubmits a student rejected back from a batch straight to the Divisional Officer, in the same batch', async () => {
     mockApi();
     renderPage();
-    await userEvent.click(await screen.findByRole('button', { name: "Approve Meera Joshi's form" }));
-    const dialog = screen.getByRole('alertdialog', { name: "Approve Meera Joshi's form?" });
-    expect(dialog).toHaveTextContent('The submitted form will go straight back to the Divisional Officer, in the same batch (Pune Batch 1).');
-    await userEvent.type(within(dialog).getByLabelText(/^Approval reason/), 'Documents checked');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Yes, approve' }));
-    expect(await screen.findByText("Meera Joshi's form approved and sent back to the Divisional Officer in batch Pune Batch 1.")).toBeInTheDocument();
+    const button = await screen.findByRole('button', { name: "Resubmit Meera Joshi's form to the officers" });
+    expect(button).toHaveTextContent('Resubmit');
+    await userEvent.click(button);
+    const dialog = screen.getByRole('alertdialog', { name: "Resubmit Meera Joshi's form to the officers?" });
+    expect(dialog).toHaveTextContent('The submitted form will go straight back to the officers, in the same batch (Pune Batch 1).');
+    await userEvent.type(within(dialog).getByLabelText(/^What was corrected/), 'Documents checked');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Yes, resubmit' }));
+    expect(await screen.findByText("Meera Joshi's form resubmitted to the officers in batch Pune Batch 1.")).toBeInTheDocument();
     await waitFor(() => expect(within(row('Meera Joshi')).getByText('With Divisional Officer')).toBeInTheDocument());
     expect(within(row('Meera Joshi')).getByRole('link', { name: 'Pune Batch 1' })).toBeInTheDocument();
     expect(within(row('Meera Joshi')).queryByRole('checkbox')).not.toBeInTheDocument();
@@ -412,10 +439,10 @@ describe('Tracking panel approval stages', () => {
     await userEvent.click(screen.getByRole('checkbox', { name: "Select Asha Kulkarni's form for approval" }));
     await userEvent.click(screen.getByRole('button', { name: 'Approve selected (1)' }));
     const dialog = screen.getByRole('alertdialog', { name: 'Approve 1 selected form?' });
-    expect(dialog).toHaveTextContent('1 form will be approved and wait for a batch, to be sent to the Divisional Officer. This cannot be undone.');
+    expect(dialog).toHaveTextContent('1 form will be approved and wait for a batch, to be sent for officer approval. This cannot be undone.');
     expect(within(dialog).queryByLabelText(/^Approval reason/)).not.toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Yes, approve selected' }));
-    expect(await screen.findByText('1 form approved. Put it into a batch to send it to the Divisional Officer.')).toBeInTheDocument();
+    expect(await screen.findByText('1 form approved. Put it into a batch to send it for officer approval.')).toBeInTheDocument();
     expect(calls.find((c) => c.url.endsWith('/manage/applicants/approve-selected'))?.body).toEqual({ ids: [ID.submitted] });
     /* Approving does not put anyone into the selection for a batch. */
     expect(screen.getByRole('button', { name: 'Create batch (0)' })).toBeDisabled();
@@ -434,17 +461,36 @@ describe('Tracking panel approval stages', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Approve selected (2)' }));
     const dialog = screen.getByRole('alertdialog', { name: 'Approve 2 selected forms?' });
     expect(dialog).toHaveTextContent(
-      '1 form will be approved and wait for a batch, to be sent to the Divisional Officer. 1 student is already in a batch and will go straight back to the Divisional Officer in it. This cannot be undone.',
+      '1 form will be approved and wait for a batch, to be sent for officer approval. 1 student is already in a batch and will go straight back to the officers in it. This cannot be undone.',
     );
     expect(within(dialog).getByText(/Meera Joshi/)).toHaveTextContent('Meera Joshi · back to Pune Batch 1');
     await userEvent.type(within(dialog).getByLabelText(/^Approval reason/), 'Documents checked');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Yes, approve selected' }));
     expect(
       await screen.findByText(
-        '2 forms approved. Put those not in a batch yet into one to send them to the Divisional Officer; those already in a batch went straight back to the Divisional Officer.',
+        '2 forms approved. Put those not in a batch yet into one to send them for officer approval; those already in a batch went straight back to the officers.',
       ),
     ).toBeInTheDocument();
     expect(calls.find((c) => c.url.endsWith('/manage/applicants/approve-selected'))?.body).toEqual({ ids: [ID.submitted, ID.returned], reason: 'Documents checked' });
+  });
+
+  it('the Super Admin gets no Approve selected, no Create batch and no checkboxes; still a row\'s Approve and the batch filter', async () => {
+    const calls = mockApi('ADMIN');
+    renderPage();
+    await screen.findByText('Asha Kulkarni');
+    await screen.findByRole('button', { name: /^Waiting for a batch/ });
+    expect(screen.queryByRole('button', { name: /^Approve selected/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Create batch/ })).not.toBeInTheDocument();
+    expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
+    /* One form at a time is still theirs to approve. */
+    await userEvent.click(screen.getByRole('button', { name: "Approve Asha Kulkarni's form" }));
+    await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Yes, approve' }));
+    await waitFor(() => expect(within(row('Asha Kulkarni')).getByText('Approved: waiting for a batch')).toBeInTheDocument());
+    const writes = calls.filter((c) => c.method !== 'GET');
+    expect(writes).toHaveLength(1);
+    expect(writes[0].url.endsWith(`/manage/applicants/${ID.submitted}/approve`)).toBe(true);
+    /* Even waiting for a batch, the row has no checkbox for one. */
+    expect(within(row('Asha Kulkarni')).queryAllByRole('checkbox')).toHaveLength(0);
   });
 
   it('shows no approve or batch buttons or checkboxes to a view-only account', async () => {

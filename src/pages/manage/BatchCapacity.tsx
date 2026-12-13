@@ -3,7 +3,7 @@ import { apiAll, api, ApiError } from '../../api';
 import { Modal, Notice } from '../../components/ui';
 import type { Applicant, BatchCapacity, BatchDetail } from '../../types';
 import { choseOther, toPick, type BatchPick } from './batchPicks';
-import { otherCentreText } from './batchPlan';
+import { otherCentreText, otherTechnologyText } from './batchPlan';
 
 /*
  * A batch's capacity is the size saved on it when it was made (from Settings then), never the current setting: changing the
@@ -57,7 +57,7 @@ export function CapacityBlock({ batch, canEdit, onAdded }: { batch: BatchDetail;
 /*
  * Add candidates: the students approved by the Auditor and waiting for a batch (the student list filtered to stage BATCH, as
  * Create batch picks them), of the batch's district, with every document verified. At most the batch's free places can be
- * ticked; POST /manage/batches/:id/members sends them to the Divisional Officer in this batch. The API checks it all again.
+ * ticked; POST /manage/batches/:id/members sends them for officer approval in this batch. The API checks it all again.
  */
 export function AddCandidatesDialog({
   batch,
@@ -98,6 +98,8 @@ export function AddCandidatesDialog({
   const full = n >= remaining;
   const chosen = (rows ?? []).filter((r) => picked.includes(r.id));
   const otherCentre = n ? otherCentreText(choseOther(chosen, { id: batch.centre.id, name: batch.centre.name ?? '' }), n) : '';
+  /* Who chose another technology in the form than the batch's (a warning only). */
+  const otherTechnology = otherTechnologyText(chosen, batch.technology?.name);
   const toggle = (id: string) => setPicked((prev) => (prev.includes(id) ? prev.filter((p) => p !== id) : prev.length < remaining ? [...prev, id] : prev));
 
   const submit = async () => {
@@ -112,7 +114,7 @@ export function AddCandidatesDialog({
       });
       onDone(
         res.data,
-        `${n} candidate${n === 1 ? '' : 's'} added to ${res.data.name ?? batch.name} and sent to the Divisional Officer of ${district?.name ?? 'its district'}.`,
+        `${n} candidate${n === 1 ? '' : 's'} added to ${res.data.name ?? batch.name} and sent for officer approval.`,
       );
     } catch (e) {
       setError(e instanceof ApiError ? (e.fields().ids ?? e.message) : 'Could not add the candidates');
@@ -122,11 +124,11 @@ export function AddCandidatesDialog({
 
   const places = `${remaining} free place${remaining === 1 ? '' : 's'}`;
   return (
-    <Modal wide title={`Add candidates to ${batch.name}`} onClose={() => !busy && onClose()}>
+    <Modal closeLabel="Close" wide title={`Add candidates to ${batch.name}`} onClose={() => !busy && onClose()}>
       {error ? <Notice tone="error">{error}</Notice> : null}
       <p>
         Students approved by the Auditor and waiting for a batch, of <b>{district?.name ?? 'its district'}</b>, with every document
-        verified. The batch has {places}: tick up to {remaining}. They join this batch and go to the Divisional Officer.
+        verified. The batch has {places}: tick up to {remaining}. They join this batch and go for officer approval.
       </p>
       {loadError ? <Notice tone="error">{loadError}</Notice> : null}
       {!rows && !loadError ? <p className="muted">Loading the students…</p> : null}
@@ -146,6 +148,7 @@ export function AddCandidatesDialog({
                   <th>Student</th>
                   <th>Registration</th>
                   <th>Centre</th>
+                  <th>Technology</th>
                 </tr>
               </thead>
               <tbody>
@@ -167,6 +170,7 @@ export function AddCandidatesDialog({
                       <td>{r.name}</td>
                       <td className="mono">{r.registration_id ?? '—'}</td>
                       <td>{r.centre ?? '—'}</td>
+                      <td>{r.technology ?? '—'}</td>
                     </tr>
                   );
                 })}
@@ -176,6 +180,11 @@ export function AddCandidatesDialog({
           {otherCentre ? (
             <p className="approve-why" role="status">
               {otherCentre}
+            </p>
+          ) : null}
+          {otherTechnology ? (
+            <p className="approve-why" role="status">
+              {otherTechnology}
             </p>
           ) : null}
         </>

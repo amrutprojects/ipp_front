@@ -22,6 +22,7 @@ const OPTIONS: ListFilterOptions = {
   districts: [{ id: DISTRICT, name: 'Pune' }],
   categories: [],
   technologies: [],
+  genders: [{ id: 'a1111111-1111-4111-8111-111111111111', name: 'Female' }],
   centres: [],
   stages: [
     { code: 'AUDITOR', label: 'Submitted: with the Auditor' },
@@ -112,12 +113,14 @@ describe('Export to Excel of the student list', () => {
 
     await userEvent.selectOptions(bar.getByLabelText('District'), 'Pune');
     await userEvent.selectOptions(bar.getByLabelText('Stage of application'), 'AUDITOR');
+    await userEvent.selectOptions(bar.getByLabelText('Gender'), 'Female');
     await userEvent.selectOptions(bar.getByLabelText('Sort'), 'Alphabetically (Z-A)');
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Filter by follow-up' }), 'CALLED');
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search' }), 'आशा');
     const expected = {
       district_id: DISTRICT,
       application_stage: 'AUDITOR',
+      gender_id: 'a1111111-1111-4111-8111-111111111111',
       follow_up: 'CALLED',
       search: 'आशा',
       sortBy: 'name',
@@ -205,5 +208,14 @@ describe('Export to Excel of the student list', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Export to Excel' }));
     await waitFor(() => expect(saved).toEqual([FILE]));
     expect(exports).toHaveLength(1);
+  });
+
+  it('is not shown without "Students: Export" (as the Centre Auditor on live), which the API would refuse', async () => {
+    const { exports } = mockApi({ role: ['students.view', 'students.create', 'students.edit', 'approval.approve', 'batches.export'] });
+    renderPage();
+    await filterBar();
+    expect(await screen.findByText('60 students')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Export to Excel' })).not.toBeInTheDocument();
+    expect(exports).toHaveLength(0);
   });
 });

@@ -11,7 +11,6 @@ export const ALL_PERMISSIONS: Permission[] = [
   'documents.view',
   'documents.verify',
   'approval.approve',
-  'approval.return',
   'final_approved.view',
   'followups.view',
   'followups.create',
@@ -37,6 +36,12 @@ export const ALL_PERMISSIONS: Permission[] = [
   'officer.coep',
   'officer.head_office',
 ];
+
+/*
+ * A centre's login with every permission but the officers' (not the Super Admin): the one who approves forms together
+ * (Approve selected) and makes batches (Create batch), both not offered to the Super Admin.
+ */
+export const CENTRE_ALL: Permission[] = ALL_PERMISSIONS.filter((p) => !p.startsWith('officer.'));
 
 /* What a view-only account may do: see everything (exports included), change nothing. Not an officer's screens. */
 export const VIEW_PERMISSIONS: Permission[] = ALL_PERMISSIONS.filter((p) => (p.endsWith('.view') || p.endsWith('.export')) && !p.startsWith('officer.'));

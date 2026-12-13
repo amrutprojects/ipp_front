@@ -34,6 +34,8 @@ function listQuery(f: ListFilters, followUp: FollowUpStatus, search: string) {
     district_id: f.district_id || undefined,
     caste_id: f.caste_id || undefined,
     technology_id: f.technology_id || undefined,
+    gender_id: f.gender_id || undefined,
+    disability: f.disability || undefined,
     documents: f.documents || undefined,
     centre_id: f.centre_id || undefined,
     final: f.final || undefined,
@@ -62,8 +64,13 @@ function FollowUpIcon() {
 
 /* The EDP tracking panel: every portal account and how far it got (account → step 1 → step 2 → submitted). */
 export default function ManagePage() {
+  const isSuper = useIsSuper();
   const canApprove = useCan('approval.approve');
-  const canCreateBatch = useCan('batches.create');
+  /* Approve selected and Create batch are the centre's work: not offered to the Super Admin (a row's own Approve is). */
+  const canApproveSelected = canApprove && !isSuper;
+  const canCreateBatch = useCan('batches.create') && !isSuper;
+  /* "Waiting for a batch" is a filter: for whoever may make batches, the Super Admin too. */
+  const canSeeWaiting = useCan('batches.create');
   const canDelete = useCan('students.delete');
   /* Follow-ups need their view permission (the API refuses their history and statuses without it), e.g. not a centre login. */
   const canSeeFollowUps = useCan('followups.view');
@@ -72,9 +79,12 @@ export default function ManagePage() {
   const canFollowUp = useCan('followups.create') && canSeeFollowUps;
   /* Fill a new form (at the centre): New student, and Continue form for a form not submitted yet. */
   const canFill = useCan('students.create');
+  /* Export to Excel: only for a login the API lets export the list (students.export); others would get an error. */
+  const canExport = useCan('students.export');
   /* A new student is added by their centre's login, never by the Super Admin (who may still continue a form). */
-  const canAdd = canFill && !useIsSuper();
-  const canSelect = canApprove || canCreateBatch;
+  const canAdd = canFill && !isSuper;
+  /* The rows' checkboxes serve Approve selected and Create batch only. */
+  const canSelect = canApproveSelected || canCreateBatch;
   const [trash, setTrash] = useState(false);
   const [deleting, setDeleting] = useState<Applicant | null>(null);
   const [summary, setSummary] = useState<Summary | null>(null);
@@ -111,7 +121,7 @@ export default function ManagePage() {
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState('');
   const exportBusy = useRef(false);
-  const { stage, district_id, caste_id, technology_id, documents, centre_id, final, created_from, created_to, sort } = filters;
+  const { stage, district_id, caste_id, technology_id, gender_id, disability, documents, centre_id, final, created_from, created_to, sort } = filters;
 
   /* Only the newest request's answer is shown (a quicker filter change can overtake an older request). */
   const latest = useRef(0);
@@ -132,7 +142,7 @@ export default function ManagePage() {
           query: {
             page,
             limit: LIMIT,
-            ...listQuery({ stage, district_id, caste_id, technology_id, documents, centre_id, final, created_from, created_to, sort }, followUp, text.search),
+            ...listQuery({ stage, district_id, caste_id, technology_id, gender_id, disability, documents, centre_id, final, created_from, created_to, sort }, followUp, text.search),
           },
         }),
       ]);
@@ -154,7 +164,7 @@ export default function ManagePage() {
     } finally {
       if (id === latest.current) setLoading(false);
     }
-  }, [page, stage, district_id, caste_id, technology_id, documents, centre_id, final, created_from, created_to, sort, followUp, text]);
+  }, [page, stage, district_id, caste_id, technology_id, gender_id, disability, documents, centre_id, final, created_from, created_to, sort, followUp, text]);
 
   /* Every student of the list, over all its pages, with its search, filters and order: one Excel workbook (the server checks the login). */
   const exportList = () => {
@@ -270,7 +280,7 @@ export default function ManagePage() {
               + New student
             </Link>
           ) : null}
-          {canApprove ? (
+          {canApproveSelected ? (
             <button
               className="btn sm"
               onClick={() => {
@@ -283,16 +293,18 @@ export default function ManagePage() {
               Approve selected ({selectedRows.length})
             </button>
           ) : null}
+          {canSeeWaiting ? (
+            <button
+              className="btn ghost sm"
+              aria-pressed={stage === 'BATCH'}
+              onClick={() => changeFilters({ stage: stage === 'BATCH' ? '' : 'BATCH' })}
+              title="Show the approved students who wait for a batch"
+            >
+              Waiting for a batch{summary?.approvals?.BATCH === undefined ? '' : ` (${summary.approvals.BATCH})`}
+            </button>
+          ) : null}
           {canCreateBatch ? (
             <>
-              <button
-                className="btn ghost sm"
-                aria-pressed={stage === 'BATCH'}
-                onClick={() => changeFilters({ stage: stage === 'BATCH' ? '' : 'BATCH' })}
-                title="Show the approved students who wait for a batch"
-              >
-                Waiting for a batch{summary?.approvals?.BATCH === undefined ? '' : ` (${summary.approvals.BATCH})`}
-              </button>
               <button
                 className="btn sm"
                 onClick={() => {
@@ -424,10 +436,12 @@ export default function ManagePage() {
             ))}
           </select>
           <span className="muted">{meta ? `${meta.total} student${meta.total === 1 ? '' : 's'}` : ''}</span>
-          {/* Every student of the list (all pages, as filtered, searched and sorted), for any panel login. */}
-          <button type="button" className="btn sm" disabled={exporting} aria-busy={exporting} onClick={exportList}>
-            {exporting ? 'Preparing Excel…' : 'Export to Excel'}
-          </button>
+          {/* Every student of the list (all pages, as filtered, searched and sorted), with "Students: Export". */}
+          {canExport ? (
+            <button type="button" className="btn sm" disabled={exporting} aria-busy={exporting} onClick={exportList}>
+              {exporting ? 'Preparing Excel…' : 'Export to Excel'}
+            </button>
+          ) : null}
         </div>
         {exportError ? <Notice tone="error">{exportError}</Notice> : null}
         <div className="tbl-wrap">
@@ -520,11 +534,6 @@ export default function ManagePage() {
                     </td>
                     <td>
                       <ApprovalStageCell approval={r.approval} waiting={r.stage === 'SUBMITTED'} />
-                      {(r as typeof r & { returned_at?: string | null }).returned_at ? (
-                        <div className="mt8">
-                          <span className="badge do-REJECTED">Sent back to the candidate</span>
-                        </div>
-                      ) : null}
                       {blocked(r)?.show ? <div className="hint">{blocked(r)!.reason}</div> : null}
                     </td>
                     <td className="nowrap mono">{r.registration_id ?? '—'}</td>
@@ -564,9 +573,10 @@ export default function ManagePage() {
                               setDone('');
                               setApproving({ kind: 'one', applicant: r });
                             }}
-                            aria-label={`Approve ${r.name}'s form`}
+                            aria-label={r.approval?.batch ? `Resubmit ${r.name}'s form to the officers` : `Approve ${r.name}'s form`}
                           >
-                            Approve
+                            {/* Rejected back by an officer, still in its batch: approving it resubmits it to the officers. */}
+                            {r.approval?.batch ? 'Resubmit' : 'Approve'}
                           </button>
                         ) : canApprove && r.stage === 'SUBMITTED' && !r.approval?.stage ? (
                           /* With the Auditor, but not every uploaded document is verified: Approve is there, and locked. */
@@ -575,10 +585,10 @@ export default function ManagePage() {
                               type="button"
                               className="btn sm locked"
                               disabled
-                              aria-label={`Approve ${r.name}'s form`}
+                              aria-label={r.approval?.batch ? `Resubmit ${r.name}'s form to the officers` : `Approve ${r.name}'s form`}
                               aria-describedby={`verify-first-${r.id}`}
                             >
-                              Approve
+                              {r.approval?.batch ? 'Resubmit' : 'Approve'}
                             </button>
                             <Link
                               id={`verify-first-${r.id}`}

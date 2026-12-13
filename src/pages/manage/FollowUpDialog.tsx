@@ -87,7 +87,7 @@ export default function FollowUpDialog({
   };
 
   return (
-    <Modal title={`Follow-up – ${applicant.name}`} onClose={() => !busy && onClose()}>
+    <Modal closeLabel="Close" title={`Follow-up – ${applicant.name}`} onClose={() => !busy && onClose()}>
       <p className="fu-contact">
         <span className={`badge ${applicant.stage}`}>{applicant.stage_label}</span>{' '}
         <a href={`tel:${applicant.mobile_number}`}>{applicant.mobile_number}</a> ·{' '}

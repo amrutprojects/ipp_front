@@ -3,7 +3,8 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { logoSrc, useAppHeader } from '../../../appHeader';
 import { useManage } from '../../../session';
 import type { Admin } from '../../../types';
-import { APPLICATIONS_PATH, DASHBOARD_PATH } from './utils';
+import { useApprovalSummary } from './hooks';
+import { APPLICATIONS_PATH, DASHBOARD_PATH, fmt } from './utils';
 
 /*
  * The frame of Sarthi's admin panel (sarthi_admin: layouts/AdminLayout, components/Sidebar, Topbar, SidebarBackdrop), as the
@@ -37,6 +38,7 @@ const PATHS = {
   chevR: ['m9 18 6-6-6-6'],
   menu: ['M3 6h18M3 12h18M3 18h18'],
   logout: ['M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4', 'm16 17 5-5-5-5M21 12H9'],
+  bell: ['M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9', 'M10.3 21a1.94 1.94 0 0 0 3.4 0'],
 } as const;
 
 /* Sarthi's line icons (components/ui/Icon). */
@@ -73,6 +75,43 @@ export function Crumbs({ items }: { items: Crumb[] }) {
         </span>
       ))}
     </div>
+  );
+}
+
+/* How often the top bar asks again how many forms wait for the user's decision. */
+export const TO_DECIDE_POLL_MS = 60_000;
+
+/*
+ * The top bar's "To decide": how many forms wait for the signed-in officer's decision now (the dashboard's To decide, read
+ * from GET /manage/officer/summary, nothing stored), asked again every minute while the tab is shown and after each decision.
+ * It opens the To decide list. Not shown to a read-only login (no stage to decide).
+ */
+function ToDecide() {
+  const summary = useApprovalSummary();
+  const { refetch } = summary;
+  useEffect(() => {
+    const t = setInterval(() => {
+      if (!document.hidden) refetch();
+    }, TO_DECIDE_POLL_MS);
+    return () => clearInterval(t);
+  }, [refetch]);
+  const s = summary.data;
+  if (!s || s.stages.length === 0) return null;
+  const n = s.toDecide;
+  const label =
+    n === 0
+      ? 'To decide: no form waits for your decision'
+      : `To decide: ${fmt(n)} form${n === 1 ? ' waits' : 's wait'} for your decision${s.sentBack ? ` (${fmt(s.sentBack)} sent back to you)` : ''}`;
+  return (
+    <Link to={`${APPLICATIONS_PATH}?view=TO_DECIDE`} className={'sa-tb-decide' + (n ? ' has' : '')} aria-label={label} title={label}>
+      <Icon name="bell" />
+      <span className="sa-tb-decide-txt">To decide</span>
+      {n ? (
+        <span className="sa-tb-count" aria-hidden="true">
+          {n > 999 ? '999+' : fmt(n)}
+        </span>
+      ) : null}
+    </Link>
   );
 }
 
@@ -230,6 +269,7 @@ export function SarthiFrame({
             <Icon name="menu" />
           </button>
           <div className="sa-tb-spacer" />
+          <ToDecide />
           <button type="button" className="sa-tb-user" onClick={() => setMenu(!menu)} aria-expanded={menu} aria-haspopup="dialog">
             <Avatar name={user.name} />
             <span className="sa-tb-user-meta">
