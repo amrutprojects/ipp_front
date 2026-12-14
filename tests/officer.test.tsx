@@ -562,6 +562,18 @@ describe('Read only: officer.view alone', () => {
     expect(screen.queryByText('The Auditor has corrected nothing in this form.')).not.toBeInTheDocument();
   });
 
+  it("shows the form's dates as DD/MM/YYYY and its months as MM/YYYY", async () => {
+    const fields: ApplicationDetail['fields'] = [
+      { key: 'date_of_birth', step: 1, labelEn: 'Date of Birth', labelMr: 'जन्मतारीख', type: 'DATE', text: '2002-06-01' },
+      { key: 'passing_month', step: 2, labelEn: 'Month of passing', labelMr: 'उत्तीर्ण महिना', type: 'MONTH', text: '2024-06' },
+    ];
+    mockApi({ detail: detail({ fields }) });
+    renderAt('/manage/officer/applications/app-1');
+    const value = async (label: string) => (await screen.findByText(label, { selector: 'dt' })).nextElementSibling;
+    expect(await value('Date of Birth')).toHaveTextContent(/^01\/06\/2002$/);
+    expect(await value('Month of passing')).toHaveTextContent(/^06\/2024$/);
+  });
+
   it('the Super Admin sees no approval history there either', async () => {
     const history = [event({ event: 'APPROVED', from: 'DIVISION', to: 'COEP', by: 'Prasad Pawar', role: 'Divisional Officer' }), event()];
     mockApi({ detail: detail({ history }) });

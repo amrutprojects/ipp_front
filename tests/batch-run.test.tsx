@@ -444,7 +444,8 @@ describe('start and end history', () => {
       ['Batch started', '01/12/2026', '28/02/2027', 'Program Auditor'],
       ['Batch ended', '01/12/2026', '01/03/2027', 'Program Auditor'],
     ]);
-    expect(cells[2]![3]).toMatch(/02 Mar 2027/);
+    /* Recorded on: DD/MM/YYYY and the time in Asia/Kolkata (11:30 UTC = 5:00 pm). */
+    expect(cells[2]![3]).toBe('02/03/2027, 05:00 pm');
   });
 
   it('says when the batch has not started yet', () => {
