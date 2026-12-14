@@ -2041,6 +2041,8 @@ a.btn {
     display: grid;
     grid-row: span 3;
     grid-template-rows: subgrid;
+    /* Never wider than its column, whatever the file's name. */
+    grid-template-columns: minmax(0, 1fr);
     row-gap: 6px;
   }
   .doc-list > .doc-field > .label {
@@ -2054,6 +2056,7 @@ a.btn {
   justify-content: center;
   gap: 3px;
   width: 100%;
+  min-width: 0;
   /* As high with a file (its name, size, prompt and formats) as without one. */
   min-height: 112px;
   padding: 14px 12px;
@@ -2087,11 +2090,18 @@ a.btn {
 .dropzone[aria-invalid='true'] {
   border-color: var(--red);
 }
+/*
+ * The file's name: a long one (no spaces, as file names often are) breaks anywhere and shows at most two lines, so it never
+ * widens the box or the page; the whole name is in its title.
+ */
 .dz-file {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   max-width: 100%;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   font-weight: 600;
   font-size: 13.5px;
 }
