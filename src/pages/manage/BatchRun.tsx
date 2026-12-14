@@ -1,13 +1,15 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { api, ApiError } from '../../api';
 import { Field, Modal, Notice, PasswordInput } from '../../components/ui';
 import type { Batch, BatchDetail, BatchRunEntry } from '../../types';
+import { isPlanDate, plusMonths } from './batchPlan';
 
 /*
  * Where a batch is, and starting or ending it (POST /manage/batches/:id/start and /end). A batch starts once every student in
  * it now is final approved, however many of its saved capacity that is (run.ready; run.ready_reason says why
- * not, next to the disabled Start); the Auditor confirms with Yes, then with their e-mail and password and the date and time
- * it started (or ended). Every start and end is kept (the batch's history).
+ * not, next to the disabled Start); the Auditor confirms with Yes, then with their e-mail and password and, to start it, the
+ * batch's start and end dates (days, as saved for the batch and editable: the start today or later), or, to end it, the date
+ * and time it ended. Every start and end is kept (the batch's history).
  */
 
 type Action = 'START' | 'END';
@@ -84,6 +86,37 @@ export function BatchRunCell({ batch, canEdit, onChanged }: { batch: Batch; canE
   );
 }
 
+/* Today where the program is run (Asia/Kolkata, as the API counts it), YYYY-MM-DD. */
+export const programToday = (now: Date = new Date()): string =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+
+/*
+ * The dates the Start dialog opens with: the batch's own, as saved (when it was made, or edited since), also a start date that
+ * is past (shown with its error, to be changed before it starts). One the batch does not have: today for the start, three
+ * months after the start for the end (as a new batch's end date is filled in). saved = the batch had that date.
+ */
+export function startDates(
+  b: Pick<Batch, 'start_date' | 'end_date'>,
+  today: string = programToday(),
+): { from: string; to: string; savedFrom: boolean; savedTo: boolean } {
+  const savedFrom = !!b.start_date && isPlanDate(b.start_date);
+  const savedTo = !!b.end_date && isPlanDate(b.end_date);
+  const from = savedFrom ? b.start_date! : today;
+  return { from, to: savedTo ? b.end_date! : plusMonths(from, 3), savedFrom, savedTo };
+}
+
+/* What is wrong with the From and To dates of a start ({} = fine). */
+export function startDateIssues(from: string, to: string, today: string = programToday()): Record<string, string> {
+  const e: Record<string, string> = {};
+  if (!from) e.start_date = 'Start date is required';
+  else if (!isPlanDate(from)) e.start_date = 'Enter a valid start date';
+  else if (from < today) e.start_date = 'The start date cannot be before today: choose today or a later date.';
+  if (!to) e.end_date = 'End date is required';
+  else if (!isPlanDate(to)) e.end_date = 'Enter a valid end date';
+  else if (isPlanDate(from) && to <= from) e.end_date = 'End date must be after the start date';
+  return e;
+}
+
 /* The browser's date and time now, as a datetime-local input takes it (YYYY-MM-DDTHH:mm). */
 function localNow(): string {
   const d = new Date();
@@ -93,7 +126,8 @@ function localNow(): string {
 
 /*
  * Step 1: "Are you sure?" with the students of the batch and where each one is; No closes, Yes goes on. Step 2: the
- * signed-in user's e-mail and password and the date and time; a wrong password or date is shown at its field.
+ * signed-in user's e-mail and password and, to start, the batch's start and end dates (no time), to end, the date and time; a wrong
+ * password or date is shown at its field.
  */
 export function BatchRunDialog({
   batch,
@@ -113,11 +147,36 @@ export function BatchRunDialog({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [at, setAt] = useState(localNow);
+  /*
+   * The start: the batch's dates as saved, editable. An end date the batch did not have follows the start date (three
+   * months on) until it is typed; a saved one stays as it is.
+   */
+  const [today] = useState(programToday);
+  const [opened] = useState(() => startDates(batch, today));
+  const [dates, setDates] = useState({ from: opened.from, to: opened.to });
+  const filledTo = useRef(opened.savedTo ? '' : opened.to);
+  /* A date changed: what the API said of the dates no longer holds. */
+  const changeDates = (next: { from: string; to: string }) => {
+    setDates(next);
+    setErrors((e) => {
+      const rest = { ...e };
+      delete rest.start_date;
+      delete rest.end_date;
+      return rest;
+    });
+  };
+  const setFrom = (from: string) => {
+    if (!isPlanDate(from) || (dates.to && dates.to !== filledTo.current)) return changeDates({ ...dates, from });
+    filledTo.current = plusMonths(from, 3);
+    changeDates({ from, to: filledTo.current });
+  };
   /* The e-mail is typed by the user: read-only (so no browser fills it) until they click or tab into it. */
   const [emailArmed, setEmailArmed] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  /* Told as soon as the dialog shows them (a saved start date that is past), and again on Start. */
+  const dateIssues = action === 'START' ? startDateIssues(dates.from, dates.to, today) : {};
 
   useEffect(() => {
     let live = true;
@@ -133,7 +192,8 @@ export function BatchRunDialog({
     const missing: Record<string, string> = {};
     if (!email.trim()) missing.email = 'Email is required';
     if (!password) missing.password = 'Password is required';
-    if (!at || Number.isNaN(Date.parse(at))) missing.at = 'Enter a valid date and time';
+    if (action === 'START') Object.assign(missing, startDateIssues(dates.from, dates.to, today));
+    else if (!at || Number.isNaN(Date.parse(at))) missing.at = 'Enter a valid date and time';
     setErrors(missing);
     if (Object.keys(missing).length) return;
     setBusy(true);
@@ -142,7 +202,10 @@ export function BatchRunDialog({
       const res = await api<BatchDetail>(`/manage/batches/${encodeURIComponent(batch.id)}/${verb}`, {
         method: 'POST',
         realm: 'manage',
-        body: { email: email.trim(), password, at: new Date(at).toISOString() },
+        body:
+          action === 'START'
+            ? { email: email.trim(), password, start_date: dates.from, end_date: dates.to }
+            : { email: email.trim(), password, at: new Date(at).toISOString() },
       });
       onDone(res.data);
     } catch (e) {
@@ -210,8 +273,9 @@ export function BatchRunDialog({
       ) : (
         <>
           <p>
-            To {verb} the batch, confirm your login details: the e-mail and password you are signed in with, and the date and time the batch{' '}
-            {action === 'START' ? 'starts' : 'ended'}.
+            {action === 'START'
+              ? "To start the batch, confirm your login details: the e-mail and password you are signed in with, and the batch's start and end dates (as set for the batch; you can change them)."
+              : 'To end the batch, confirm your login details: the e-mail and password you are signed in with, and the date and time the batch ended.'}
           </p>
           {error ? <Notice tone="error">{error}</Notice> : null}
           <Field id="run-email" label="Email" error={errors.email}>
@@ -244,17 +308,60 @@ export function BatchRunDialog({
               onChange={(v) => setPassword(v)}
             />
           </Field>
-          <Field id="run-at" label={action === 'START' ? 'Start date and time' : 'End date and time'} error={errors.at}>
-            <input
-              id="run-at"
-              className="inp"
-              type="datetime-local"
-              value={at}
-              disabled={busy}
-              aria-invalid={errors.at ? true : undefined}
-              onChange={(e) => setAt(e.target.value)}
-            />
-          </Field>
+          {action === 'START' ? (
+            <>
+              <Field
+                id="run-start"
+                label="Start date"
+                hint={opened.savedFrom ? 'As set for this batch; you can change it. Today or a later date.' : 'Not set for this batch: today is filled in.'}
+                error={errors.start_date || dateIssues.start_date}
+              >
+                <input
+                  id="run-start"
+                  className="inp"
+                  type="date"
+                  min={today}
+                  value={dates.from}
+                  disabled={busy}
+                  aria-invalid={errors.start_date || dateIssues.start_date ? true : undefined}
+                  onChange={(e) => setFrom(e.target.value)}
+                />
+              </Field>
+              <Field
+                id="run-end"
+                label="End date"
+                hint={
+                  opened.savedTo
+                    ? 'As set for this batch; you can change it. After the start date.'
+                    : 'Not set for this batch: three months after the start date is filled in.'
+                }
+                error={errors.end_date || dateIssues.end_date}
+              >
+                <input
+                  id="run-end"
+                  className="inp"
+                  type="date"
+                  min={isPlanDate(dates.from) ? dates.from : today}
+                  value={dates.to}
+                  disabled={busy}
+                  aria-invalid={errors.end_date || dateIssues.end_date ? true : undefined}
+                  onChange={(e) => changeDates({ ...dates, to: e.target.value })}
+                />
+              </Field>
+            </>
+          ) : (
+            <Field id="run-at" label="End date and time" error={errors.at}>
+              <input
+                id="run-at"
+                className="inp"
+                type="datetime-local"
+                value={at}
+                disabled={busy}
+                aria-invalid={errors.at ? true : undefined}
+                onChange={(e) => setAt(e.target.value)}
+              />
+            </Field>
+          )}
           <div className="actions">
             <button className="btn ghost" onClick={() => setStep(1)} disabled={busy}>
               Back

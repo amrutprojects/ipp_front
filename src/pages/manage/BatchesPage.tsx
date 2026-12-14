@@ -1,8 +1,16 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { api, type PageMeta } from '../../api';
 import { Notice } from '../../components/ui';
-import type { Batch, BatchPlace } from '../../types';
+import type { Batch, BatchPlace, ListFilterOptions } from '../../types';
+import BatchFiltersBar, {
+  anyBatchFilter,
+  batchFiltersFromAddress,
+  batchFiltersToAddress,
+  batchListQuery,
+  batchRangeIssue,
+  type BatchFilters,
+} from './BatchFilters';
 import { CapacityBadge } from './BatchCapacity';
 import { deliveryLabel } from './batchPlan';
 import { BatchRunCell } from './BatchRun';
@@ -30,7 +38,8 @@ export const batchPlaces = (b: Batch) =>
 /*
  * Batches (/manage/batches): groups of students of one district, at a Center Master centre, that go through the approval
  * stages together. A batch is created from the Applicants list (select students waiting for a batch → Create batch) and is
- * viewed, or its name, centre, dates, delivery mode and technology changed, here.
+ * viewed, or its name, centre, dates, delivery mode and technology changed, here. The list is searched and filtered
+ * (BatchFilters.tsx); the filters are kept in the address.
  */
 export default function BatchesPage() {
   const canEdit = useCan('batches.run');
@@ -39,21 +48,53 @@ export default function BatchesPage() {
   const { setting: removals } = useRemovalsSetting();
   /* What the batch page says after it dissolved a batch. */
   const notice = (useLocation().state as { notice?: string } | null)?.notice ?? '';
+  const canSeeFinal = useCan('final_approved.view');
+  const [params, setParams] = useSearchParams();
+  const filters = useMemo(() => batchFiltersFromAddress(params), [params]);
+  /* The page is of these filters: other filters start again at page 1. */
+  const filterKey = batchFiltersToAddress(filters).toString();
+  const [paging, setPaging] = useState({ key: filterKey, page: 1 });
+  const page = paging.key === filterKey ? paging.page : 1;
+  const setPage = (n: number) => setPaging({ key: filterKey, page: n });
   const [rows, setRows] = useState<Batch[]>([]);
   const [meta, setMeta] = useState<(PageMeta & { size?: number }) | null>(null);
-  const [search, setSearch] = useState('');
-  const [query, setQuery] = useState('');
-  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState(filters.search);
+  const [options, setOptions] = useState<ListFilterOptions | null>(null);
+  const [optionsFailed, setOptionsFailed] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  const rangeIssue = batchRangeIssue(filters);
+
+  /* The address as last set: two changes in a row (before the page shows the first) keep both. */
+  const address = useRef(params);
+  useEffect(() => {
+    address.current = params;
+  }, [params]);
+  const change = useCallback(
+    (patch: Partial<BatchFilters>) => {
+      address.current = batchFiltersToAddress({ ...batchFiltersFromAddress(address.current), ...patch });
+      setParams(address.current, { replace: true });
+    },
+    [setParams],
+  );
+  const clear = () => {
+    setSearch('');
+    address.current = new URLSearchParams();
+    setParams(address.current, { replace: true });
+  };
 
   const latest = useRef(0);
   const load = useCallback(async () => {
     const id = ++latest.current;
+    /* A wrong date range is told at the filters (the API would refuse it). */
+    if (rangeIssue) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError('');
     try {
-      const res = await api<Batch[]>('/manage/batches', { realm: 'manage', query: { page, limit: LIMIT, search: query || undefined } });
+      const res = await api<Batch[]>('/manage/batches', { realm: 'manage', query: { page, limit: LIMIT, ...batchListQuery(filters) } });
       if (id !== latest.current) return;
       setRows(res.data);
       setMeta((res.meta as PageMeta & { size?: number }) ?? null);
@@ -62,17 +103,32 @@ export default function BatchesPage() {
     } finally {
       if (id === latest.current) setLoading(false);
     }
-  }, [page, query]);
+  }, [page, filters, rangeIssue]);
   useEffect(() => {
     void load();
   }, [load]);
+  const loadOptions = useCallback(async () => {
+    try {
+      setOptions((await api<ListFilterOptions>('/manage/filters', { realm: 'manage' })).data);
+      setOptionsFailed(false);
+    } catch {
+      setOptionsFailed(true);
+    }
+  }, []);
+  useEffect(() => {
+    void loadOptions();
+  }, [loadOptions]);
+  /* What is typed goes into the address after a pause; an address changed otherwise (a link, Clear) shows its own. */
   useEffect(() => {
     const t = setTimeout(() => {
-      setQuery(search.trim());
-      setPage(1);
+      if (search.trim() !== filters.search) change({ search: search.trim() });
     }, 400);
     return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only on typing
   }, [search]);
+  useEffect(() => {
+    setSearch((s) => (s.trim() === filters.search ? s : filters.search));
+  }, [filters.search]);
 
   return (
     <ManageShell wide>
@@ -84,7 +140,14 @@ export default function BatchesPage() {
             Removed students and dissolved batches
           </Link>
         ) : null}
-        <button className="btn ghost sm" onClick={() => void load()} disabled={loading}>
+        <button
+          className="btn ghost sm"
+          onClick={() => {
+            void load();
+            if (optionsFailed) void loadOptions();
+          }}
+          disabled={loading}
+        >
           {loading ? 'Refreshing…' : 'Refresh'}
         </button>
       </div>
@@ -99,13 +162,21 @@ export default function BatchesPage() {
         <input
           className="inp"
           type="search"
-          placeholder="Search batch or centre"
+          placeholder="Search batch, centre or district"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           aria-label="Search batches"
         />
-        <span className="muted">{meta ? `${meta.total} batch${meta.total === 1 ? '' : 'es'}` : ''}</span>
+        <span className="muted">{meta && !rangeIssue ? `${meta.total} batch${meta.total === 1 ? '' : 'es'}` : ''}</span>
       </div>
+      <BatchFiltersBar
+        value={filters}
+        options={options}
+        failed={optionsFailed}
+        canSeeFinal={canSeeFinal}
+        onChange={change}
+        onClear={clear}
+      />
       <div className="tbl-wrap">
         <table className="tbl">
           <thead>
@@ -129,7 +200,7 @@ export default function BatchesPage() {
             {rows.length === 0 ? (
               <tr>
                 <td colSpan={13} className="center muted" style={{ padding: 28 }}>
-                  {loading ? 'Loading…' : query ? 'No batches match.' : 'No batches yet.'}
+                  {loading ? 'Loading…' : anyBatchFilter(filters) ? 'No batches match.' : 'No batches yet.'}
                 </td>
               </tr>
             ) : (
