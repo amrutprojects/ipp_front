@@ -102,6 +102,21 @@ describe('The notification bell', () => {
     expect(screen.getByRole('button', { name: 'Notifications, 1 unread' })).toBeInTheDocument();
   });
 
+  it('lists the officers\' approvals and rejections as the API words them, each opening its batch', async () => {
+    mockApi(['batches.view', 'final_approved.view'], [
+      note({ id: 'n1', kind: 'OFFICER_REJECTED', title: 'Rejected by COEP — IPP-B-0001', body: '2 forms of batch Pune 1 were rejected by COEP.' }),
+      note({ id: 'n2', kind: 'OFFICER_APPROVED', title: 'Approved by Divisional Officer — IPP-B-0002', body: '30 forms of batch Pune 2 were approved by Divisional Officer.', batch: { id: 'b2', code: 'IPP-B-0002', name: 'Pune 2' } }),
+      note({ id: 'n3', read: true }),
+    ]);
+    renderHeader();
+    await userEvent.click(await screen.findByRole('button', { name: 'Notifications, 2 unread' }));
+    const panel = screen.getByRole('region', { name: 'Notifications' });
+    expect(within(panel).getByRole('button', { name: /Rejected by COEP — IPP-B-0001/ })).toHaveTextContent('2 forms of batch Pune 1 were rejected by COEP.');
+    expect(within(panel).getByRole('button', { name: /Batch final approved/ })).toBeInTheDocument();
+    await userEvent.click(within(panel).getByRole('button', { name: /Approved by Divisional Officer — IPP-B-0002/ }));
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/manage/batches/b2'));
+  });
+
   it('"Mark all read" marks every one read', async () => {
     const calls = mockApi(['batches.view', 'final_approved.view'], [note(), note({ id: 'n2' })]);
     renderHeader();

@@ -474,7 +474,7 @@ describe('Tracking panel approval stages', () => {
     expect(calls.find((c) => c.url.endsWith('/manage/applicants/approve-selected'))?.body).toEqual({ ids: [ID.submitted, ID.returned], reason: 'Documents checked' });
   });
 
-  it('the Super Admin gets no Approve selected, no Create batch and no checkboxes; still a row\'s Approve and the batch filter', async () => {
+  it('the Super Admin approves nothing: no Approve selected, no Create batch, no checkboxes and no row Approve; still the batch filter', async () => {
     const calls = mockApi('ADMIN');
     renderPage();
     await screen.findByText('Asha Kulkarni');
@@ -482,15 +482,10 @@ describe('Tracking panel approval stages', () => {
     expect(screen.queryByRole('button', { name: /^Approve selected/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Create batch/ })).not.toBeInTheDocument();
     expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
-    /* One form at a time is still theirs to approve. */
-    await userEvent.click(screen.getByRole('button', { name: "Approve Asha Kulkarni's form" }));
-    await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Yes, approve' }));
-    await waitFor(() => expect(within(row('Asha Kulkarni')).getByText('Approved: waiting for a batch')).toBeInTheDocument());
-    const writes = calls.filter((c) => c.method !== 'GET');
-    expect(writes).toHaveLength(1);
-    expect(writes[0].url.endsWith(`/manage/applicants/${ID.submitted}/approve`)).toBe(true);
-    /* Even waiting for a batch, the row has no checkbox for one. */
-    expect(within(row('Asha Kulkarni')).queryAllByRole('checkbox')).toHaveLength(0);
+    /* The Super Admin oversees the forms: not even one form at a time is theirs to approve. */
+    expect(screen.queryByRole('button', { name: /^(Approve|Resubmit) .*form$/ })).not.toBeInTheDocument();
+    expect(screen.queryByText('First verify all documents, then approve')).not.toBeInTheDocument();
+    expect(calls.filter((c) => c.method !== 'GET')).toEqual([]);
   });
 
   it('shows no approve or batch buttons or checkboxes to a view-only account', async () => {
