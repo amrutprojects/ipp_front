@@ -271,6 +271,8 @@ describe('the records of removals', () => {
     expect(row).toHaveTextContent('Removed from batch');
     expect(row).toHaveTextContent('Documents to be corrected');
     expect(row).toHaveTextContent('Centre Auditor');
+    /* When: DD/MM/YYYY and the time where the program is run (10:00 UTC = 3:30 pm in Asia/Kolkata). */
+    expect(row).toHaveTextContent('14/12/2026, 03:30 pm');
     view.unmount();
     vi.restoreAllMocks();
 

@@ -1,14 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, ApiError, datedName, downloadFile, type PageMeta } from '../../api';
-import { Notice } from '../../components/ui';
+import { fmtDate, Notice } from '../../components/ui';
 import type { BatchRemoval } from '../../types';
 import { useExports } from './ExportButtons';
 import { ManageShell } from './ManageLayout';
 
 const LIMIT = 25;
-const when = (iso: string) =>
-  new Date(iso).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
 /*
  * The records of Remove from batch and Dissolve batch (/manage/batches/removals; GET /manage/batch-removals): one row per
@@ -129,7 +127,7 @@ export default function BatchRemovalsPage() {
                   rows.map((r, i) => (
                     <tr key={r.id}>
                       <td>{(page - 1) * LIMIT + i + 1}</td>
-                      <td className="nowrap">{when(r.at)}</td>
+                      <td className="nowrap">{fmtDate(r.at)}</td>
                       <td>
                         {r.batch.dissolved ? (
                           <b>{r.batch.name}</b>
