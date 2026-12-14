@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import ManagePage from '../src/pages/manage/ManagePage';
+import { filtersFromAddress, NO_FILTERS } from '../src/pages/manage/StudentFilters';
 import { SessionProvider } from '../src/session';
 import type { ListFilterOptions, Summary } from '../src/types';
 import { access } from './admins';
@@ -386,5 +387,55 @@ describe('Tracking panel filters', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Refresh' }));
     await filterBar();
     expect(screen.queryByText(/Could not load the filter choices/)).not.toBeInTheDocument();
+  });
+});
+
+describe('Educational Status (from the Centre Auditor’s Dashboard)', () => {
+  it('is taken from the address: Third Year, Final Year or Completed only', () => {
+    const from = (q: string) => filtersFromAddress(new URLSearchParams(q)).educational_status;
+    expect(NO_FILTERS.educational_status).toBe('');
+    expect(from('educational_status=Final%20Year')).toBe('Final Year');
+    expect(from('educational_status=Third+Year')).toBe('Third Year');
+    expect(from('educational_status=Completed')).toBe('Completed');
+    expect(from('')).toBe('');
+    for (const wrong of ['final%20year', 'Second%20Year', 'FINAL_YEAR', '%20Completed']) expect(from(`educational_status=${wrong}`)).toBe('');
+    expect(filtersFromAddress(new URLSearchParams('application_stage=BATCH&educational_status=Final%20Year'))).toEqual({
+      ...NO_FILTERS,
+      stage: 'BATCH',
+      educational_status: 'Final Year',
+    });
+  });
+
+  it('filters the list, shows as a label in the filters (no dropdown of its own), and its × removes it', async () => {
+    const lists = mockApi();
+    renderPage('/manage?application_stage=BATCH&educational_status=Final%20Year');
+    const bar = await filterBar();
+    await waitFor(() => expect(sent(lists)).toEqual({ application_stage: 'BATCH', educational_status: 'Final Year' }));
+    expect(bar.getByText('Educational Status: Final Year')).toBeVisible();
+    expect(screen.queryByRole('combobox', { name: /educational/i })).not.toBeInTheDocument();
+    await userEvent.click(bar.getByRole('button', { name: 'Remove the Educational Status filter' }));
+    await waitFor(() => expect(sent(lists)).toEqual({ application_stage: 'BATCH' }));
+    expect(bar.queryByText(/Educational Status/)).not.toBeInTheDocument();
+    expect(bar.queryByRole('button', { name: 'Remove the Educational Status filter' })).not.toBeInTheDocument();
+  });
+
+  it('is cleared by Clear filters too', async () => {
+    const lists = mockApi();
+    renderPage('/manage?educational_status=Completed');
+    const bar = await filterBar();
+    await waitFor(() => expect(sent(lists)).toEqual({ educational_status: 'Completed' }));
+    expect(bar.getByText('Educational Status: Completed')).toBeInTheDocument();
+    await userEvent.click(bar.getByRole('button', { name: 'Clear filters' }));
+    await waitFor(() => expect(sent(lists)).toEqual({}));
+    expect(bar.queryByText(/Educational Status/)).not.toBeInTheDocument();
+  });
+
+  it('an unknown value in the address shows no label and does not filter', async () => {
+    const lists = mockApi();
+    renderPage('/manage?educational_status=Diploma');
+    const bar = await filterBar();
+    await waitFor(() => expect(lists.length).toBeGreaterThan(0));
+    expect(sent(lists)).toEqual({});
+    expect(bar.queryByText(/Educational Status/)).not.toBeInTheDocument();
   });
 });

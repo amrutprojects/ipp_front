@@ -1,10 +1,10 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import DashboardPage from '../src/pages/manage/DashboardPage';
 import { filtersFromAddress, NO_FILTERS } from '../src/pages/manage/StudentFilters';
 import { SessionProvider } from '../src/session';
-import { access } from './admins';
+import { access, type TestRole } from './admins';
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -208,5 +208,238 @@ describe('Student tracking opened from a link', () => {
     expect(from('sort=NAME_ASC').sort).toBe('NAME_ASC');
     expect(from('sort=OLDEST').sort).toBe('OLDEST');
     expect(from('sort=name')).toEqual(NO_FILTERS);
+  });
+});
+
+/* ---------- The Centre Auditor's cards and educational status; the dashboard's exports ---------- */
+
+/* The Centre Auditor (approves forms, not the Super Admin), the Documentation Team (verifies documents, approves nothing). */
+const CENTRE_AUDITOR: TestRole = ['dashboard.view', 'students.view', 'students.export', 'documents.verify', 'approval.approve', 'batches.create'];
+const DOCUMENTATION_TEAM: TestRole = ['dashboard.view', 'students.view', 'documents.view', 'documents.verify'];
+/* 12 forms with the Auditor, 9 approved ones waiting for a batch. */
+const WORK = { ...SUMMARY, approvals: { ...SUMMARY.approvals, AWAITING: 12, BATCH: 9 } };
+
+interface Call {
+  path: string;
+  query: Record<string, string>;
+}
+/* The dashboard's answers for a login; every request is recorded (path and query). Exports answer a file without a name, or `exportAnswer`. */
+function mockAs(role: TestRole, exportAnswer?: () => Response) {
+  const calls: Call[] = [];
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    const url = new URL(String(input), 'http://x');
+    const path = url.pathname.replace(/^.*\/edp/, '');
+    calls.push({ path, query: Object.fromEntries(url.searchParams) });
+    if (path === '/manage/me') return json(200, { data: { id: 'm1', name: 'Centre User', email: 'centre@example.com', ...access(role) } });
+    if (path === '/manage/dashboard') return json(200, { data: FIGURES });
+    if (path === '/manage/summary') return json(200, { data: WORK });
+    if (path === '/manage/filters') return json(200, { data: OPTIONS });
+    if (/\/export\.(xlsx|pdf)$/.test(path)) return exportAnswer?.() ?? new Response(new Blob(['file']), { status: 200 });
+    return json(404, { message: 'not mocked' });
+  });
+  return calls;
+}
+const callsTo = (calls: Call[], path: string) => calls.filter((c) => c.path === path);
+const last = (calls: Call[], path: string) => callsTo(calls, path).slice(-1)[0];
+
+/* The page's own address (the dashboard's), beside it; another page's when a link is followed. */
+function Here() {
+  const l = useLocation();
+  return <output data-testid="here">{l.pathname + l.search}</output>;
+}
+const renderAt = (path: string) =>
+  render(
+    <SessionProvider>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/manage/dashboard" element={<DashboardPage />} />
+          <Route path="*" element={<Where />} />
+        </Routes>
+        <Here />
+      </MemoryRouter>
+    </SessionProvider>,
+  );
+const here = () => screen.getByTestId('here').textContent;
+/* Every link of the dashboard's figures: the two cards, the stage tiles and each card's rows. */
+const figureLinks = () => [
+  ...within(screen.getByRole('navigation', { name: 'Your work' })).getAllByRole('link'),
+  ...within(screen.getByRole('navigation', { name: 'Students by stage' })).getAllByRole('link'),
+  ...['District', 'Category', 'Technology', 'Centre', 'Stage of application', 'Documents', 'Final verification'].flatMap((card) =>
+    within(screen.getByRole('region', { name: card })).getAllByRole('link'),
+  ),
+];
+
+describe('The Centre Auditor’s two cards', () => {
+  it('shows "Submitted: with the Auditor" and "Approved: waiting for a batch" on top, each opening Student tracking on that stage', async () => {
+    mockAs(CENTRE_AUDITOR);
+    renderAt('/manage/dashboard');
+    const cards = await screen.findByRole('navigation', { name: 'Your work' });
+    const links = within(cards).getAllByRole('link');
+    expect(links.map((l) => l.textContent)).toEqual(['12Submitted: with the Auditor', '9Approved: waiting for a batch']);
+    expect(links.map((l) => l.getAttribute('href'))).toEqual(['/manage?application_stage=AUDITOR', '/manage?application_stage=BATCH']);
+    /* Above the stage tiles. */
+    expect(cards.compareDocumentPosition(screen.getByRole('navigation', { name: 'Students by stage' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    /* The breakdown of every stage is still there, as it was. */
+    expect(rowsOf('Stage of application')).toEqual([
+      'Submitted: with the Auditor12',
+      'Sent back to the candidate1',
+      'Approved: waiting for a batch9',
+      'Final approved3',
+    ]);
+    await userEvent.click(within(cards).getByRole('link', { name: /Approved: waiting for a batch/ }));
+    expect(screen.getByTestId('where')).toHaveTextContent('/manage?application_stage=BATCH');
+  });
+
+  it.each([
+    ['the Documentation Team (no approval.approve)', DOCUMENTATION_TEAM],
+    ['the Super Admin', 'ADMIN' as TestRole],
+  ])('are not shown to %s, nor is the educational status', async (_who, role) => {
+    mockAs(role);
+    renderAt('/manage/dashboard?educational_status=Final%20Year');
+    await screen.findByRole('region', { name: 'District' });
+    expect(screen.queryByRole('navigation', { name: 'Your work' })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Select Educational Status')).not.toBeInTheDocument();
+    expect(screen.queryByText('Submitted: with the Auditor', { selector: '.stat span' })).not.toBeInTheDocument();
+  });
+
+  it('a status in the address does not narrow the figures of anyone else', async () => {
+    const calls = mockAs(DOCUMENTATION_TEAM);
+    renderAt('/manage/dashboard?educational_status=Final%20Year');
+    await screen.findByRole('region', { name: 'District' });
+    expect(calls.filter((c) => 'educational_status' in c.query)).toEqual([]);
+    expect(within(screen.getByRole('navigation', { name: 'Students by stage' })).getByRole('link', { name: /All students/ })).toHaveAttribute('href', '/manage');
+  });
+});
+
+describe('Select Educational Status (Centre Auditor)', () => {
+  it('offers All, Third Year, Final Year and Completed', async () => {
+    mockAs(CENTRE_AUDITOR);
+    renderAt('/manage/dashboard');
+    const select = await screen.findByLabelText('Select Educational Status');
+    expect([...(select as HTMLSelectElement).options].map((o) => [o.value, o.text])).toEqual([
+      ['', 'All'],
+      ['Third Year', 'Third Year'],
+      ['Final Year', 'Final Year'],
+      ['Completed', 'Completed'],
+    ]);
+    expect(select).toHaveValue('');
+  });
+
+  it('narrows every figure to that status, keeps it in the address, and every link opens Student tracking with it', async () => {
+    const calls = mockAs(CENTRE_AUDITOR);
+    renderAt('/manage/dashboard');
+    await screen.findByRole('navigation', { name: 'Your work' });
+    expect(figureLinks().every((l) => !l.getAttribute('href')!.includes('educational_status'))).toBe(true);
+
+    await userEvent.selectOptions(screen.getByLabelText('Select Educational Status'), 'Final Year');
+    await waitFor(() => expect(last(calls, '/manage/dashboard')?.query).toEqual({ educational_status: 'Final Year' }));
+    expect(last(calls, '/manage/summary')?.query).toEqual({ educational_status: 'Final Year' });
+    /* The choices of the filters are not narrowed. */
+    expect(callsTo(calls, '/manage/filters').every((c) => !('educational_status' in c.query))).toBe(true);
+    expect(here()).toBe('/manage/dashboard?educational_status=Final%20Year');
+    expect(screen.getByLabelText('Select Educational Status')).toHaveValue('Final Year');
+
+    const links = figureLinks();
+    expect(links.length).toBeGreaterThan(10);
+    for (const l of links) expect(l.getAttribute('href')).toMatch(/^\/manage\?(.+&)?educational_status=Final%20Year$/);
+    const stages = screen.getByRole('navigation', { name: 'Students by stage' });
+    expect(within(stages).getByRole('link', { name: /All students/ })).toHaveAttribute('href', '/manage?educational_status=Final%20Year');
+    await userEvent.click(within(screen.getByRole('navigation', { name: 'Your work' })).getByRole('link', { name: /waiting for a batch/ }));
+    expect(screen.getByTestId('where')).toHaveTextContent('/manage?application_stage=BATCH&educational_status=Final%20Year');
+  });
+
+  it('back to All: the figures of every student, and nothing in the address or the links', async () => {
+    const calls = mockAs(CENTRE_AUDITOR);
+    renderAt('/manage/dashboard?educational_status=Completed');
+    const select = await screen.findByLabelText('Select Educational Status');
+    expect(select).toHaveValue('Completed');
+    await waitFor(() => expect(last(calls, '/manage/summary')?.query).toEqual({ educational_status: 'Completed' }));
+    await screen.findByRole('navigation', { name: 'Your work' });
+    await userEvent.selectOptions(select, '');
+    await waitFor(() => expect(last(calls, '/manage/dashboard')?.query).toEqual({}));
+    expect(last(calls, '/manage/summary')?.query).toEqual({});
+    expect(here()).toBe('/manage/dashboard');
+    expect(figureLinks().every((l) => !l.getAttribute('href')!.includes('educational_status'))).toBe(true);
+  });
+
+  it('opens with the status of the address (a refresh keeps it); an unknown one is All', async () => {
+    let calls = mockAs(CENTRE_AUDITOR);
+    const { unmount } = renderAt('/manage/dashboard?educational_status=Third%20Year');
+    expect(await screen.findByLabelText('Select Educational Status')).toHaveValue('Third Year');
+    await waitFor(() => expect(last(calls, '/manage/dashboard')?.query).toEqual({ educational_status: 'Third Year' }));
+    unmount();
+    vi.restoreAllMocks();
+
+    calls = mockAs(CENTRE_AUDITOR);
+    renderAt('/manage/dashboard?educational_status=Second%20Year');
+    expect(await screen.findByLabelText('Select Educational Status')).toHaveValue('');
+    await screen.findByRole('navigation', { name: 'Your work' });
+    expect(calls.filter((c) => 'educational_status' in c.query)).toEqual([]);
+  });
+});
+
+describe('Dashboard exports', () => {
+  function saving() {
+    URL.createObjectURL = vi.fn(() => 'blob:file');
+    URL.revokeObjectURL = vi.fn();
+    const saved: string[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      saved.push(this.download);
+    });
+    return saved;
+  }
+  const d = new Date();
+  const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const exportButtons = (row: HTMLElement) =>
+    within(row)
+      .getAllByRole('button')
+      .map((b) => b.textContent);
+
+  it.each([
+    ['the Super Admin', 'ADMIN' as TestRole],
+    ['the Documentation Team', DOCUMENTATION_TEAM],
+  ])('%s gets Excel and PDF (list) of the figures, beside the title', async (_who, role) => {
+    const calls = mockAs(role);
+    const saved = saving();
+    renderAt('/manage/dashboard');
+    await screen.findByRole('region', { name: 'District' });
+    const row = screen.getByRole('heading', { name: 'Dashboard' }).parentElement!;
+    expect(exportButtons(row)).toEqual(['Export to Excel', 'Export PDF (list)']);
+    await userEvent.click(within(row).getByRole('button', { name: 'Export to Excel' }));
+    await waitFor(() => expect(saved).toHaveLength(1));
+    await userEvent.click(within(row).getByRole('button', { name: 'Export PDF (list)' }));
+    await waitFor(() => expect(saved).toHaveLength(2));
+    expect(saved).toEqual([`IPP_Dashboard_${today}.xlsx`, `IPP_Dashboard_${today}.pdf`]);
+    expect(calls.filter((c) => /export/.test(c.path))).toEqual([
+      { path: '/manage/dashboard/export.xlsx', query: {} },
+      { path: '/manage/dashboard/export.pdf', query: { layout: 'list' } },
+    ]);
+  });
+
+  it('of the Centre Auditor carry the chosen educational status', async () => {
+    const calls = mockAs(CENTRE_AUDITOR);
+    const saved = saving();
+    renderAt('/manage/dashboard?educational_status=Final%20Year');
+    await screen.findByRole('navigation', { name: 'Your work' });
+    const row = screen.getByRole('heading', { name: 'Dashboard' }).parentElement!;
+    await userEvent.click(within(row).getByRole('button', { name: 'Export to Excel' }));
+    await waitFor(() => expect(saved).toHaveLength(1));
+    await userEvent.click(within(row).getByRole('button', { name: 'Export PDF (list)' }));
+    await waitFor(() => expect(saved).toHaveLength(2));
+    expect(calls.filter((c) => /export/.test(c.path))).toEqual([
+      { path: '/manage/dashboard/export.xlsx', query: { educational_status: 'Final Year' } },
+      { path: '/manage/dashboard/export.pdf', query: { educational_status: 'Final Year', layout: 'list' } },
+    ]);
+  });
+
+  it('says why an export failed', async () => {
+    mockAs(DOCUMENTATION_TEAM, () => json(409, { message: 'Nothing to export yet.' }));
+    const saved = saving();
+    renderAt('/manage/dashboard');
+    await screen.findByRole('region', { name: 'District' });
+    await userEvent.click(screen.getByRole('button', { name: 'Export PDF (list)' }));
+    expect(await screen.findByText('Nothing to export yet.')).toBeInTheDocument();
+    expect(saved).toEqual([]);
+    expect(screen.getByRole('button', { name: 'Export PDF (list)' })).toBeEnabled();
   });
 });

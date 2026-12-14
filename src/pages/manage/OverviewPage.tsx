@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api } from '../../api';
+import { api, datedName, downloadFile } from '../../api';
 import { Notice } from '../../components/ui';
 import type { Overview } from '../../types';
+import { useExports } from './ExportButtons';
 import { ManageShell } from './ManageLayout';
 
 function Tile({ label, value, sub, to }: { label: string; value: number; sub?: string; to?: string }) {
@@ -26,7 +27,10 @@ function Tile({ label, value, sub, to }: { label: string; value: number; sub?: s
   );
 }
 
-/* The Super Admin's dashboard (GET /manage/overview): centres, users, roles and students per centre. */
+/*
+ * The Super Admin's dashboard (GET /manage/overview): centres, users, roles and students per centre. Exported to Excel or to
+ * a PDF table (the server builds the file).
+ */
 export default function OverviewPage() {
   const [data, setData] = useState<Overview | null>(null);
   const [error, setError] = useState('');
@@ -37,16 +41,23 @@ export default function OverviewPage() {
       .catch((e: Error) => setError(e.message || 'Could not load the overview'));
   }, []);
   useEffect(load, [load]);
+  const exports = useExports({
+    what: 'the overview',
+    excel: () => downloadFile('/manage/overview/export.xlsx', 'manage', datedName('IPP_Overview', 'xlsx')),
+    pdfList: () => downloadFile('/manage/overview/export.pdf', 'manage', datedName('IPP_Overview', 'pdf'), { layout: 'list' }),
+  });
 
   return (
     <ManageShell wide>
       <div className="row" style={{ marginBottom: 12 }}>
         <h2 style={{ margin: 0 }}>Overview</h2>
         <span className="spacer" />
+        {exports.buttons}
         <button className="btn ghost sm" onClick={load}>
           Refresh
         </button>
       </div>
+      {exports.problem}
       {error ? <Notice tone="error">{error}</Notice> : null}
       {!data ? (
         error ? null : <p className="muted">Loading…</p>

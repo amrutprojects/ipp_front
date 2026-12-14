@@ -1,6 +1,6 @@
 ﻿import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { api, ApiError, downloadFile, type PageMeta } from '../../api';
+import { api, datedName, downloadFile, type PageMeta } from '../../api';
 import { Notice } from '../../components/ui';
 import { type Applicant, type FollowUpStatus, type ListFilterOptions, type Summary } from '../../types';
 import { useCan, useIsSuper } from '../../session';
@@ -13,6 +13,7 @@ import { BatchProgress } from './BatchProgress';
 import { ManageShell } from './ManageLayout';
 import TrashSection from './TrashSection';
 import DeleteRecordDialog from './DeleteRecordDialog';
+import { useExports } from './ExportButtons';
 import { fillPath } from './NewStudentPage';
 
 /* A form not submitted yet (any stage before Submitted): the centre can fill and submit it. */
@@ -24,8 +25,8 @@ const LIMIT = 25;
 const NO_TEXT = { search: '' };
 
 /*
- * The list's search, filters and order, without its page: what the list shows a page at a time, and what Export to Excel
- * downloads whole. The Submitted tile covers every approval stage; all other stages are stages of application.
+ * The list's search, filters and order, without its page: what the list shows a page at a time, and what the Excel and PDF
+ * exports download whole. The Submitted tile covers every approval stage; all other stages are stages of application.
  */
 function listQuery(f: ListFilters, followUp: FollowUpStatus, search: string) {
   return {
@@ -41,15 +42,12 @@ function listQuery(f: ListFilters, followUp: FollowUpStatus, search: string) {
     final: f.final || undefined,
     created_from: f.created_from || undefined,
     created_to: f.created_to || undefined,
+    educational_status: f.educational_status || undefined,
     follow_up: followUp || undefined,
     search: search || undefined,
     ...sortQuery(f.sort),
   };
 }
-
-/* The name of the export when the server gives none: IPP_All_Applicants_YYYY-MM-DD.xlsx, today here. */
-const exportName = (d = new Date()) =>
-  `IPP_All_Applicants_${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.xlsx`;
 
 /* A phone with an arrow: "follow up this student". */
 function FollowUpIcon() {
@@ -80,7 +78,7 @@ export default function ManagePage() {
   const canFollowUp = useCan('followups.create') && canSeeFollowUps;
   /* Fill a new form (at the centre): New student, and Continue form for a form not submitted yet; never the Super Admin. */
   const canFill = useCan('students.create') && !isSuper;
-  /* Export to Excel: only for a login the API lets export the list (students.export); others would get an error. */
+  /* Export to Excel and to PDF: only for a login the API lets export the list (students.export); others would get an error. */
   const canExport = useCan('students.export');
   /* A new student is added by their centre's login, never by the Super Admin. */
   const canAdd = canFill;
@@ -118,11 +116,8 @@ export default function ManagePage() {
   const [page, setPage] = useState(1);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
-  /* Export to Excel: one at a time (the ref stops a second click before the button shows it is busy), and why it failed. */
-  const [exporting, setExporting] = useState(false);
-  const [exportError, setExportError] = useState('');
-  const exportBusy = useRef(false);
-  const { stage, district_id, caste_id, technology_id, gender_id, disability, documents, centre_id, final, created_from, created_to, sort } = filters;
+  const { stage, district_id, caste_id, technology_id, gender_id, disability, documents, centre_id, final, created_from, created_to, sort, educational_status } =
+    filters;
 
   /* Only the newest request's answer is shown (a quicker filter change can overtake an older request). */
   const latest = useRef(0);
@@ -143,7 +138,11 @@ export default function ManagePage() {
           query: {
             page,
             limit: LIMIT,
-            ...listQuery({ stage, district_id, caste_id, technology_id, gender_id, disability, documents, centre_id, final, created_from, created_to, sort }, followUp, text.search),
+            ...listQuery(
+              { stage, district_id, caste_id, technology_id, gender_id, disability, documents, centre_id, final, created_from, created_to, sort, educational_status },
+              followUp,
+              text.search,
+            ),
           },
         }),
       ]);
@@ -165,29 +164,27 @@ export default function ManagePage() {
     } finally {
       if (id === latest.current) setLoading(false);
     }
-  }, [page, stage, district_id, caste_id, technology_id, gender_id, disability, documents, centre_id, final, created_from, created_to, sort, followUp, text]);
+  }, [page, stage, district_id, caste_id, technology_id, gender_id, disability, documents, centre_id, final, created_from, created_to, sort, educational_status, followUp, text]);
 
-  /* Every student of the list, over all its pages, with its search, filters and order: one Excel workbook (the server checks the login). */
-  const exportList = () => {
-    if (exportBusy.current) return;
-    const issue = dateRangeIssue(filters);
-    if (issue) {
-      setExportError(issue);
-      return;
-    }
-    exportBusy.current = true;
-    setExporting(true);
-    setExportError('');
-    void downloadFile('/manage/applicants/export.xlsx', 'manage', exportName(), listQuery(filters, followUp, text.search))
-      .catch((e: unknown) =>
-        /* The server's own reason (too many rows, a filter refused, the session ended, no connection); never its internals. */
-        setExportError(e instanceof ApiError && e.status < 500 ? e.message : 'Could not export the students to Excel. Please try again.'),
-      )
-      .finally(() => {
-        exportBusy.current = false;
-        setExporting(false);
-      });
-  };
+  /*
+   * Every student of the list, over all its pages, with its search, filters and order: one Excel workbook, a PDF table, or a
+   * PDF with each student's details (the server builds the file and checks the login). A wrong date range is told instead.
+   */
+  const exports = useExports({
+    what: 'the students',
+    check: () => dateRangeIssue(filters),
+    excel: () => downloadFile('/manage/applicants/export.xlsx', 'manage', datedName('IPP_All_Applicants', 'xlsx'), listQuery(filters, followUp, text.search)),
+    pdfList: () =>
+      downloadFile('/manage/applicants/export.pdf', 'manage', datedName('IPP_All_Applicants', 'pdf'), {
+        ...listQuery(filters, followUp, text.search),
+        layout: 'list',
+      }),
+    pdfDetails: () =>
+      downloadFile('/manage/applicants/export.pdf', 'manage', datedName('IPP_All_Applicants_Details', 'pdf'), {
+        ...listQuery(filters, followUp, text.search),
+        layout: 'details',
+      }),
+  });
   /* A row has one checkbox: for a form the Auditor can approve, or for one that waits for a batch. */
   const approvable = rows.filter((r) => r.can_approve);
   const selectedRows = approvable.filter((r) => selected.has(r.id));
@@ -436,13 +433,9 @@ export default function ManagePage() {
           </select>
           <span className="muted">{meta ? `${meta.total} student${meta.total === 1 ? '' : 's'}` : ''}</span>
           {/* Every student of the list (all pages, as filtered, searched and sorted), with "Students: Export". */}
-          {canExport ? (
-            <button type="button" className="btn sm" disabled={exporting} aria-busy={exporting} onClick={exportList}>
-              {exporting ? 'Preparing Excel…' : 'Export to Excel'}
-            </button>
-          ) : null}
+          {canExport ? exports.buttons : null}
         </div>
-        {exportError ? <Notice tone="error">{exportError}</Notice> : null}
+        {canExport ? exports.problem : null}
         <div className="tbl-wrap">
           <table className="tbl">
             <thead>

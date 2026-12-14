@@ -184,12 +184,26 @@ export function Wrap({ min, children }: { min?: number; children?: ReactNode }) 
 export const ForWhom = ({ children }: { children: string }) => <span className="sr-only"> {children}</span>;
 
 /* A card with a title (and a line beside it). `flush` = no padding (a table). */
-export function Card({ title, sub, flush, children }: { title: string; sub?: string; flush?: boolean; children: ReactNode }) {
+export function Card({
+  title,
+  sub,
+  flush,
+  actions,
+  children,
+}: {
+  title: string;
+  sub?: string;
+  flush?: boolean;
+  /* Buttons at the top right of the card (e.g. its exports). */
+  actions?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <section className="card oa-card" aria-label={title}>
       <div className="oa-card-h">
         <h3>{title}</h3>
         {sub ? <span className="muted">{sub}</span> : null}
+        {actions ? <div className="oa-card-actions">{actions}</div> : null}
       </div>
       <div className={flush ? 'oa-card-b flush' : 'oa-card-b'}>{children}</div>
     </section>

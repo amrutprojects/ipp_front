@@ -16,6 +16,7 @@ import { BATCH_FIELDS, useActiveCentres } from './CreateBatchDialog';
 import { ManageShell } from './ManageLayout';
 import { StudentActions } from './StudentBatchActions';
 import { backWithAuditor, DissolveDialog, RemoveDialog, useCanRemove } from './BatchRemovals';
+import { useExports } from './ExportButtons';
 
 /* A student's whole approval history, loaded when it is opened (GET /manage/applicants/:id). */
 function MemberHistory({ id }: { id: string }) {
@@ -45,7 +46,7 @@ function MemberHistory({ id }: { id: string }) {
 export default function BatchDetailPage() {
   const { id = '' } = useParams();
   const canEdit = useCan('batches.edit');
-  /* Export to Excel: only for a login the API lets export a batch (batches.export); others would get an error. */
+  /* Export to Excel and to PDF: only for a login the API lets export a batch (batches.export); others would get an error. */
   const canExport = useCan('batches.export');
   const canRun = useCan('batches.run');
   const canManageChanges = useCan('batch_changes.manage');
@@ -69,8 +70,6 @@ export default function BatchDetailPage() {
   const [busy, setBusy] = useState(false);
   /* The students whose history is open. */
   const [open, setOpen] = useState<Set<string>>(new Set());
-  const [exporting, setExporting] = useState(false);
-  const [exportError, setExportError] = useState('');
   /* Goes up after a student's history is cleared or the student moved: open histories are loaded again. */
   const [changes, setChanges] = useState(0);
   /* The students ticked to be removed from the batch, and the open Remove / Dissolve dialog. */
@@ -97,6 +96,16 @@ export default function BatchDetailPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  /* The saved batch and its students: an Excel workbook, a PDF table, or a PDF with each student's details (named as the batch). */
+  const batchPath = `/manage/batches/${encodeURIComponent(id)}`;
+  const batchName = batch?.name ?? 'Batch';
+  const exports = useExports({
+    what: 'the batch',
+    excel: () => downloadFile(`${batchPath}/export.xlsx`, 'manage', `${batchName}.xlsx`),
+    pdfList: () => downloadFile(`${batchPath}/export.pdf`, 'manage', `${batchName}.pdf`, { layout: 'list' }),
+    pdfDetails: () => downloadFile(`${batchPath}/export.pdf`, 'manage', `${batchName}_Details.pdf`, { layout: 'details' }),
+  });
 
   const save = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -314,24 +323,9 @@ export default function BatchDetailPage() {
           </>
         ) : null}
         {/* The saved batch and every student of it, as the server has them now (the details form need not be saved first). */}
-        {canExport ? (
-          <button
-            type="button"
-            className="btn sm"
-            disabled={exporting}
-            onClick={() => {
-              setExportError('');
-              setExporting(true);
-              void downloadFile(`/manage/batches/${encodeURIComponent(id)}/export.xlsx`, 'manage', `${batch.name}.xlsx`)
-                .catch(() => setExportError('Could not export the batch to Excel. Please try again.'))
-                .finally(() => setExporting(false));
-            }}
-          >
-            {exporting ? 'Preparing Excel…' : 'Export to Excel'}
-          </button>
-        ) : null}
+        {canExport ? exports.buttons : null}
       </div>
-      {exportError ? <Notice tone="error">{exportError}</Notice> : null}
+      {canExport ? exports.problem : null}
       {removing === 'remove' && pickedMembers.length ? (
         <RemoveDialog
           batch={batch}

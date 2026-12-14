@@ -173,6 +173,10 @@ export function downloadName(disposition: string | null, fallback: string): stri
   return /filename="([^"]+)"/i.exec(disposition ?? '')?.[1] ?? fallback;
 }
 
+/* The name of a download when the server gives none: IPP_Batches_YYYY-MM-DD.pdf (base, today here, extension). */
+export const datedName = (base: string, ext: 'xlsx' | 'pdf', d = new Date()) =>
+  `${base}_${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.${ext}`;
+
 /*
  * Downloads a file with the realm's token and saves it under the name the server gives. `query` as api()'s (empty values
  * left out). A refusal is an ApiError with the server's message; a 401 ends the session as api() does.

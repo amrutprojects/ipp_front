@@ -1,4 +1,4 @@
-import { api, downloadFile, fetchBlob, type PageMeta } from '../../../api';
+import { api, datedName, downloadFile, fetchBlob, type PageMeta } from '../../../api';
 import type {
   ApplicationDetail,
   ApplicationListQuery,
@@ -34,8 +34,9 @@ const documentPath = (id: string, code: string) => `${BASE}/applications/${encod
 type Query = Record<string, string | number | undefined>;
 
 /* IPP_Officer_Applications_2026-12-13.xlsx: the name the server gives, when the browser does not pass it on. */
-const xlsxName = (list: string, d = new Date()) =>
-  `IPP_Officer_${list}_${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.xlsx`;
+const exportName = (list: string, ext: 'xlsx' | 'pdf') => datedName(`IPP_Officer_${list}`, ext);
+/* A PDF of a list: a table of its rows (list), or each application's details (details). */
+export type PdfLayout = 'list' | 'details';
 /* The list's query without its page: the export has every row. */
 const allPages = <Q extends { page?: number; limit?: number }>({ page: _page, limit: _limit, ...rest }: Q) => rest as Query;
 
@@ -55,6 +56,12 @@ export const officerApi = {
   summary: () => get<ApprovalSummary>(`${BASE}/summary`),
   /* centreCode: the figures of that centre only (within the user's districts, for a Divisional Officer). */
   dashboard: (centreCode?: string) => get<DashboardFigures>(`${BASE}/dashboard`, { centreCode: centreCode || undefined }),
+  /* The dashboard's "By centre", of the same centre as the figures: an Excel workbook or a PDF table. */
+  exportDashboard: (centreCode: string | undefined, ext: 'xlsx' | 'pdf') =>
+    downloadFile(`${BASE}/dashboard/export.${ext}`, realm, exportName('By_Centre', ext), {
+      centreCode: centreCode || undefined,
+      layout: ext === 'pdf' ? 'list' : undefined,
+    }),
   districts: () => get<District[]>(`${BASE}/districts`),
   /* The Gender filter's choices (Masters → Dropdown lists → GENDER). */
   genders: () => get<NamedRef[]>(`${BASE}/genders`),
@@ -64,7 +71,13 @@ export const officerApi = {
   applications: (query: ApplicationListQuery) => list<ApplicationRow>(`${BASE}/applications`, { ...query }),
   /* Every application of the list, as filtered, searched and sorted: an Excel workbook. */
   exportApplications: (query: ApplicationListQuery) =>
-    downloadFile(`${BASE}/applications/export.xlsx`, realm, xlsxName('Applications'), allPages(query)),
+    downloadFile(`${BASE}/applications/export.xlsx`, realm, exportName('Applications', 'xlsx'), allPages(query)),
+  /* The same as a PDF: a table of the applications, or each one's details. */
+  exportApplicationsPdf: (query: ApplicationListQuery, layout: PdfLayout) =>
+    downloadFile(`${BASE}/applications/export.pdf`, realm, exportName(layout === 'details' ? 'Applications_Details' : 'Applications', 'pdf'), {
+      ...allPages(query),
+      layout,
+    }),
   application: (id: string) => get<ApplicationDetail>(`${BASE}/applications/${encodeURIComponent(id)}`),
   documentBlob: (id: string, code: string, signal?: AbortSignal) => fetchBlob(documentPath(id, code), realm, signal),
   downloadDocument: (id: string, code: string, fileName: string) => downloadFile(documentPath(id, code), realm, fileName),
@@ -80,7 +93,10 @@ export const officerApi = {
 
   batches: (query: BatchListQuery) => list<BatchRow>(`${BASE}/batches`, { ...query }),
   /* Every batch of the list, as filtered, searched and sorted: an Excel workbook. */
-  exportBatches: (query: BatchListQuery) => downloadFile(`${BASE}/batches/export.xlsx`, realm, xlsxName('Batches'), allPages(query)),
+  exportBatches: (query: BatchListQuery) => downloadFile(`${BASE}/batches/export.xlsx`, realm, exportName('Batches', 'xlsx'), allPages(query)),
+  /* The same as a PDF table. */
+  exportBatchesPdf: (query: BatchListQuery) =>
+    downloadFile(`${BASE}/batches/export.pdf`, realm, exportName('Batches', 'pdf'), { ...allPages(query), layout: 'list' }),
   batch: (id: string) => get<BatchRow>(`${BASE}/batches/${encodeURIComponent(id)}`),
   batchOptions: async (districtId?: string) => {
     const all: BatchRow[] = [];
