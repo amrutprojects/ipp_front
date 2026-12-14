@@ -9,6 +9,7 @@ import ApproveDialog, { type ApproveTarget } from './ApproveDialog';
 import { addPicks, isBatch, pickBlocked, pickedCentre, pickedDistrict, sizeFor, toPick, type BatchPick } from './batchPicks';
 import CreateBatchDialog, { useBatchSize } from './CreateBatchDialog';
 import FollowUpDialog from './FollowUpDialog';
+import { BatchProgress } from './BatchProgress';
 import { ManageShell } from './ManageLayout';
 import TrashSection from './TrashSection';
 import DeleteRecordDialog from './DeleteRecordDialog';
@@ -19,7 +20,6 @@ const isDraft = (r: Applicant) => r.stage !== 'SUBMITTED' && !r.submitted_at;
 import StudentFilters, { dateRangeIssue, filtersFromAddress, NO_FILTERS, sortQuery, type ListFilters } from './StudentFilters';
 
 const LIMIT = 25;
-const places = (n: number) => `${n} place${n === 1 ? '' : 's'}`;
 /* What is typed into the search, as applied (once typing stops). */
 const NO_TEXT = { search: '' };
 
@@ -320,7 +320,7 @@ export default function ManagePage() {
                       ? 'Select students of one centre and one district who wait for a batch'
                       : batchSize === 1
                         ? 'Select 1 student who waits for a batch'
-                        : `Select 1 to ${batchSize} students of one centre and one district who wait for a batch`
+                        : `Select ${batchSize} students of one centre and one district who wait for a batch`
                 }
               >
                 Create batch ({picks.length}
@@ -345,17 +345,15 @@ export default function ManagePage() {
         ) : null}
         {canCreateBatch && picks.length ? (
           <div className="batch-bar" role="group" aria-label="Selected for a batch">
+            <BatchProgress added={picks.length} size={batchSize} />
             <span aria-live="polite">
-              <b>
-                {picks.length} of {batchSize ?? '…'} selected
-              </b>{' '}
               {batchSize === null
                 ? null
                 : batchReady
-                  ? picks.length < batchSize
-                    ? `– you can choose Create batch now: ${places(batchSize - picks.length)} will stay free, to fill with Add candidates before it can start.`
-                    : '– ready: choose Create batch.'
-                  : `– unselect ${picks.length - batchSize}.`}
+                  ? 'Ready: choose Create batch.'
+                  : picks.length < batchSize
+                    ? `Select ${batchSize - picks.length} more: a batch of this centre has exactly ${batchSize} students (Settings → Batch size).`
+                    : `Unselect ${picks.length - batchSize}.`}
             </span>
             <span className="hint">
               A batch has one centre: {pickedCentre(picks) ?? '—'}; one district: {pickedDistrict(picks) ?? 'the one of its centre'}

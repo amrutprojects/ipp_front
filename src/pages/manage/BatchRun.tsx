@@ -4,8 +4,8 @@ import { Field, Modal, Notice, PasswordInput } from '../../components/ui';
 import type { Batch, BatchDetail, BatchRunEntry } from '../../types';
 
 /*
- * Where a batch is, and starting or ending it (POST /manage/batches/:id/start and /end). A batch starts once it is complete
- * (as many students as its saved capacity) and every student of it is final approved (run.ready; run.ready_reason says why
+ * Where a batch is, and starting or ending it (POST /manage/batches/:id/start and /end). A batch starts once every student in
+ * it now is final approved, however many of its saved capacity that is (run.ready; run.ready_reason says why
  * not, next to the disabled Start); the Auditor confirms with Yes, then with their e-mail and password and the date and time
  * it started (or ended). Every start and end is kept (the batch's history).
  */

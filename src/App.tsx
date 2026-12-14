@@ -4,6 +4,7 @@ import DocumentViewPage from './pages/DocumentViewPage';
 import ApplicantDetailPage from './pages/manage/ApplicantDetailPage';
 import BatchDetailPage from './pages/manage/BatchDetailPage';
 import BatchesPage from './pages/manage/BatchesPage';
+import BatchRemovalsPage from './pages/manage/BatchRemovalsPage';
 import ManageLoginPage from './pages/manage/ManageLoginPage';
 import CentreDetailPage from './pages/manage/CentreDetailPage';
 import CentreFormPage from './pages/manage/CentreFormPage';
@@ -149,6 +150,14 @@ export default function App() {
             element={
               <RequirePermission can={['batches.view']}>
                 <BatchesPage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/manage/batches/removals"
+            element={
+              <RequirePermission can={['batches.remove']}>
+                <BatchRemovalsPage />
               </RequirePermission>
             }
           />

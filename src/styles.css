@@ -1142,6 +1142,101 @@ textarea.val-source.one {
   background: var(--brand-050);
   font-size: 14px;
 }
+/*
+ * How full a new batch is (BatchProgress): the bar fills as students are added, with moving stripes while there are free
+ * places; green with a short pulse at the batch size; red beyond it.
+ */
+.batch-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 240px;
+}
+.batch-progress-track {
+  position: relative;
+  display: block;
+  flex: 1 1 160px;
+  min-width: 120px;
+  height: 10px;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: #fff;
+}
+.batch-progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background-color: var(--brand-500);
+  background-image: linear-gradient(
+    45deg,
+    rgba(255, 255, 255, 0.3) 25%,
+    transparent 25%,
+    transparent 50%,
+    rgba(255, 255, 255, 0.3) 50%,
+    rgba(255, 255, 255, 0.3) 75%,
+    transparent 75%,
+    transparent
+  );
+  background-size: 16px 16px;
+  transition:
+    width 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.3s ease;
+  animation: batch-stripes 0.8s linear infinite;
+}
+.batch-progress.full .batch-progress-track {
+  border-color: var(--green);
+  animation: batch-full 0.9s ease-out 1;
+}
+.batch-progress.full .batch-progress-fill {
+  background-color: var(--green);
+  background-image: none;
+  animation: none;
+}
+.batch-progress.over .batch-progress-track {
+  border-color: var(--red);
+}
+.batch-progress.over .batch-progress-fill {
+  background-color: var(--red);
+  background-image: none;
+  animation: none;
+}
+.batch-progress-count {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.batch-progress.full .batch-progress-count {
+  color: var(--green);
+}
+.batch-progress.over .batch-progress-count {
+  color: var(--red);
+}
+.batch-progress-row {
+  margin: 4px 0 8px;
+}
+.batch-progress-row .batch-progress {
+  display: flex;
+}
+@keyframes batch-stripes {
+  to {
+    background-position: 16px 0;
+  }
+}
+@keyframes batch-full {
+  0% {
+    box-shadow: 0 0 0 0 rgba(30, 122, 70, 0.45);
+  }
+  100% {
+    box-shadow: 0 0 0 8px rgba(30, 122, 70, 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .batch-progress-fill,
+  .batch-progress-track {
+    animation: none !important;
+    transition: none;
+  }
+}
 .tbl .sel-cell input:disabled {
   cursor: not-allowed;
 }

@@ -7,14 +7,17 @@ import { otherCentreText, otherTechnologyText } from './batchPlan';
 
 /*
  * A batch's capacity is the size saved on it when it was made (from Settings then), never the current setting: changing the
- * setting later only applies to new batches. A batch that is not full can take more candidates until it starts.
+ * setting later only applies to new batches. A batch that is not full can take more candidates until it starts (never required).
  */
 
-/* "This batch contains 29 out of 30 candidates. Please add 1 more candidate to complete this batch." or "Batch is complete." */
+/*
+ * "This batch contains 29 out of 30 candidates: 1 place free. Adding candidates is optional; …" or "Batch is complete." A batch
+ * with free places starts with the students it has once every one of them is final approved.
+ */
 export const capacityText = (c: BatchCapacity) =>
   c.complete
     ? 'Batch is complete.'
-    : `This batch contains ${c.students} out of ${c.size} candidates. Please add ${c.remaining} more candidate${c.remaining === 1 ? '' : 's'} to complete this batch.`;
+    : `This batch contains ${c.students} out of ${c.size} candidates: ${c.remaining} place${c.remaining === 1 ? '' : 's'} free. Adding candidates is optional; it can start once every student in it is final approved.`;
 
 /* Complete / Incomplete (the Batches list). */
 export const CapacityBadge = ({ capacity }: { capacity: BatchCapacity }) => (

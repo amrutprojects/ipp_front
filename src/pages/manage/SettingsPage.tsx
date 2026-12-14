@@ -4,6 +4,7 @@ import { Field, Notice } from '../../components/ui';
 import { useCan } from '../../session';
 import { type BatchSettings, type BatchSizes } from '../../types';
 import { ManageShell } from './ManageLayout';
+import { RemovalRecordsSwitch } from './BatchRemovals';
 
 /*
  * Settings (/manage/settings), one centre at a time: its batch size (GET/PUT /manage/centres/:id/settings/batch). The
@@ -200,7 +201,7 @@ function BatchSection() {
       <SettingsCard
         id="batch"
         title="Batch size"
-        sub="The capacity of every new batch of this centre: it can be created with fewer students and starts only when it has this many. Existing batches are not changed."
+        sub="The number of students of every new batch of this centre: a batch is created with exactly this many. It starts once every student in it is final approved, also when a student was removed. Existing batches are not changed."
         state={state}
         unsaved="Not saved yet: batches use the default size."
       >
@@ -252,6 +253,7 @@ export default function SettingsPage() {
 
   return (
     <ManageShell>
+      <RemovalRecordsSwitch />
       <section className="card">
         <h2>Settings of a centre</h2>
         <p className="sub">Every centre has its own batch size: the number of students in a new batch.</p>

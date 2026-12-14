@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, ApiError, downloadFile } from '../../api';
 import { Field, Notice } from '../../components/ui';
 import { useCan } from '../../session';
@@ -15,6 +15,7 @@ import { BatchRunCell, BatchRunHistory } from './BatchRun';
 import { BATCH_FIELDS, useActiveCentres } from './CreateBatchDialog';
 import { ManageShell } from './ManageLayout';
 import { StudentActions } from './StudentBatchActions';
+import { backWithAuditor, DissolveDialog, RemoveDialog, useCanRemove } from './BatchRemovals';
 
 /* A student's whole approval history, loaded when it is opened (GET /manage/applicants/:id). */
 function MemberHistory({ id }: { id: string }) {
@@ -37,7 +38,9 @@ function MemberHistory({ id }: { id: string }) {
  * One batch (/manage/batches/:id): where its students are now, each with the approval stage, a rejection's reason and the
  * whole history; an ADMIN account can change the name, the centre, the dates, the delivery mode and the technology. Its code
  * is fixed. Its capacity is the size saved on it; an ADMIN adds candidates while it is not started and not full, and clears a
- * student's history or moves the student to another batch while the API allows it (approval.actions).
+ * student's history or moves the student to another batch while the API allows it (approval.actions). Before it starts, the
+ * Centre Auditor (batches.remove, never the Super Admin) ticks students sent back to the Auditor and removes them from the
+ * batch, or dissolves the whole batch once every student is back with the Auditor, each with a reason (BatchRemovals).
  */
 export default function BatchDetailPage() {
   const { id = '' } = useParams();
@@ -46,6 +49,8 @@ export default function BatchDetailPage() {
   const canExport = useCan('batches.export');
   const canRun = useCan('batches.run');
   const canManageChanges = useCan('batch_changes.manage');
+  const canRemove = useCanRemove();
+  const navigate = useNavigate();
   const { centres } = useActiveCentres();
   const [batch, setBatch] = useState<BatchDetail | null>(null);
   const [loadError, setLoadError] = useState('');
@@ -68,10 +73,14 @@ export default function BatchDetailPage() {
   const [exportError, setExportError] = useState('');
   /* Goes up after a student's history is cleared or the student moved: open histories are loaded again. */
   const [changes, setChanges] = useState(0);
+  /* The students ticked to be removed from the batch, and the open Remove / Dissolve dialog. */
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [removing, setRemoving] = useState<'remove' | 'dissolve' | null>(null);
 
   /* The batch as the API has it, also in the form. */
   const show = useCallback((b: BatchDetail) => {
     setBatch(b);
+    setPicked(new Set());
     setName(b.name);
     setCentreId(b.centre.id);
     setPlan(planOf(b));
@@ -145,6 +154,21 @@ export default function BatchDetailPage() {
       else next.add(key);
       return next;
     });
+  /* Remove and Dissolve: only before the batch starts. */
+  const removable = canRemove && batch.run?.status === 'NOT_STARTED';
+  const notBack = batch.members.filter((m) => !backWithAuditor(m)).length;
+  const dissolveWhy = notBack
+    ? `A batch can be dissolved only when every student in it is back with the Auditor: ${notBack} of ${batch.members.length} ${notBack === 1 ? 'is' : 'are'} not.`
+    : undefined;
+  const pick = (memberId: string) =>
+    setPicked((prev) => {
+      const next = new Set(prev);
+      if (next.has(memberId)) next.delete(memberId);
+      else next.add(memberId);
+      return next;
+    });
+  const pickedMembers = batch.members.filter((m) => picked.has(m.id));
+  const columns = removable ? 8 : 7;
   const otherCentre = otherCentreText(batch.other_centre, batch.students);
   const coep = coepApprovedLabel(batch.coep_approved, batch.students);
   /* The centre may be inactive now: it still shows, so the current value stays selectable. */
@@ -261,6 +285,30 @@ export default function BatchDetailPage() {
       <div className="row" style={{ margin: '18px 0 8px' }}>
         <h3 style={{ margin: 0 }}>Students in this batch</h3>
         <span className="spacer" />
+        {removable ? (
+          <>
+            <button
+              type="button"
+              className="btn ghost sm"
+              disabled={!pickedMembers.length}
+              title={pickedMembers.length ? undefined : 'Tick the students sent back to the Auditor to remove them'}
+              onClick={() => setRemoving('remove')}
+            >
+              Remove from batch ({pickedMembers.length})
+            </button>
+            <span className={dissolveWhy ? 'act-wrap off' : 'act-wrap'} title={dissolveWhy}>
+              <button
+                type="button"
+                className="btn danger sm"
+                disabled={!!dissolveWhy}
+                title={dissolveWhy}
+                onClick={() => setRemoving('dissolve')}
+              >
+                Dissolve batch
+              </button>
+            </span>
+          </>
+        ) : null}
         {/* The saved batch and every student of it, as the server has them now (the details form need not be saved first). */}
         {canExport ? (
           <button
@@ -280,10 +328,36 @@ export default function BatchDetailPage() {
         ) : null}
       </div>
       {exportError ? <Notice tone="error">{exportError}</Notice> : null}
+      {removing === 'remove' && pickedMembers.length ? (
+        <RemoveDialog
+          batch={batch}
+          members={pickedMembers}
+          onClose={() => setRemoving(null)}
+          onDone={(b, message) => {
+            setRemoving(null);
+            show(b);
+            setError('');
+            setDone(message);
+            setChanges((n) => n + 1);
+          }}
+        />
+      ) : null}
+      {removing === 'dissolve' ? (
+        <DissolveDialog
+          batch={batch}
+          onClose={() => setRemoving(null)}
+          onDone={(message) => navigate('/manage/batches', { state: { notice: message } })}
+        />
+      ) : null}
       <div className="tbl-wrap">
         <table className="tbl">
           <thead>
             <tr>
+              {removable ? (
+                <th>
+                  <span className="sr-only">Remove from batch</span>
+                </th>
+              ) : null}
               <th>#</th>
               <th>Student</th>
               <th>Mobile</th>
@@ -297,6 +371,18 @@ export default function BatchDetailPage() {
             {batch.members.map((m, i) => (
               <Fragment key={m.id}>
                 <tr>
+                  {removable ? (
+                    <td className="sel-cell">
+                      <input
+                        type="checkbox"
+                        aria-label={`Select ${m.name} to remove from the batch`}
+                        checked={picked.has(m.id)}
+                        disabled={!backWithAuditor(m)}
+                        title={backWithAuditor(m) ? undefined : 'Only a student sent back to the Auditor can be removed'}
+                        onChange={() => pick(m.id)}
+                      />
+                    </td>
+                  ) : null}
                   <td>{i + 1}</td>
                   <td>
                     <b>{m.name}</b>
@@ -355,7 +441,7 @@ export default function BatchDetailPage() {
                 </tr>
                 {open.has(m.id) ? (
                   <tr>
-                    <td colSpan={7} className="history-cell">
+                    <td colSpan={columns} className="history-cell">
                       <MemberHistory key={changes} id={m.id} />
                     </td>
                   </tr>
@@ -369,7 +455,8 @@ export default function BatchDetailPage() {
         One student can be rejected without stopping the rest: a student sent back to the Auditor is approved again in{' '}
         <Link to="/manage?application_stage=RETURNED">Applicants (sent back)</Link> and goes straight back to the officers in this
         batch. While a student is back with the Auditor, an admin can clear the student&apos;s approval history or move the student to another
-        batch of the district with a free place.
+        batch of the district with a free place. Before the batch starts, the Centre Auditor can instead remove such students from the
+        batch (the others start without them), or dissolve the whole batch once every student is back with the Auditor.
       </p>
       <BatchRunHistory runs={batch.runs} />
     </ManageShell>

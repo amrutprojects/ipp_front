@@ -572,12 +572,12 @@ describe("Clear history, Change batch and the batch transfers on a student's pag
 /* --------------------------------------------------------------------------------------------------- capacity, adding */
 
 describe("A batch's saved capacity", () => {
-  it('says how many candidates are missing (1, many) or that the batch is complete', () => {
+  it('says how many places are free (1, many), that adding is optional, or that the batch is complete', () => {
     expect(capacityText({ size: 30, students: 29, remaining: 1, complete: false })).toBe(
-      'This batch contains 29 out of 30 candidates. Please add 1 more candidate to complete this batch.',
+      'This batch contains 29 out of 30 candidates: 1 place free. Adding candidates is optional; it can start once every student in it is final approved.',
     );
     expect(capacityText({ size: 30, students: 25, remaining: 5, complete: false })).toBe(
-      'This batch contains 25 out of 30 candidates. Please add 5 more candidates to complete this batch.',
+      'This batch contains 25 out of 30 candidates: 5 places free. Adding candidates is optional; it can start once every student in it is final approved.',
     );
     expect(capacityText({ size: 30, students: 30, remaining: 0, complete: true })).toBe('Batch is complete.');
   });
@@ -586,7 +586,7 @@ describe("A batch's saved capacity", () => {
     const calls = mockApi({ batch: () => ({ ...DETAIL, capacity: { size: 30, students: 29, remaining: 1, complete: false } }) });
     renderAt('/manage/batches/b1');
     const block = await screen.findByRole('group', { name: 'Batch capacity' });
-    expect(block).toHaveTextContent('This batch contains 29 out of 30 candidates. Please add 1 more candidate to complete this batch.');
+    expect(block).toHaveTextContent('This batch contains 29 out of 30 candidates: 1 place free. Adding candidates is optional; it can start once every student in it is final approved.');
     expect(within(block).getByRole('button', { name: 'Add candidates' })).toBeEnabled();
     expect(calls.some((c) => c.url.includes('/settings/batch'))).toBe(false);
   });
@@ -602,14 +602,14 @@ describe("A batch's saved capacity", () => {
     const open = { ...DETAIL, capacity: { size: 8, students: 6, remaining: 2, complete: false } };
     mockApi({ batch: () => ({ ...open, run: { ...BATCH.run!, status: 'ONGOING', started_at: '2026-12-01T10:00:00Z' } }) });
     const b = renderAt('/manage/batches/b1');
-    expect(await screen.findByRole('group', { name: 'Batch capacity' })).toHaveTextContent('Please add 2 more candidates');
+    expect(await screen.findByRole('group', { name: 'Batch capacity' })).toHaveTextContent('2 places free');
     expect(screen.queryByRole('button', { name: 'Add candidates' })).toBeNull();
     b.unmount();
     vi.restoreAllMocks();
 
     mockApi({ role: 'VIEWER', batch: () => open });
     renderAt('/manage/batches/b1');
-    expect(await screen.findByRole('group', { name: 'Batch capacity' })).toHaveTextContent('Please add 2 more candidates');
+    expect(await screen.findByRole('group', { name: 'Batch capacity' })).toHaveTextContent('2 places free');
     expect(screen.queryByRole('button', { name: 'Add candidates' })).toBeNull();
   });
 

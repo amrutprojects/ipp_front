@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { api, type PageMeta } from '../../api';
 import { Notice } from '../../components/ui';
 import type { Batch, BatchPlace } from '../../types';
@@ -8,6 +8,7 @@ import { deliveryLabel } from './batchPlan';
 import { BatchRunCell } from './BatchRun';
 import { ManageShell } from './ManageLayout';
 import { useCan } from '../../session';
+import { useRemovalsSetting } from './BatchRemovals';
 
 const LIMIT = 25;
 
@@ -33,6 +34,11 @@ export const batchPlaces = (b: Batch) =>
  */
 export default function BatchesPage() {
   const canEdit = useCan('batches.run');
+  /* The records of removed students and dissolved batches: while the Super Admin shows them, to batches.remove. */
+  const canSeeRemovals = useCan('batches.remove');
+  const { setting: removals } = useRemovalsSetting();
+  /* What the batch page says after it dissolved a batch. */
+  const notice = (useLocation().state as { notice?: string } | null)?.notice ?? '';
   const [rows, setRows] = useState<Batch[]>([]);
   const [meta, setMeta] = useState<(PageMeta & { size?: number }) | null>(null);
   const [search, setSearch] = useState('');
@@ -73,6 +79,11 @@ export default function BatchesPage() {
       <div className="row" style={{ marginBottom: 12 }}>
         <h2 style={{ margin: 0 }}>Batches</h2>
         <span className="spacer" />
+        {canSeeRemovals && removals?.visible ? (
+          <Link className="btn ghost sm" to="/manage/batches/removals">
+            Removed students and dissolved batches
+          </Link>
+        ) : null}
         <button className="btn ghost sm" onClick={() => void load()} disabled={loading}>
           {loading ? 'Refreshing…' : 'Refresh'}
         </button>
@@ -80,8 +91,9 @@ export default function BatchesPage() {
       <p className="hint" style={{ marginTop: -4 }}>
         To create a batch, select students in <Link to="/manage?application_stage=BATCH">Applicants (waiting for a batch)</Link> and choose
         Create batch.
-        {" A batch has the students of one centre and one district, up to the centre's batch size (Settings → Batch size); it starts only when it is complete."}
+        {" A batch has exactly the centre's batch size of students (Settings → Batch size), all of one centre and one district."}
       </p>
+      {notice ? <Notice tone="ok">{notice}</Notice> : null}
       {error ? <Notice tone="error">{error}</Notice> : null}
       <div className="toolbar">
         <input
