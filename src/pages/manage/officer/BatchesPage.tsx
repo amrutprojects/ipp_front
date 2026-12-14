@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { officerApi } from './api';
 import CentreFilter from './CentreFilter';
-import { useExcelExport } from './ExcelExport';
+import { useExports } from '../ExportButtons';
 import { Badge, ForWhom, LoadProblem, Loading, OfficerShell, PageHead, StageCounts, Wrap } from './common';
 import { useApprovalSummary, useBatches, useDebouncedSearch, useExistingPage, useListParams, useOfficerDistricts } from './hooks';
 import { BATCH_STATUS_LABEL, BATCH_STATUS_TONE } from './labels';
@@ -96,7 +96,12 @@ export default function OfficerBatchesPage() {
     sortOrder: sortBy ? sortOrder : undefined,
   };
   const list = useBatches(query);
-  const excel = useExcelExport('the batches', () => officerApi.exportBatches(query));
+  /* Every batch of the list, as filtered, searched and sorted: an Excel workbook or a PDF table. */
+  const exports = useExports({
+    what: 'the batches',
+    excel: () => officerApi.exportBatches(query),
+    pdfList: () => officerApi.exportBatchesPdf(query),
+  });
   useExistingPage(page, list.isPlaceholderData ? undefined : list.data?.meta.totalPages, (p) => update({ page: String(p) }));
 
   return (
@@ -144,9 +149,9 @@ export default function OfficerBatchesPage() {
         >
           Reset
         </button>
-        {excel.button}
+        {exports.buttons}
       </div>
-      {excel.problem}
+      {exports.problem}
 
       {list.isError ? (
         <LoadProblem error={list.error} what="the batches" onRetry={list.refetch} />

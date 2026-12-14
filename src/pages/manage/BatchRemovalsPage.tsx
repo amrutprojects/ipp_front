@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api, ApiError, type PageMeta } from '../../api';
+import { api, ApiError, datedName, downloadFile, type PageMeta } from '../../api';
 import { fmtDate, Notice } from '../../components/ui';
 import type { BatchRemoval } from '../../types';
+import { useExports } from './ExportButtons';
 import { ManageShell } from './ManageLayout';
 
 const LIMIT = 25;
@@ -10,7 +11,8 @@ const LIMIT = 25;
 /*
  * The records of Remove from batch and Dissolve batch (/manage/batches/removals; GET /manage/batch-removals): one row per
  * student taken out, with the reason, who and when, newest first; of the user's centres. Shown only while the Super Admin has
- * them switched on (Settings): otherwise the API answers 403 RECORDS_OFF and the page says so.
+ * them switched on (Settings): otherwise the API answers 403 RECORDS_OFF and the page says so. Exported, as searched, to Excel
+ * or to a PDF table.
  */
 export default function BatchRemovalsPage() {
   const [rows, setRows] = useState<BatchRemoval[]>([]);
@@ -55,6 +57,15 @@ export default function BatchRemovalsPage() {
     return () => clearTimeout(t);
   }, [search]);
 
+  /* Every record of the list, over all its pages, as searched: an Excel workbook or a PDF table. */
+  const listQuery = { search: query || undefined };
+  const exports = useExports({
+    what: 'the records',
+    excel: () => downloadFile('/manage/batch-removals/export.xlsx', 'manage', datedName('IPP_Batch_Removals', 'xlsx'), listQuery),
+    pdfList: () =>
+      downloadFile('/manage/batch-removals/export.pdf', 'manage', datedName('IPP_Batch_Removals', 'pdf'), { ...listQuery, layout: 'list' }),
+  });
+
   return (
     <ManageShell wide>
       <p style={{ margin: '0 0 8px' }}>
@@ -87,7 +98,10 @@ export default function BatchRemovalsPage() {
               aria-label="Search the records"
             />
             <span className="muted">{meta ? `${meta.total} record${meta.total === 1 ? '' : 's'}` : ''}</span>
+            <span className="spacer" />
+            {exports.buttons}
           </div>
+          {exports.problem}
           <div className="tbl-wrap">
             <table className="tbl">
               <thead>

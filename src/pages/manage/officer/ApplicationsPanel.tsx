@@ -3,7 +3,7 @@ import { useLocation } from 'react-router-dom';
 import ApplicationsTable from './ApplicationsTable';
 import BulkBar from './BulkBar';
 import { officerApi } from './api';
-import { useExcelExport } from './ExcelExport';
+import { useExports } from '../ExportButtons';
 import CentreFilter from './CentreFilter';
 import { useInSarthiFrame } from './SarthiFrame';
 import SarthiSelect from './SarthiSelect';
@@ -126,7 +126,13 @@ export default function ApplicationsPanel({ summary, batch, defaultView }: Props
     sortOrder: sortBy ? sortOrder : undefined,
   };
   const list = useApplications(query);
-  const excel = useExcelExport('the applications', () => officerApi.exportApplications(query));
+  /* Every application of the list, as filtered, searched and sorted: an Excel workbook, a PDF table, or a PDF of each one's details. */
+  const exports = useExports({
+    what: 'the applications',
+    excel: () => officerApi.exportApplications(query),
+    pdfList: () => officerApi.exportApplicationsPdf(query, 'list'),
+    pdfDetails: () => officerApi.exportApplicationsPdf(query, 'details'),
+  });
   useExistingPage(page, list.isPlaceholderData ? undefined : list.data?.meta.totalPages, (p) => update({ page: String(p) }));
 
   /* Filter options: the officer's own districts, or all of them; the batches of the chosen district. */
@@ -338,9 +344,9 @@ export default function ApplicationsPanel({ summary, batch, defaultView }: Props
         <button type="button" className="btn ghost sm" onClick={reset}>
           Reset
         </button>
-        {excel.button}
+        {exports.buttons}
       </div>
-      {excel.problem}
+      {exports.problem}
 
       <DecisionNotice value={decisions.notice} />
 

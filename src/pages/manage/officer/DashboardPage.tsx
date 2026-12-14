@@ -188,7 +188,7 @@ export default function OfficerDashboardPage() {
         <>
           <Body figures={figures.data} centre={centre || undefined} chain={chain} />
           <div className="mb14">
-            <CentreBreakdown figures={figures.data} />
+            <CentreBreakdown figures={figures.data} centre={centre || undefined} />
           </div>
           <p className="dash-note">
             Click a figure or a bar to open its list. Assessments and their scores, certification and placement are not recorded in

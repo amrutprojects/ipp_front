@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { useExports } from '../ExportButtons';
+import { officerApi } from './api';
 import { Card } from './common';
 import type { Chain, DashboardFigures } from './types';
 import { applicationsPath, batchesPath, fmt } from './utils';
@@ -225,13 +227,20 @@ export function CoepDashboard({ figures, centre }: FiguresProps) {
 
 /*
  * By centre (GET /dashboard's centres): each centre's applications, enrolled (final approved) and batches, over the same
- * scope as the figures above. A centre opens its applications; its enrolled and its batches open those lists.
+ * scope as the figures above. A centre opens its applications; its enrolled and its batches open those lists. Exported to
+ * Excel or to a PDF table of the same centre as the figures (centre = its code; none = every centre).
  */
-export function CentreBreakdown({ figures }: { figures: DashboardFigures }) {
+export function CentreBreakdown({ figures, centre }: { figures: DashboardFigures; centre?: string }) {
+  const exports = useExports({
+    what: 'the figures by centre',
+    excel: () => officerApi.exportDashboard(centre, 'xlsx'),
+    pdfList: () => officerApi.exportDashboard(centre, 'pdf'),
+  });
   const centres = figures.centres;
   if (!centres) return null;
   return (
-    <Card title="By centre" sub="Applications, enrolled and batches of each centre · click to open" flush>
+    <Card title="By centre" sub="Applications, enrolled and batches of each centre · click to open" flush actions={exports.buttons}>
+      {exports.problem ? <div style={{ padding: '12px 16px 0' }}>{exports.problem}</div> : null}
       {centres.length ? (
         <div className="tbl-wrap">
           <table className="tbl" aria-label="By centre">

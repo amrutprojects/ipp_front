@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
-import { api, type PageMeta } from '../../api';
+import { api, datedName, downloadFile, type PageMeta } from '../../api';
 import { Notice } from '../../components/ui';
 import type { Batch, BatchPlace, ListFilterOptions } from '../../types';
 import BatchFiltersBar, {
@@ -17,6 +17,7 @@ import { BatchRunCell } from './BatchRun';
 import { ManageShell } from './ManageLayout';
 import { useCan } from '../../session';
 import { useRemovalsSetting } from './BatchRemovals';
+import { useExports } from './ExportButtons';
 
 const LIMIT = 25;
 
@@ -130,6 +131,15 @@ export default function BatchesPage() {
     setSearch((s) => (s.trim() === filters.search ? s : filters.search));
   }, [filters.search]);
 
+  /* Every batch of the list, over all its pages, with its filters, search and order: an Excel workbook or a PDF table. */
+  const exports = useExports({
+    what: 'the batches',
+    check: () => rangeIssue,
+    excel: () => downloadFile('/manage/batches/export.xlsx', 'manage', datedName('IPP_Batches', 'xlsx'), batchListQuery(filters)),
+    pdfList: () =>
+      downloadFile('/manage/batches/export.pdf', 'manage', datedName('IPP_Batches', 'pdf'), { ...batchListQuery(filters), layout: 'list' }),
+  });
+
   return (
     <ManageShell wide>
       <div className="row" style={{ marginBottom: 12 }}>
@@ -168,7 +178,10 @@ export default function BatchesPage() {
           aria-label="Search batches"
         />
         <span className="muted">{meta && !rangeIssue ? `${meta.total} batch${meta.total === 1 ? '' : 'es'}` : ''}</span>
+        <span className="spacer" />
+        {exports.buttons}
       </div>
+      {exports.problem}
       <BatchFiltersBar
         value={filters}
         options={options}

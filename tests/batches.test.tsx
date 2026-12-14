@@ -124,6 +124,7 @@ interface Opts {
   batches?: Batch[];
   pages?: Applicant[][];
   exportXlsx?: () => Response;
+  exportPdf?: () => Response;
   /* GET /manage/batches/b1 (DETAIL when not given). */
   detail?: BatchDetail;
   /* GET /manage/filters (no choices but a stage when not given; 'fail' = a server error). */
@@ -204,6 +205,9 @@ function mockApi(opts: Opts = {}) {
               'Content-Disposition': `attachment; filename="Pune_Batch_1.xlsx"; filename*=UTF-8''Pune%20Batch%201.xlsx`,
             },
           });
+    /* A PDF of the batch: a table of its students (layout=list), or each one's details; without a name, the page names it. */
+    if (url.includes('/manage/batches/b1/export.pdf'))
+      return opts.exportPdf ? opts.exportPdf() : new Response(new Blob(['%PDF']), { status: 200, headers: { 'Content-Type': 'application/pdf' } });
     return json(404, { message: 'Batch not found' });
   });
   return calls;
@@ -877,7 +881,7 @@ describe('Batches: filters', () => {
   });
 });
 
-describe('Export a batch to Excel', () => {
+describe('Export a batch to Excel and PDF', () => {
   const saving = () => {
     URL.createObjectURL = vi.fn(() => 'blob:xlsx');
     URL.revokeObjectURL = vi.fn();
@@ -923,6 +927,41 @@ describe('Export a batch to Excel', () => {
     renderAt('/manage/batches/b1');
     expect(await screen.findByRole('heading', { name: 'Students in this batch' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Export to Excel' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Export PDF/ })).not.toBeInTheDocument();
     expect(calls.some((c) => c.url.includes('/export.xlsx'))).toBe(false);
+  });
+
+  it('PDF (list) and PDF (details) sit beside Excel and download the saved batch with the layout asked for', async () => {
+    const calls = mockApi();
+    const saved = saving();
+    renderAt('/manage/batches/b1');
+    const heading = await screen.findByRole('heading', { name: 'Students in this batch' });
+    const row = within(heading.parentElement!);
+    const exportsShown = row
+      .getAllByRole('button')
+      .map((b) => b.textContent)
+      .filter((t) => t?.startsWith('Export'));
+    expect(exportsShown).toEqual(['Export to Excel', 'Export PDF (list)', 'Export PDF (details)']);
+    await userEvent.click(row.getByRole('button', { name: 'Export PDF (list)' }));
+    await waitFor(() => expect(saved).toEqual(['Pune Batch 1.pdf']));
+    await userEvent.click(row.getByRole('button', { name: 'Export PDF (details)' }));
+    await waitFor(() => expect(saved).toEqual(['Pune Batch 1.pdf', 'Pune Batch 1_Details.pdf']));
+    const pdfs = calls.filter((c) => c.url.includes('/manage/batches/b1/export.pdf'));
+    expect(pdfs.map((c) => [c.method, new URL(c.url, 'http://x').search])).toEqual([
+      ['GET', '?layout=list'],
+      ['GET', '?layout=details'],
+    ]);
+    expect(calls.some((c) => c.method === 'PATCH')).toBe(false);
+  });
+
+  it('a PDF that cannot be made says so, and the buttons can be used again', async () => {
+    mockApi({ exportPdf: () => json(503, { message: 'Service unavailable' }) });
+    const saved = saving();
+    renderAt('/manage/batches/b1');
+    await userEvent.click(await screen.findByRole('button', { name: 'Export PDF (details)' }));
+    expect(await screen.findByText('Could not export the batch to PDF. Please try again.')).toBeInTheDocument();
+    expect(saved).toEqual([]);
+    expect(screen.getByRole('button', { name: 'Export PDF (details)' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Export to Excel' })).toBeEnabled();
   });
 });

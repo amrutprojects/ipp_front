@@ -77,6 +77,13 @@ export function useCan(...permissions: [Permission, ...Permission[]]): boolean {
 /* Whether the signed-in panel user is the Super Admin (users, roles, the overview). */
 export const useIsSuper = () => !!useManage().user?.is_super;
 
+/*
+ * The Centre Auditor: approves the forms of their centre (approval.approve) and is not the Super Admin, who oversees the forms
+ * and approves none. The Documentation Team has no approval.approve.
+ */
+export const isCentreAuditor = (user: Admin | null | undefined) => !!user && !user.is_super && user.permissions.includes('approval.approve');
+export const useIsCentreAuditor = () => isCentreAuditor(useManage().user);
+
 /* A page that needs one of these permissions (or the Super Admin, with `superOnly`): anyone else is sent to `elsewhere`. */
 export function RequirePermission({
   children,

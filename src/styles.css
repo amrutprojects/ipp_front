@@ -834,6 +834,30 @@ table.tbl {
 .filters > .btn {
   flex: none;
 }
+/* A filter set by a link, with no dropdown of its own (Educational Status, from the Dashboard): its value and × to remove it. */
+.filter-tag {
+  align-self: end;
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 6px 5px 12px;
+  border: 1px solid var(--brand-600);
+  border-radius: 999px;
+  background: var(--brand-100);
+  color: var(--brand-700);
+  font-size: 13px;
+  font-weight: 650;
+}
+.filter-tag-x {
+  padding: 0 6px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
 @media (max-width: 900px) {
   .filters {
     flex-direction: column;
@@ -2665,6 +2689,50 @@ a.dash-row:focus-visible {
   margin: 0;
   font-size: 13px;
 }
+/* The title row: the Centre Auditor's educational status, then the export buttons, at the right. */
+.dash-head {
+  margin-bottom: 2px;
+}
+.dash-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--text-2);
+}
+.dash-status .inp {
+  width: auto;
+  min-width: 150px;
+  padding: 6px 10px;
+  font-size: 14px;
+  font-weight: 400;
+}
+/* The Centre Auditor's two cards: the forms with the Auditor, and the approved ones waiting for a batch. */
+.dash-auditor {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.dash-auditor .stat {
+  padding: 16px 18px;
+  border-color: var(--brand-600);
+  background: var(--brand-050);
+}
+.dash-auditor .stat b {
+  font-size: 32px;
+}
+.dash-auditor .stat span {
+  font-size: 14.5px;
+  font-weight: 650;
+  color: var(--text);
+}
+@media (max-width: 760px) {
+  .dash-auditor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 @media (max-width: 1280px) {
   .dash-groups {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2934,6 +3002,14 @@ a.dash-row:focus-visible {
 }
 .oa-card-h .muted {
   font-size: 12px;
+}
+/* A card's buttons (its exports), at the top right of its title row. */
+.oa-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+  align-self: center;
 }
 .oa-card-b {
   padding: 12px 16px 14px;

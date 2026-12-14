@@ -195,6 +195,9 @@ function mockApi(opts: Opts = {}) {
         headers: { 'Content-Disposition': `attachment; filename="IPP_Officer_${list}_2026-12-13.xlsx"` },
       });
     }
+    /* The PDFs, and the dashboard's "By centre" files: without a name (the page names them). */
+    if ([`${O}/applications/export.pdf`, `${O}/batches/export.pdf`, `${O}/dashboard/export.xlsx`, `${O}/dashboard/export.pdf`].includes(path))
+      return opts.exportAnswer ? opts.exportAnswer() : new Response(new Blob(['%PDF']), { status: 200 });
     if (path === `${O}/applications/app-1`) return json(200, { data: opts.detail ?? detail() });
     if (path.startsWith(`${O}/applications/app-1/documents/`)) return new Response(new Blob(['file'], { type: 'application/octet-stream' }), { status: 200 });
     if (path === `${O}/applications/app-1/approve` || path === `${O}/applications/app-2/approve`)
@@ -901,6 +904,86 @@ describe('Export to Excel of the officers\' lists', () => {
     answer(json(409, { message: 'There are more rows than one Excel sheet can hold. Narrow the filters and export again.', error: { code: 'EXPORT_TOO_LARGE' } }));
     expect(await screen.findByText('There are more rows than one Excel sheet can hold. Narrow the filters and export again.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Export to Excel' })).toBeEnabled();
+  });
+});
+
+describe('Export PDF of the officers\' lists and of the dashboard\'s "By centre"', () => {
+  function saving() {
+    const saved: string[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      saved.push(this.download);
+    });
+    return saved;
+  }
+  const d = new Date();
+  const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const sentTo = (calls: Call[], path: string) => calls.filter((c) => c.path === path).map((c) => Object.fromEntries(c.query));
+
+  it('Applications: PDF (list) and PDF (details) after Excel, with the same query as the Excel and the layout', async () => {
+    const calls = mockApi({ role: ['officer.view', 'officer.coep'] });
+    const saved = saving();
+    renderAt(`/manage/officer/applications?view=ALL&gender=${GENDERS[1]!.id}&q=Asha&sort=name&dir=DESC&page=2`);
+    const excel = await screen.findByRole('button', { name: 'Export to Excel' });
+    expect(excel.nextElementSibling).toHaveTextContent('Export PDF (list)');
+    expect(excel.nextElementSibling!.nextElementSibling).toHaveTextContent('Export PDF (details)');
+    await waitFor(() => expect(lastQuery(calls, '/manage/officer/applications')?.get('genderId')).toBe(GENDERS[1]!.id));
+    await userEvent.click(screen.getByRole('button', { name: 'Export PDF (list)' }));
+    await waitFor(() => expect(saved).toHaveLength(1));
+    await userEvent.click(screen.getByRole('button', { name: 'Export PDF (details)' }));
+    await waitFor(() => expect(saved).toHaveLength(2));
+    expect(saved).toEqual([`IPP_Officer_Applications_${today}.pdf`, `IPP_Officer_Applications_Details_${today}.pdf`]);
+    const query = { view: 'ALL', genderId: GENDERS[1]!.id, search: 'Asha', sortBy: 'name', sortOrder: 'DESC' };
+    expect(sentTo(calls, '/manage/officer/applications/export.pdf')).toEqual([
+      { ...query, layout: 'list' },
+      { ...query, layout: 'details' },
+    ]);
+    expect(writes(calls)).toEqual([]);
+  });
+
+  it('a batch\'s page: the PDFs are of the applications of that batch', async () => {
+    const calls = mockApi();
+    saving();
+    renderAt(`/manage/officer/batches/${BATCH_ID}`);
+    await userEvent.click(await screen.findByRole('button', { name: 'Export PDF (details)' }));
+    await waitFor(() => expect(sentTo(calls, '/manage/officer/applications/export.pdf')).toHaveLength(1));
+    expect(sentTo(calls, '/manage/officer/applications/export.pdf')[0]).toMatchObject({ batchId: BATCH_ID, layout: 'details' });
+  });
+
+  it('Batches: PDF (list) only, with the list\'s filters, without the page', async () => {
+    const calls = mockApi({ role: ['officer.view', 'officer.head_office'] });
+    const saved = saving();
+    renderAt('/manage/officer/batches?status=ONGOING&page=3');
+    await screen.findByRole('button', { name: 'Export to Excel' });
+    expect(screen.queryByRole('button', { name: 'Export PDF (details)' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Export PDF (list)' }));
+    await waitFor(() => expect(saved).toEqual([`IPP_Officer_Batches_${today}.pdf`]));
+    expect(sentTo(calls, '/manage/officer/batches/export.pdf')).toEqual([{ status: 'ONGOING', layout: 'list' }]);
+  });
+
+  it('"By centre": Excel and PDF (list) at the top of the card, of the centre the dashboard shows', async () => {
+    const calls = mockApi({ role: ['officer.view', 'officer.head_office'] });
+    const saved = saving();
+    renderAt('/manage/officer?centre=SHV');
+    const card = await screen.findByRole('region', { name: 'By centre' });
+    const buttons = within(card).getAllByRole('button');
+    expect(buttons.map((b) => b.textContent)).toEqual(['Export to Excel', 'Export PDF (list)']);
+    await userEvent.click(buttons[0]!);
+    await waitFor(() => expect(saved).toHaveLength(1));
+    await userEvent.click(buttons[1]!);
+    await waitFor(() => expect(saved).toHaveLength(2));
+    expect(saved).toEqual([`IPP_Officer_By_Centre_${today}.xlsx`, `IPP_Officer_By_Centre_${today}.pdf`]);
+    expect(lastQuery(calls, '/manage/officer/dashboard')?.get('centreCode')).toBe('SHV');
+    expect(sentTo(calls, '/manage/officer/dashboard/export.xlsx')).toEqual([{ centreCode: 'SHV' }]);
+    expect(sentTo(calls, '/manage/officer/dashboard/export.pdf')).toEqual([{ centreCode: 'SHV', layout: 'list' }]);
+  });
+
+  it('"By centre" of every centre: no centre is sent; a failure is told in the card', async () => {
+    const calls = mockApi({ exportAnswer: () => json(500, { message: 'internal' }) });
+    renderAt('/manage/officer');
+    const card = await screen.findByRole('region', { name: 'By centre' });
+    await userEvent.click(within(card).getByRole('button', { name: 'Export PDF (list)' }));
+    expect(await within(card).findByText('Could not export the figures by centre to PDF. Please try again.')).toBeInTheDocument();
+    expect(sentTo(calls, '/manage/officer/dashboard/export.pdf')).toEqual([{ layout: 'list' }]);
   });
 });
 

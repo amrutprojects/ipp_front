@@ -35,6 +35,8 @@ export interface ListFilters {
   created_to: string;
   /* Newest first unless chosen otherwise. */
   sort: StudentSort;
+  /* The form's educational status (Third Year, Final Year, Completed): no dropdown here, set by a link of the Dashboard. */
+  educational_status: EducationalStatus | '';
 }
 export const NO_FILTERS: ListFilters = {
   district_id: '',
@@ -49,7 +51,15 @@ export const NO_FILTERS: ListFilters = {
   created_from: '',
   created_to: '',
   sort: 'NEWEST',
+  educational_status: '',
 };
+
+/* The educational statuses of the form: these strings are the codes it stores. */
+export const EDUCATIONAL_STATUSES = ['Third Year', 'Final Year', 'Completed'] as const;
+export type EducationalStatus = (typeof EDUCATIONAL_STATUSES)[number];
+/* The status an address gives (?educational_status=Final%20Year); anything else = all (''). */
+export const educationalStatusOf = (value: string | null): EducationalStatus | '' =>
+  (EDUCATIONAL_STATUSES as readonly string[]).includes(value ?? '') ? (value as EducationalStatus) : '';
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -58,7 +68,8 @@ const CHECKS: readonly string[] = ['VERIFIED', 'NOT_VERIFIED'];
 /*
  * The filters a link opens the list with (the Dashboard's figures, Batches): ?application_stage= (or SUBMITTED, the
  * Form submitted tile), ?district_id=, ?caste_id=, ?technology_id=, ?gender_id=, ?disability= (Yes, No), ?centre_id=, ?documents=, ?final=, ?created_from=,
- * ?created_to=, ?sort= (NAME_ASC, NAME_DESC, OLDEST, NEWEST). A value the list does not offer is left out.
+ * ?created_to=, ?sort= (NAME_ASC, NAME_DESC, OLDEST, NEWEST), ?educational_status= (Third Year, Final Year, Completed). A value
+ * the list does not offer is left out.
  */
 export function filtersFromAddress(params: URLSearchParams): ListFilters {
   const id = (key: string) => (UUID.test(params.get(key) ?? '') ? params.get(key)! : '');
@@ -82,6 +93,8 @@ export function filtersFromAddress(params: URLSearchParams): ListFilters {
     created_from: day('created_from'),
     created_to: day('created_to'),
     sort: sort ?? NO_FILTERS.sort,
+    /* No dropdown in the panel either: the Centre Auditor's Dashboard opens the list with it. */
+    educational_status: educationalStatusOf(params.get('educational_status')),
   };
 }
 
@@ -238,6 +251,21 @@ export default function StudentFilters({
             ))}
           </select>
         </label>
+        {/* No dropdown of its own: shown while a link has set it, and removed here or with Clear filters. */}
+        {value.educational_status ? (
+          <div className="filter-tag">
+            <span>Educational Status: {value.educational_status}</span>
+            <button
+              type="button"
+              className="filter-tag-x"
+              aria-label="Remove the Educational Status filter"
+              title="Remove this filter"
+              onClick={() => onChange({ educational_status: '' })}
+            >
+              <span aria-hidden="true">×</span>
+            </button>
+          </div>
+        ) : null}
         {dateRangeIssue(value) ? (
           <span className="err" role="alert">
             {dateRangeIssue(value)}
