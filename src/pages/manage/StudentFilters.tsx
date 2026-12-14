@@ -108,7 +108,7 @@ export function countOf(code: string, summary: Summary | null): number | undefin
   return (summary?.counts as Record<string, number> | undefined)?.[code] ?? approvals?.[code];
 }
 
-function Choice({
+export function Choice({
   label,
   all,
   value,

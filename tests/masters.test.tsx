@@ -760,3 +760,82 @@ describe('Masters: a view-only account', () => {
     expect(screen.queryByRole('region', { name: 'Centre-wise technologies' })).not.toBeInTheDocument();
   });
 });
+
+describe('Masters: a centre renames its own technology', () => {
+  const SHARED =
+    'This technology is also given to a centre that is not yours: only the Super Admin can rename it (Masters → Technologies).';
+  /* Satara has T03 (ticked) and T09 (unticked); T01 is of another of the user's centres, so it can be ticked, not renamed. */
+  const satara = { ...CENTRE_TECH[1]!, codes: ['T03'], own_codes: ['T03', 'T09'] };
+  const renamed = (path: string, body: unknown) => {
+    const { name_en, name_mr } = body as { name_en: string; name_mr: string };
+    return json(200, { data: { centre: satara, code: path.split('/').pop(), name_en, name_mr: name_mr || null } });
+  };
+
+  it('Edit changes its English and Marathi names only, never its code; what is ticked and not saved stays', async () => {
+    const calls = mockApi({
+      role: ['technologies.view', 'technologies.edit'],
+      centres: [satara],
+      choices: ['T01', 'T03', 'T09'],
+      write: (method, path, body) => (method === 'PATCH' ? renamed(path, body) : undefined),
+    });
+    renderAt('/manage/masters/technologies');
+    const section = await screen.findByRole('region', { name: 'Centre-wise technologies' });
+    await within(section).findByRole('checkbox', { name: /T03 Web Design/ });
+    /* Only the centre's own have Edit. */
+    expect(within(section).getAllByRole('button', { name: /^Edit the name of / }).map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Edit the name of Web Design (T03)',
+      'Edit the name of Old Track (T09)',
+    ]);
+    await userEvent.click(within(section).getByRole('checkbox', { name: /T01 Data Analytics/ }));
+
+    await userEvent.click(within(section).getByRole('button', { name: 'Edit the name of Web Design (T03)' }));
+    const dialog = screen.getByRole('dialog', { name: 'Edit Web Design' });
+    expect(within(dialog).getByText(/stays the same: only the name changes/)).toHaveTextContent('Code T03 stays the same: only the name changes.');
+    const name = within(dialog).getByLabelText(/^Name \(English\)/);
+    expect(name).toHaveValue('Web Design');
+    await userEvent.clear(name);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(within(dialog).getByText('Enter the name of the technology.')).toBeInTheDocument();
+    expect(writes(calls)).toEqual([]);
+    await userEvent.type(name, ' Web Design & Development ');
+    await userEvent.type(within(dialog).getByLabelText('Name (Marathi, optional)'), 'वेब डिझाइन');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+    expect(
+      await within(section).findByText(
+        'Saved: T03 is now named "Web Design & Development". Its code stays; forms and batches that have it show the new name.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(writes(calls)).toEqual([
+      ['PATCH', '/manage/technologies/centres/c2/technologies/T03', { name_en: 'Web Design & Development', name_mr: 'वेब डिझाइन' }],
+    ]);
+    expect(within(section).getByRole('checkbox', { name: /T03 Web Design & Development/ })).toBeChecked();
+    expect(within(section).getByRole('checkbox', { name: /T01 Data Analytics/ })).toBeChecked();
+  });
+
+  it('a refusal is shown in the dialog, which stays open; without technologies.edit there is no Edit', async () => {
+    mockApi({
+      role: ['technologies.view', 'technologies.edit'],
+      centres: [satara],
+      choices: ['T03', 'T09'],
+      write: () => json(409, { success: false, message: SHARED, error: { code: 'CONFLICT' } }),
+    });
+    const { unmount } = renderAt('/manage/masters/technologies');
+    const section = await screen.findByRole('region', { name: 'Centre-wise technologies' });
+    await userEvent.click(await within(section).findByRole('button', { name: 'Edit the name of Old Track (T09)' }));
+    const dialog = screen.getByRole('dialog', { name: 'Edit Old Track' });
+    await userEvent.type(within(dialog).getByLabelText(/^Name \(English\)/), ' 2');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(await within(dialog).findByText(SHARED)).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Edit Old Track' })).toBeInTheDocument();
+    unmount();
+    vi.restoreAllMocks();
+
+    mockApi({ role: ['technologies.view'], centres: [satara], choices: ['T03', 'T09'] });
+    renderAt('/manage/masters/technologies');
+    const viewOnly = await screen.findByRole('region', { name: 'Centre-wise technologies' });
+    await within(viewOnly).findByRole('checkbox', { name: /T03 Web Design/ });
+    expect(within(viewOnly).queryByRole('button', { name: /^Edit/ })).not.toBeInTheDocument();
+  });
+});

@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import App from '../src/App';
@@ -126,6 +126,8 @@ interface Opts {
   exportXlsx?: () => Response;
   /* GET /manage/batches/b1 (DETAIL when not given). */
   detail?: BatchDetail;
+  /* GET /manage/filters (no choices but a stage when not given; 'fail' = a server error). */
+  filters?: object | 'fail';
 }
 /* Technologies are centre-wise (GET /edp/options → centre_technologies): every test centre offers these. */
 const CENTRE_TECHNOLOGIES = Object.fromEntries(['c1', 'c2', 'c3', 'c9'].map((c) => [c, ['T01', 'T02', 'T03', 'T04', 'T05', 'T06']]));
@@ -149,8 +151,8 @@ function mockApi(opts: Opts = {}) {
         },
       });
     if (url.endsWith('/manage/filters'))
-      return json(200, {
-        data: { districts: [], categories: [], centres: [], stages: [{ code: 'BATCH', label: 'Approved: waiting for a batch' }] },
+      return opts.filters === 'fail' ? json(500, { message: 'Server error' }) : json(200, {
+        data: opts.filters ?? { districts: [], categories: [], centres: [], stages: [{ code: 'BATCH', label: 'Approved: waiting for a batch' }] },
       });
     if (url.endsWith('/manage/settings/batch-sizes'))
       return opts.size
@@ -717,6 +719,161 @@ describe('Batches (tracking panel)', () => {
     renderAt('/manage/batches/unknown');
     expect(await screen.findByText('Batch not found')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '← Batches' })).toHaveAttribute('href', '/manage/batches');
+  });
+});
+
+describe('Batches: filters', () => {
+  const C1 = 'c1111111-1111-4111-8111-111111111111';
+  const TECH = 'e1111111-1111-4111-8111-111111111111';
+  const FILTERS = {
+    districts: [
+      { id: PUNE, name: 'Pune' },
+      { id: SATARA, name: 'Satara' },
+    ],
+    categories: [],
+    centres: [{ id: C1, name: 'Pune Centre' }],
+    technologies: [{ id: TECH, name: 'Data Analytics' }],
+    stages: [],
+  };
+  const lists = (calls: { url: string }[]) => calls.filter((c) => c.url.includes('/manage/batches?'));
+  const asked = (calls: { url: string }[]) => Object.fromEntries(new URL(lists(calls).at(-1)!.url, 'http://x').searchParams);
+  const texts = (el: HTMLElement) => within(el).getAllByRole('option').map((o) => o.textContent);
+  const filterBar = () => within(screen.getByRole('group', { name: 'Batch filters' }));
+  const LABELS = [
+    'District',
+    'Centre',
+    'Technology',
+    'Delivery mode',
+    'Batch status',
+    'Capacity',
+    'Where the students are',
+    'Rejected students',
+    'Created from',
+    'Created to',
+    'Start date from',
+    'Start date to',
+    'Sort',
+  ];
+
+  it('sends every filter to the list; a wrong date range is told and not asked for; Clear filters empties them', async () => {
+    const calls = mockApi({ filters: FILTERS });
+    renderAt('/manage/batches');
+    await screen.findByRole('row', { name: /Pune Batch 1/ });
+    const bar = filterBar();
+    for (const label of LABELS) expect(bar.getByLabelText(label)).toBeInTheDocument();
+    await waitFor(() => expect(texts(bar.getByLabelText('District'))).toEqual(['All districts', 'Pune', 'Satara']));
+    expect(texts(bar.getByLabelText('Centre'))).toEqual(['All centres', 'Pune Centre']);
+    expect(texts(bar.getByLabelText('Technology'))).toEqual(['All technologies', 'Data Analytics']);
+    expect(texts(bar.getByLabelText('Delivery mode'))).toEqual(['All modes', 'Offline (classroom)', 'Online', 'Blended']);
+    expect(texts(bar.getByLabelText('Batch status'))).toEqual(['All', 'Not started', 'Ready to start', 'Ongoing', 'Ended']);
+    expect(texts(bar.getByLabelText('Capacity'))).toEqual(['All', 'Complete', 'Incomplete']);
+    expect(texts(bar.getByLabelText('Where the students are'))).toEqual([
+      'Anywhere',
+      'Divisional Officer',
+      'COEP',
+      'Head Office',
+      'Super Admin',
+      'Final approved',
+      'Sent back to the Auditor',
+    ]);
+    expect(texts(bar.getByLabelText('Rejected students'))).toEqual(['All', 'Has rejected students', 'No rejected students']);
+    expect(asked(calls)).toEqual({ page: '1', limit: '25' });
+
+    await userEvent.selectOptions(bar.getByLabelText('District'), 'Pune');
+    await userEvent.selectOptions(bar.getByLabelText('Centre'), 'Pune Centre');
+    await userEvent.selectOptions(bar.getByLabelText('Technology'), 'Data Analytics');
+    await userEvent.selectOptions(bar.getByLabelText('Delivery mode'), 'Online');
+    await userEvent.selectOptions(bar.getByLabelText('Batch status'), 'Ready to start');
+    await userEvent.selectOptions(bar.getByLabelText('Capacity'), 'Incomplete');
+    await userEvent.selectOptions(bar.getByLabelText('Where the students are'), 'Sent back to the Auditor');
+    await userEvent.selectOptions(bar.getByLabelText('Rejected students'), 'Has rejected students');
+    fireEvent.change(bar.getByLabelText('Created from'), { target: { value: '2026-11-01' } });
+    fireEvent.change(bar.getByLabelText('Created to'), { target: { value: '2026-11-30' } });
+    fireEvent.change(bar.getByLabelText('Start date from'), { target: { value: '2026-12-01' } });
+    fireEvent.change(bar.getByLabelText('Start date to'), { target: { value: '2026-12-31' } });
+    await userEvent.selectOptions(bar.getByLabelText('Sort'), 'Alphabetically (A-Z)');
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search batches' }), 'pune');
+    await waitFor(() =>
+      expect(asked(calls)).toEqual({
+        page: '1',
+        limit: '25',
+        search: 'pune',
+        district_id: PUNE,
+        centre_id: C1,
+        technology_id: TECH,
+        delivery_mode: 'ONLINE',
+        status: 'READY',
+        capacity: 'NOT_FULL',
+        place: 'AUDITOR',
+        rejected: 'YES',
+        created_from: '2026-11-01',
+        created_to: '2026-11-30',
+        start_from: '2026-12-01',
+        start_to: '2026-12-31',
+        sortBy: 'name',
+        sortOrder: 'ASC',
+      }),
+    );
+    expect(bar.getByLabelText('Created to')).toHaveAttribute('min', '2026-11-01');
+
+    /* The end before the start: said at the filters, and the list is not asked for it. */
+    const before = lists(calls).length;
+    fireEvent.change(bar.getByLabelText('Start date to'), { target: { value: '2026-11-15' } });
+    expect(await bar.findByRole('alert')).toHaveTextContent('End date must be on or after the start date');
+    expect(lists(calls)).toHaveLength(before);
+
+    await userEvent.click(bar.getByRole('button', { name: 'Clear filters' }));
+    await waitFor(() => expect(asked(calls)).toEqual({ page: '1', limit: '25' }));
+    expect(bar.queryByRole('alert')).not.toBeInTheDocument();
+    for (const label of LABELS.slice(0, -1)) expect(bar.getByLabelText(label)).toHaveValue('');
+    expect(bar.getByLabelText('Sort')).toHaveValue('NEWEST');
+    expect(screen.getByRole('searchbox', { name: 'Search batches' })).toHaveValue('');
+  });
+
+  it('opens with the filters of its address (a value it does not offer is left out)', async () => {
+    const calls = mockApi({ filters: FILTERS, batches: [] });
+    renderAt(`/manage/batches?status=ENDED&place=COEP&centre_id=${C1}&search=pune&sort=OLDEST&capacity=FULL&district_id=x&start_from=2026-1-1`);
+    expect(await screen.findByText('No batches match.')).toBeInTheDocument();
+    const bar = filterBar();
+    expect(bar.getByLabelText('Batch status')).toHaveValue('ENDED');
+    expect(bar.getByLabelText('Where the students are')).toHaveValue('COEP');
+    await waitFor(() => expect(bar.getByLabelText('Centre')).toHaveValue(C1));
+    expect(bar.getByLabelText('Capacity')).toHaveValue('');
+    expect(bar.getByLabelText('District')).toHaveValue('');
+    expect(bar.getByLabelText('Start date from')).toHaveValue('');
+    expect(bar.getByLabelText('Sort')).toHaveValue('OLDEST');
+    expect(screen.getByRole('searchbox', { name: 'Search batches' })).toHaveValue('pune');
+    expect(asked(calls)).toEqual({
+      page: '1',
+      limit: '25',
+      search: 'pune',
+      status: 'ENDED',
+      place: 'COEP',
+      centre_id: C1,
+      sortBy: 'createdAt',
+      sortOrder: 'ASC',
+    });
+  });
+
+  it('Final approved is a choice only for those who see final approval; no filter set: "No batches yet."', async () => {
+    mockApi({ role: CENTRE_ALL.filter((p) => p !== 'final_approved.view'), batches: [] });
+    renderAt('/manage/batches');
+    expect(await screen.findByText('No batches yet.')).toBeInTheDocument();
+    expect(texts(filterBar().getByLabelText('Where the students are'))).toEqual([
+      'Anywhere',
+      'Divisional Officer',
+      'COEP',
+      'Head Office',
+      'Super Admin',
+      'Sent back to the Auditor',
+    ]);
+  });
+
+  it('says so when the filter choices cannot be loaded', async () => {
+    const calls = mockApi({ batches: [], filters: 'fail' });
+    renderAt('/manage/batches');
+    expect(await screen.findByText('Could not load the filter choices. Choose Refresh to try again.')).toBeInTheDocument();
+    expect(lists(calls).length).toBeGreaterThan(0);
   });
 });
 

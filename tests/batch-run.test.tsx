@@ -1,11 +1,14 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { BatchRunCell, BatchRunHistory } from '../src/pages/manage/BatchRun';
+import { BatchRunCell, BatchRunHistory, programToday, startDateIssues, startDates } from '../src/pages/manage/BatchRun';
+import { plusMonths } from '../src/pages/manage/batchPlan';
 import type { Batch, BatchDetail, BatchMember, BatchRun } from '../src/types';
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
+/* A day so many days after another (YYYY-MM-DD). */
+const plusDays = (day: string, days: number) => new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 const NOT_STARTED: BatchRun = { status: 'NOT_STARTED', ready: true, started_at: null, started_by: null, ended_at: null, ended_by: null };
 const batchOf = (run: BatchRun, over: Partial<Batch> = {}): Batch => ({
   id: 'b1',
@@ -141,7 +144,7 @@ describe('starting a batch', () => {
     expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 
-  it('then asks the e-mail, password and start date and time, shows a wrong password, and starts', async () => {
+  it('then asks the e-mail, password and the batch’s start and end dates (no time): a past saved start date is told at once and must be changed; a wrong password is shown; it starts', async () => {
     let wrong = true;
     const calls = mockApi(() =>
       wrong
@@ -154,6 +157,7 @@ describe('starting a batch', () => {
           }),
     );
     const onChanged = vi.fn();
+    /* Its saved dates: 1 December 2026 – 28 February 2027 (the start is past). */
     render(<BatchRunCell batch={batchOf(NOT_STARTED)} canEdit onChanged={onChanged} />);
     await userEvent.click(screen.getByRole('button', { name: 'Start batch' }));
     await screen.findByRole('cell', { name: 'Asha' });
@@ -161,16 +165,40 @@ describe('starting a batch', () => {
     expect(screen.getByRole('alertdialog', { name: 'Start batch: please confirm' })).toBeInTheDocument();
 
     const dialog = () => screen.getByRole('alertdialog');
-    /* Nothing is sent without them. */
+    /* Days only, the batch's own as saved; the past start date is told at once. */
+    expect(screen.queryByLabelText(/date and time/)).toBeNull();
+    const today = programToday();
+    const from = screen.getByLabelText(/^Start date/) as HTMLInputElement;
+    const to = screen.getByLabelText(/^End date/) as HTMLInputElement;
+    expect([from.type, to.type]).toEqual(['date', 'date']);
+    expect([from.value, to.value]).toEqual(['2026-12-01', '2027-02-28']);
+    expect(from.min).toBe(today);
+    expect(from).toHaveAccessibleDescription('The start date cannot be before today: choose today or a later date.');
+    expect(from).toHaveAttribute('aria-invalid', 'true');
+
+    /* Nothing is sent without the e-mail, the password and a start date of today or later. */
     await userEvent.click(within(dialog()).getByRole('button', { name: 'Start batch' }));
     expect(screen.getByText('Email is required')).toBeInTheDocument();
     expect(screen.getByText('Password is required')).toBeInTheDocument();
-
     await userEvent.type(screen.getByLabelText(/^Email/), 'auditor@example.test');
     await userEvent.type(screen.getByLabelText(/^Password/), 'wrong');
-    const at = screen.getByLabelText(/^Start date and time/) as HTMLInputElement;
-    await userEvent.clear(at);
-    await userEvent.type(at, '2026-11-28T10:00');
+    await userEvent.click(within(dialog()).getByRole('button', { name: 'Start batch' }));
+    expect(from).toHaveAccessibleDescription('The start date cannot be before today: choose today or a later date.');
+    expect(calls.filter((c) => c.method === 'POST')).toEqual([]);
+
+    /* A later start date: fine; the saved end date stays as it is. */
+    const later = plusDays(today, 7);
+    fireEvent.change(from, { target: { value: later } });
+    expect(from).toHaveAccessibleDescription('As set for this batch; you can change it. Today or a later date.');
+    expect(to.value).toBe('2027-02-28');
+    fireEvent.change(to, { target: { value: later } });
+    expect(to).toHaveAccessibleDescription('End date must be after the start date');
+    await userEvent.click(within(dialog()).getByRole('button', { name: 'Start batch' }));
+    expect(calls.filter((c) => c.method === 'POST')).toEqual([]);
+    const until = plusDays(today, 100);
+    fireEvent.change(to, { target: { value: until } });
+    expect(to).toHaveAccessibleDescription('As set for this batch; you can change it. After the start date.');
+
     await userEvent.click(within(dialog()).getByRole('button', { name: 'Start batch' }));
     expect(await screen.findByText('The email or password is not right.')).toBeInTheDocument();
     expect(onChanged).not.toHaveBeenCalled();
@@ -185,8 +213,93 @@ describe('starting a batch', () => {
     expect(sent[1]!.body).toEqual({
       email: 'auditor@example.test',
       password: 'Right-Pass1',
-      at: new Date('2026-11-28T10:00').toISOString(),
+      start_date: later,
+      end_date: until,
     });
+  });
+
+  it('sends the batch’s saved dates as they are when its start is today or later', async () => {
+    const calls = mockApi(() => json(200, { data: { ...batchOf({ ...NOT_STARTED, status: 'ONGOING' }), members: [], runs: [] } }));
+    const [from, to] = [plusDays(programToday(), 5), plusDays(programToday(), 95)];
+    const onChanged = vi.fn();
+    render(<BatchRunCell batch={batchOf(NOT_STARTED, { start_date: from, end_date: to })} canEdit onChanged={onChanged} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Start batch' }));
+    await screen.findByRole('cell', { name: 'Asha' });
+    await userEvent.click(screen.getByRole('button', { name: 'Yes, continue' }));
+    expect([(screen.getByLabelText(/^Start date/) as HTMLInputElement).value, (screen.getByLabelText(/^End date/) as HTMLInputElement).value]).toEqual([from, to]);
+    expect(screen.getByLabelText(/^Start date/)).toHaveAccessibleDescription('As set for this batch; you can change it. Today or a later date.');
+    await userEvent.type(screen.getByLabelText(/^Email/), 'auditor@example.test');
+    await userEvent.type(screen.getByLabelText(/^Password/), 'Right-Pass1');
+    await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Start batch' }));
+    await vi.waitFor(() => expect(onChanged).toHaveBeenCalled());
+    expect(calls.find((c) => c.method === 'POST')!.body).toEqual({
+      email: 'auditor@example.test',
+      password: 'Right-Pass1',
+      start_date: from,
+      end_date: to,
+    });
+  });
+
+  it('a batch without dates: today and three months on, the end following the start until it is typed', async () => {
+    mockApi(() => json(404, {}));
+    render(<BatchRunCell batch={batchOf(NOT_STARTED, { start_date: null, end_date: null })} canEdit onChanged={() => {}} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Start batch' }));
+    await screen.findByRole('cell', { name: 'Asha' });
+    await userEvent.click(screen.getByRole('button', { name: 'Yes, continue' }));
+    const today = programToday();
+    const from = screen.getByLabelText(/^Start date/) as HTMLInputElement;
+    const to = screen.getByLabelText(/^End date/) as HTMLInputElement;
+    expect([from.value, to.value]).toEqual([today, plusMonths(today, 3)]);
+    expect(from).toHaveAccessibleDescription('Not set for this batch: today is filled in.');
+    expect(to).toHaveAccessibleDescription('Not set for this batch: three months after the start date is filled in.');
+    const later = plusDays(today, 10);
+    fireEvent.change(from, { target: { value: later } });
+    expect(to.value).toBe(plusMonths(later, 3));
+    const until = plusDays(today, 200);
+    fireEvent.change(to, { target: { value: until } });
+    fireEvent.change(from, { target: { value: plusDays(today, 11) } });
+    expect(to.value).toBe(until);
+  });
+
+  it('opens with the batch’s own dates, as saved, also a past start date', () => {
+    expect(startDates({ start_date: '2026-12-20', end_date: '2027-03-20' }, '2026-12-14')).toEqual({
+      from: '2026-12-20',
+      to: '2027-03-20',
+      savedFrom: true,
+      savedTo: true,
+    });
+    expect(startDates({ start_date: '2026-12-01', end_date: '2027-03-01' }, '2026-12-14')).toMatchObject({ from: '2026-12-01', to: '2027-03-01' });
+    /* One it does not have: today for the start, three months after the start for the end. */
+    expect(startDates({ start_date: '2026-12-14', end_date: null }, '2026-12-14')).toEqual({
+      from: '2026-12-14',
+      to: '2027-03-14',
+      savedFrom: true,
+      savedTo: false,
+    });
+    expect(startDates({ start_date: null, end_date: '2027-01-31' }, '2026-12-14')).toEqual({
+      from: '2026-12-14',
+      to: '2027-01-31',
+      savedFrom: false,
+      savedTo: true,
+    });
+    expect(startDates({ start_date: null, end_date: null }, '2026-11-30')).toEqual({
+      from: '2026-11-30',
+      to: '2027-02-28',
+      savedFrom: false,
+      savedTo: false,
+    });
+  });
+
+  it('checks the start and end dates as the API does', () => {
+    const today = '2026-12-14';
+    expect(startDateIssues('2026-12-14', '2026-12-15', today)).toEqual({});
+    expect(startDateIssues('2027-01-05', '2027-04-05', today)).toEqual({});
+    expect(startDateIssues('2026-12-13', '2027-03-13', today)).toEqual({
+      start_date: 'The start date cannot be before today: choose today or a later date.',
+    });
+    expect(startDateIssues('2026-12-20', '2026-12-20', today)).toEqual({ end_date: 'End date must be after the start date' });
+    expect(startDateIssues('', '', today)).toEqual({ start_date: 'Start date is required', end_date: 'End date is required' });
+    expect(startDateIssues('2026-02-30', '0026-01-01', today)).toEqual({ start_date: 'Enter a valid start date', end_date: 'Enter a valid end date' });
   });
 
   it('leaves the e-mail and password to be typed: nothing fills them in', async () => {
