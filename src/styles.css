@@ -6087,3 +6087,16 @@ table.perm-cards,
     align-content: flex-start;
   }
 }
+
+/* Masters → Technologies, a centre's technology: its tick, and Edit (its name) at the end of the row. */
+.tech-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.tech-row .check-row {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

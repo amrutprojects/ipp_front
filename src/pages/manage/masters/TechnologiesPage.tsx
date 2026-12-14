@@ -14,6 +14,14 @@ interface Added {
   new: boolean;
 }
 
+/* PATCH /manage/technologies/centres/:id/technologies/:code: the centre as it is now, and the technology's new names. */
+interface Renamed {
+  centre: CentreTechnologies;
+  code: string;
+  name_en: string;
+  name_mr: string | null;
+}
+
 /*
  * Centre-wise technologies: each centre offers its own, and a student of the centre (and its auditor filling in the form)
  * chooses from these only; a centre with none offers none. A user of some centres (an auditor) sees only their centres, ticks
@@ -39,6 +47,8 @@ function CentreTechnologiesSection({ version, onAdded }: { version: number; onAd
   const [nameIssue, setNameIssue] = useState('');
   const [done, setDone] = useState('');
   const [busy, setBusy] = useState(false);
+  /* The technology whose name is being changed (Edit). */
+  const [renaming, setRenaming] = useState<MasterOption | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -184,17 +194,33 @@ function CentreTechnologiesSection({ version, onAdded }: { version: number; onAd
               {offered.length ? (
                 <div className="check-list">
                   {offered.map((t) => (
-                    <label key={t.value} className="check-row">
-                      <input
-                        type="checkbox"
-                        checked={codes.includes(t.value)}
-                        onChange={(e) => toggle(t.value, e.target.checked)}
-                      />
-                      <span>
-                        <span className="mono muted fs13">{t.value}</span> {t.name_en}
-                        {t.is_active ? null : <span className="muted"> (switched off: not offered)</span>}
-                      </span>
-                    </label>
+                    <div key={t.value} className="tech-row">
+                      <label className="check-row">
+                        <input
+                          type="checkbox"
+                          checked={codes.includes(t.value)}
+                          onChange={(e) => toggle(t.value, e.target.checked)}
+                        />
+                        <span>
+                          <span className="mono muted fs13">{t.value}</span> {t.name_en}
+                          {t.is_active ? null : <span className="muted"> (switched off: not offered)</span>}
+                        </span>
+                      </label>
+                      {/* Only the centre's own (ticked or not) can be renamed here; its code stays. */}
+                      {canEdit && own.includes(t.value) ? (
+                        <button
+                          type="button"
+                          className="btn ghost sm"
+                          aria-label={`Edit the name of ${t.name_en} (${t.value})`}
+                          onClick={() => {
+                            clearNotes();
+                            setRenaming(t);
+                          }}
+                        >
+                          Edit
+                        </button>
+                      ) : null}
+                    </div>
                   ))}
                 </div>
               ) : (
@@ -257,7 +283,91 @@ function CentreTechnologiesSection({ version, onAdded }: { version: number; onAd
           ) : null}
         </>
       ) : null}
+      {renaming && centre ? (
+        <RenameTechnologyDialog
+          centre={centre}
+          technology={renaming}
+          onClose={() => setRenaming(null)}
+          onRenamed={(r) => {
+            setRenaming(null);
+            replaceCentre(r.centre);
+            /* Only the names change: what is ticked and not saved yet stays as it is. */
+            setTechnologies((list) => list.map((t) => (t.value === r.code ? { ...t, name_en: r.name_en, name_mr: r.name_mr } : t)));
+            setDone(`Saved: ${r.code} is now named "${r.name_en}". Its code stays; forms and batches that have it show the new name.`);
+            onAdded();
+          }}
+        />
+      ) : null}
     </section>
+  );
+}
+
+/*
+ * Edit of a technology of the centre: its English and Marathi names only. Its code never changes, so every form, batch and
+ * report that has it shows the new name. Refused when a centre that is not the user's has it too, or when the centre has
+ * another technology of that name.
+ */
+function RenameTechnologyDialog({
+  centre,
+  technology,
+  onClose,
+  onRenamed,
+}: {
+  centre: CentreTechnologies;
+  technology: MasterOption;
+  onClose: () => void;
+  onRenamed: (r: Renamed) => void;
+}) {
+  const [nameEn, setNameEn] = useState(technology.name_en);
+  const [nameMr, setNameMr] = useState(technology.name_mr ?? '');
+  const save = async () => {
+    const res = await api<Renamed>(
+      `/manage/technologies/centres/${encodeURIComponent(centre.centre_id)}/technologies/${encodeURIComponent(technology.value)}`,
+      { method: 'PATCH', realm: 'manage', body: { name_en: nameEn.trim(), name_mr: nameMr.trim() } },
+    );
+    onRenamed(res.data);
+  };
+  return (
+    <FormDialog
+      title={`Edit ${technology.name_en}`}
+      submit="Save"
+      check={() => ({ name_en: !nameEn.trim() ? 'Enter the name of the technology.' : '' })}
+      save={save}
+      onClose={onClose}
+    >
+      {(errors) => (
+        <div className="grid one">
+          <p className="muted fs13" style={{ margin: 0 }}>
+            Code <span className="mono">{technology.value}</span> stays the same: only the name changes.
+          </p>
+          <Field
+            id="rename-tech-name-en"
+            label="Name (English)"
+            error={errors.name_en ?? errors['body.name_en']}
+            hint={`${centre.centre} cannot have two technologies of the same name.`}
+          >
+            <input
+              id="rename-tech-name-en"
+              className="inp"
+              value={nameEn}
+              maxLength={150}
+              onChange={(e) => setNameEn(e.target.value)}
+              data-autofocus
+            />
+          </Field>
+          <Field id="rename-tech-name-mr" label="Name (Marathi, optional)" required={false} error={errors['body.name_mr']}>
+            <input
+              id="rename-tech-name-mr"
+              className="inp"
+              lang="mr"
+              value={nameMr}
+              maxLength={150}
+              onChange={(e) => setNameMr(e.target.value)}
+            />
+          </Field>
+        </div>
+      )}
+    </FormDialog>
   );
 }
 

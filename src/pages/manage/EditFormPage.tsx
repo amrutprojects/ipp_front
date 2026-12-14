@@ -5,7 +5,8 @@ import { DocumentField } from '../../components/DocumentField';
 import { StepFields, useFocusWrong, useFormRules } from '../../components/FormFields';
 import { Notice, useOptions } from '../../components/ui';
 import { buildModel } from '../../form';
-import type { ApplicantDetail, Form, Options } from '../../types';
+import { useManage } from '../../session';
+import type { Admin, ApplicantDetail, Form, Options } from '../../types';
 import { checkFields, fileIssue } from '../../validation';
 import { ManageShell } from './ManageLayout';
 
@@ -62,6 +63,17 @@ export default function EditFormPage() {
   );
 }
 
+/*
+ * The centres a user of some centres may move the student to: only theirs (the server refuses another), so another centre and
+ * its technologies are never shown; the student's own stays. A user of every centre: every active centre.
+ */
+export function ownCentresOnly(options: Options, user: Admin | null, current: string | undefined): Options {
+  if (!user || user.all_centres || !user.centres || !options.centres) return options;
+  const mine = new Set(user.centres.map((c) => c.id.toLowerCase()));
+  const kept = (current ?? '').toLowerCase();
+  return { ...options, centres: options.centres.filter((c) => mine.has(c.id.toLowerCase()) || c.id.toLowerCase() === kept) };
+}
+
 function EditForm({
   id,
   detail,
@@ -74,8 +86,10 @@ function EditForm({
   onDetail: (d: ApplicantDetail) => void;
 }) {
   const navigate = useNavigate();
-  /* The panel is in English. */
-  const model = useMemo(() => buildModel(options, 'en'), [options]);
+  const { user } = useManage();
+  const centreNow = detail.form.centre_id;
+  /* The panel is in English; the Centre offers only the user's centres. */
+  const model = useMemo(() => buildModel(ownCentresOnly(options, user, centreNow), 'en'), [options, user, centreNow]);
   /* The saved values (own fields included); the Aadhaar number is never sent here. */
   const [original] = useState<Form>(() => ({
     ...(Object.fromEntries((detail.view_fields ?? []).map((f) => [f.key, f.value ?? ''])) as Form),
