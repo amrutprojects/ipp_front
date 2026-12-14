@@ -378,17 +378,33 @@ export function Modal({
   );
 }
 
-export const fmtDate = (iso: string | null | undefined, withTime = true) =>
-  iso
-    ? new Date(iso).toLocaleString('en-IN', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-        ...(withTime ? { hour: '2-digit', minute: '2-digit' } : {}),
-      })
-    : '—';
+/* A moment's parts where the program is run (Asia/Kolkata), whatever the browser's own time zone. */
+const programClock = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Kolkata',
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h12',
+});
 
-export const ddmmyyyy = (iso: string) => {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
-  return m ? `${m[3]}/${m[2]}/${m[1]}` : iso || '—';
+/*
+ * Every date the screens show: DD/MM/YYYY. A day (YYYY-MM-DD) is shown as that day, never moved by a time zone; a moment (an ISO
+ * time) as its day in Asia/Kolkata, with its time unless withTime is false: "14/12/2026, 04:05 pm". '—' = none; any other text is
+ * shown as it came (never read as a month-first date).
+ */
+export const fmtDate = (iso: string | null | undefined, withTime = true): string => {
+  if (!iso) return '—';
+  const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (day) return `${day[3]}/${day[2]}/${day[1]}`;
+  const at = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(iso) ? new Date(iso) : null;
+  if (!at || Number.isNaN(at.getTime())) return iso;
+  const p: Record<string, string> = {};
+  for (const { type, value } of programClock.formatToParts(at)) p[type] = value;
+  const date = `${p.day}/${p.month}/${p.year}`;
+  return withTime ? `${date}, ${(p.hour ?? '').padStart(2, '0')}:${p.minute} ${(p.dayPeriod ?? '').toLowerCase()}` : date;
 };
+
+/* A date without its time: DD/MM/YYYY. */
+export const ddmmyyyy = (iso: string | null | undefined) => fmtDate(iso, false);

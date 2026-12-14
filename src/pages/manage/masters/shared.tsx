@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ApiError } from '../../../api';
-import { Modal, Notice } from '../../../components/ui';
+import { fmtDate, Modal, Notice } from '../../../components/ui';
 
 /* What to say about a failed request. */
 export const messageOf = (e: unknown, fallback: string) => (e instanceof Error && e.message ? e.message : fallback);
@@ -125,14 +125,8 @@ export function DetailsDialog({ title, rows, onClose }: { title: string; rows: r
   );
 }
 
-/* A date and time as people read it (dd/mm/yyyy, hh:mm); '' = none. */
-export const whenText = (v: string | null | undefined) => {
-  if (!v) return '';
-  const d = new Date(v);
-  if (Number.isNaN(d.getTime())) return '';
-  const two = (n: number) => String(n).padStart(2, '0');
-  return `${two(d.getDate())}/${two(d.getMonth() + 1)}/${d.getFullYear()}, ${two(d.getHours())}:${two(d.getMinutes())}`;
-};
+/* A date and time as every screen shows it (components/ui fmtDate): "14/12/2026, 04:05 pm"; '' = none. */
+export const whenText = (v: string | null | undefined) => (v ? fmtDate(v) : '');
 
 /* Used on forms already sent: shown beside a row, so nobody deletes it unaware. */
 export function InUse({ value }: { value: boolean | number }) {
