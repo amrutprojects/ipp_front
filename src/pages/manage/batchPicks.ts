@@ -32,9 +32,8 @@ export const choseOther = (picks: BatchPick[], centre: { id: string; name: strin
 };
 
 /*
- * What a batch must be: at least one student and at most the batch size of its centre (Settings → Batch size, per centre;
- * null = not loaded), all of one centre (centres decide their own batches) and of one district (or without one, if not
- * required). With fewer it has free places, and it starts only when complete.
+ * What a batch must be: exactly the batch size of its centre (Settings → Batch size, per centre; null = not loaded), never
+ * fewer nor more, all of one centre (centres decide their own batches) and of one district (or without one, if not required).
  */
 export interface BatchRules {
   /* null = the sizes are not loaded. */
@@ -56,9 +55,9 @@ export function sizeFor(picks: Pick<BatchPick, 'centre_id'>[], { size, sizes }: 
   return sizes[centre] ?? null;
 }
 
-/* Whether these can make a batch: one at least, all of one centre, never more than its size. */
+/* Whether these can make a batch: all of one centre, exactly its batch size. */
 export const isBatch = (picks: BatchPick[], rules: BatchRules): boolean =>
-  picks.length > 0 && picks.length <= (sizeFor(picks, rules) ?? 0);
+  picks.length > 0 && picks.length === sizeFor(picks, rules);
 
 /*
  * Why a student who waits for a batch cannot be ticked now; null = can be (or is). `show` = said in the row, not only on the

@@ -19,6 +19,7 @@ export const ALL_PERMISSIONS: Permission[] = [
   'batches.edit',
   'batches.run',
   'batches.export',
+  'batches.remove',
   'batch_changes.manage',
   'settings.view',
   'settings.edit',

@@ -520,9 +520,10 @@ export interface HistoryClear {
 }
 
 /*
- * Batches (/manage/batches): up to the batch size of students of one district (its capacity, saved with it), at a Center
- * Master centre. Making one sends it to the first officer level that is on, and every level approves it batch by batch. Free places are
- * filled with Add candidates; it starts only when complete.
+ * Batches (/manage/batches): exactly the batch size of its centre of students of one district (its capacity, saved with it),
+ * at a Center Master centre. Making one sends it to the first officer level that is on, and every level approves it batch by
+ * batch. A place freed later (a student moved out or removed) may be filled with Add candidates, never required: a batch starts
+ * once every student in it now is final approved, however many of its size that is.
  */
 export type BatchPlace = Exclude<StagePoint, 'BATCH'>;
 export type DeliveryMode = 'OFFLINE' | 'ONLINE' | 'BLENDED';
@@ -612,6 +613,26 @@ export interface BatchMember {
   documents_verified: boolean;
   final_verified: boolean;
   approval: Approval | null;
+}
+/*
+ * One record of Remove from batch or Dissolve batch (GET /manage/batch-removals): one per student taken out, with the reason;
+ * a batch dissolved with nobody left in it has one record without a student.
+ */
+export interface BatchRemoval {
+  id: string;
+  action: 'REMOVE' | 'DISSOLVE';
+  reason: string;
+  at: string;
+  by: string;
+  batch: { id: string; code: string; name: string; dissolved: boolean };
+  centre: { id: string; name: string };
+  student: { id: string; name: string; registration_id: string | null } | null;
+}
+/* Whether the Super Admin shows the removal records (GET / PUT /manage/settings/batch-removals). */
+export interface RemovalsSetting {
+  visible: boolean;
+  updated_at: string | null;
+  updated_by: string | null;
 }
 export interface BatchDetail extends Batch {
   members: BatchMember[];
@@ -909,6 +930,8 @@ export type Permission =
   | 'batches.size'
   | 'batches.run'
   | 'batches.export'
+  /* "Batches: Remove students and dissolve": the Centre Auditor's; the API refuses the Super Admin whatever they have. */
+  | 'batches.remove'
   | 'batch_changes.manage'
   | 'settings.view'
   | 'settings.edit'

@@ -5,6 +5,7 @@ import type { BatchDetail, BatchSizes, Centre } from '../../types';
 import { choseOther, pickedDistrict, sizeFor, type BatchPick, type BatchRules } from './batchPicks';
 import { NO_PLAN, otherCentreText, otherTechnologyText, planBody } from './batchPlan';
 import BatchPlanFields, { checkPlan, useTechnologies } from './BatchPlanFields';
+import { BatchProgress } from './BatchProgress';
 
 /* The boxes of a batch, which the API's errors are shown at (also on the batch page). */
 export const BATCH_FIELDS = ['name', 'centre_id', 'start_date', 'end_date', 'delivery_mode', 'technology'];
@@ -50,8 +51,8 @@ export function useBatchSize(wanted: boolean) {
 }
 
 /*
- * "Create batch": the selected students (approved by the Auditor, waiting for a batch, all of one district, at most its
- * batch size; fewer leaves free places) become a named batch at an active Center Master centre, which goes for officer
+ * "Create batch": the selected students (approved by the Auditor, waiting for a batch, all of one district, exactly the
+ * batch size of their centre) become a named batch at an active Center Master centre, which goes for officer
  * approval (the first officer level that is on) at once — POST /manage/batches. Its dates, delivery mode and technology may be given now or later. The API checks the
  * number, the district and that each student still waits for a batch.
  */
@@ -139,14 +140,12 @@ export default function CreateBatchDialog({
               ))}
             </select>
           </Field>
-          {wanted !== null && n > wanted ? (
+          <div className="batch-progress-row">
+            <BatchProgress added={n} size={wanted} />
+          </div>
+          {wanted !== null && n !== wanted ? (
             <p className="approve-why" role="alert">
-              A batch of {centre?.name ?? 'this centre'} can have at most {wanted} student{wanted === 1 ? '' : 's'} (Settings → Batch size); {n} selected.
-            </p>
-          ) : wanted !== null && n < wanted ? (
-            <p className="hint" role="status">
-              This batch will contain {n} out of {wanted} candidates. Add {wanted - n} more with Add candidates to complete it; it can start
-              only when it is complete.
+              A batch of {centre?.name ?? 'this centre'} must have exactly {wanted} student{wanted === 1 ? '' : 's'} (Settings → Batch size); {n} selected.
             </p>
           ) : null}
           {otherCentre ? (
@@ -178,7 +177,7 @@ export default function CreateBatchDialog({
           <button type="button" className="btn ghost" onClick={() => onClose(refused)} disabled={busy}>
             Cancel
           </button>
-          <button type="submit" className="btn" disabled={busy || (centres !== null && !centres.length) || (wanted !== null && n > wanted)}>
+          <button type="submit" className="btn" disabled={busy || (centres !== null && !centres.length) || (wanted !== null && n !== wanted)}>
             {busy ? 'Creating…' : 'Create batch'}
           </button>
         </div>

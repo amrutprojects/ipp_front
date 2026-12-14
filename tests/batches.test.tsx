@@ -227,7 +227,7 @@ afterEach(() => {
 });
 
 describe('Create batch (tracking panel)', () => {
-  it('needs one student at least and the batch size of the centre at most, all of one centre and one district', async () => {
+  it('needs exactly the batch size of the centre, all of one centre and one district', async () => {
     mockApi();
     renderAt('/manage');
     /* Before a pick the centre (and so the size) is not known. */
@@ -241,13 +241,18 @@ describe('Create batch (tracking panel)', () => {
     expect(box('Omkar Shinde')).toHaveAttribute('title', 'The form has no district');
 
     await userEvent.click(box('Asha Kulkarni'));
-    /* Fewer than the size: it can be created, with free places. */
-    expect(createButton(1)).toBeEnabled();
-    expect(createButton(1)).toHaveAttribute('title', 'Select 1 to 3 students of one centre and one district who wait for a batch');
+    /* Fewer than the size: not yet a batch. */
+    expect(createButton(1)).toBeDisabled();
+    expect(createButton(1)).toHaveAttribute('title', 'Select 3 students of one centre and one district who wait for a batch');
     const bar = screen.getByRole('group', { name: 'Selected for a batch' });
-    expect(bar).toHaveTextContent(
-      '1 of 3 selected – you can choose Create batch now: 2 places will stay free, to fill with Add candidates before it can start.',
-    );
+    /* How full the batch is, as a bar that fills (1 of the centre's 3). */
+    const progress = within(bar).getByRole('progressbar', { name: 'Candidates added to the batch' });
+    expect(progress).toHaveAttribute('aria-valuenow', '1');
+    expect(progress).toHaveAttribute('aria-valuemax', '3');
+    expect(progress).toHaveAttribute('aria-valuetext', '1 of 3 candidates added');
+    expect(bar.querySelector('.batch-progress')).toHaveClass('filling');
+    expect(bar).toHaveTextContent('1 / 3 candidates added');
+    expect(bar).toHaveTextContent('Select 2 more: a batch of this centre has exactly 3 students (Settings → Batch size).');
     expect(bar).toHaveTextContent('A batch has one centre: Pune Centre; one district: Pune');
     /* Another district's students are disabled, and say why. */
     expect(box('Meera Joshi')).toBeDisabled();
@@ -287,14 +292,19 @@ describe('Create batch (tracking panel)', () => {
 
     await userEvent.click(box('Nikhil Deshpande'));
     /* Baramati makes batches of 2. */
-    expect(createButton(1, 2)).toBeEnabled();
+    expect(createButton(1, 2)).toBeDisabled();
     expect(screen.getByRole('group', { name: 'Selected for a batch' })).toHaveTextContent('A batch has one centre: Baramati Centre; one district: Pune');
     expect(box('Asha Kulkarni')).toBeDisabled();
     expect(box('Asha Kulkarni')).toHaveAttribute('title', 'A batch has one centre: Baramati Centre');
     expect(within(row('Asha Kulkarni')).getByText('A batch has one centre: Baramati Centre')).toBeInTheDocument();
     await userEvent.click(box('Meera Joshi'));
     expect(createButton(2, 2)).toBeEnabled();
-    expect(screen.getByRole('group', { name: 'Selected for a batch' })).toHaveTextContent('2 of 2 selected – ready: choose Create batch.');
+    const full = screen.getByRole('group', { name: 'Selected for a batch' });
+    expect(full).toHaveTextContent('2 / 2 candidates added');
+    expect(full).toHaveTextContent('Ready: choose Create batch.');
+    /* Full: the bar is complete (green). */
+    expect(within(full).getByRole('progressbar')).toHaveAttribute('aria-valuetext', '2 of 2 candidates added');
+    expect(full.querySelector('.batch-progress')).toHaveClass('full');
   });
 
   it('takes students without a district while the form does not require one; alone they are of the centre\'s district', async () => {
@@ -337,19 +347,20 @@ describe('Create batch (tracking panel)', () => {
     expect(box('Nikhil Deshpande')).toBeEnabled();
   });
 
-  it('fewer students than the centre’s size: the batch is made with free places', async () => {
-    mockApi();
+  it('fewer students than the centre’s size: no batch is made, and nothing is sent', async () => {
+    const calls = mockApi();
     renderAt('/manage');
     await screen.findByText('Asha Kulkarni');
     await waitFor(() => expect(box('Asha Kulkarni')).toBeEnabled());
     await userEvent.click(box('Asha Kulkarni'));
-    await userEvent.click(createButton(1));
-    const dialog = screen.getByRole('dialog', { name: 'Create a batch of 1 student' });
-    expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
-    expect(dialog).toHaveTextContent(
-      'This batch will contain 1 out of 3 candidates. Add 2 more with Add candidates to complete it; it can start only when it is complete.',
-    );
-    expect(within(dialog).getByRole('button', { name: 'Create batch' })).toBeEnabled();
+    await userEvent.click(box('Nikhil Deshpande'));
+    expect(createButton(2)).toBeDisabled();
+    const bar = screen.getByRole('group', { name: 'Selected for a batch' });
+    expect(within(bar).getByRole('progressbar')).toHaveAttribute('aria-valuetext', '2 of 3 candidates added');
+    expect(bar).toHaveTextContent('Select 1 more: a batch of this centre has exactly 3 students (Settings → Batch size).');
+    await userEvent.click(createButton(2));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(calls.filter((c) => c.method === 'POST')).toEqual([]);
   });
 
   it('keeps the selection while paging and filtering, stops at the batch size, and can be cleared', async () => {
@@ -361,11 +372,12 @@ describe('Create batch (tracking panel)', () => {
     await userEvent.click(box('Nikhil Deshpande'));
     await userEvent.click(screen.getByRole('button', { name: 'Next →' }));
     await screen.findByText('Sneha Gaikwad');
-    expect(createButton(2)).toBeEnabled();
+    expect(createButton(2)).toBeDisabled();
     expect(box('Rohan Pawar')).toBeDisabled();
     await userEvent.click(box('Sneha Gaikwad'));
     expect(createButton(3)).toBeEnabled();
-    expect(screen.getByRole('group', { name: 'Selected for a batch' })).toHaveTextContent('3 of 3 selected – ready: choose Create batch.');
+    expect(screen.getByRole('group', { name: 'Selected for a batch' })).toHaveTextContent('3 / 3 candidates added');
+    expect(screen.getByRole('group', { name: 'Selected for a batch' })).toHaveTextContent('Ready: choose Create batch.');
     /* Full: another one of the district cannot be added, a ticked one can be taken out. */
     expect(box('Pooja Kale')).toBeDisabled();
     expect(box('Pooja Kale')).toHaveAttribute('title', '3 of 3 are selected');
@@ -401,9 +413,9 @@ describe('Create batch (tracking panel)', () => {
     expect(createButton(3)).toBeEnabled();
     expect(box('Sneha Gaikwad')).toBeChecked();
     expect(box('Pooja Kale')).not.toBeChecked();
-    /* Again: takes out this page's students only (2 of 3 can still be created, with a free place). */
+    /* Again: takes out this page's students only (2 of 3: not a batch yet). */
     await userEvent.click(all);
-    expect(createButton(2)).toBeEnabled();
+    expect(createButton(2)).toBeDisabled();
     expect(box('Sneha Gaikwad')).not.toBeChecked();
   });
 
@@ -443,13 +455,16 @@ describe('Create batch (tracking panel)', () => {
   });
 
   it('warns, without refusing, when a student chose another technology in the form than the batch\'s', async () => {
-    const calls = mockApi({ pages: PAGES.map((p) => p.map((r) => ({ ...r, technology: r.id === 's2' ? 'Web Design' : 'Data Analytics' }))) });
+    const calls = mockApi({
+      pages: PAGES.map((p) => p.map((r) => ({ ...r, technology: r.id === 's2' ? 'Web Design' : 'Data Analytics' }))),
+      size: () => json(200, { data: { centres: [{ centre_id: 'c1', name: 'Pune Centre', size: 2 }] } }),
+    });
     renderAt('/manage');
     await screen.findByText('Asha Kulkarni');
     await waitFor(() => expect(box('Asha Kulkarni')).toBeEnabled());
     await userEvent.click(box('Asha Kulkarni'));
     await userEvent.click(box('Nikhil Deshpande'));
-    await userEvent.click(createButton(2));
+    await userEvent.click(createButton(2, 2));
     const dialog = screen.getByRole('dialog', { name: 'Create a batch of 2 students' });
     await userEvent.type(within(dialog).getByLabelText(/Batch name/), 'Pune Batch 1');
     /* Nothing to say before the batch's technology is chosen. */
@@ -599,7 +614,7 @@ describe('Batches (tracking panel)', () => {
     const other = screen.getByRole('row', { name: /Satara Batch 1/ });
     expect(other).toHaveTextContent('Admin 4 · Final approved 26');
     expect(
-      screen.getByText(/A batch has the students of one centre and one district, up to the centre's batch size.*it starts only when it is complete\./),
+      screen.getByText(/A batch has exactly the centre's batch size of students \(Settings → Batch size\), all of one centre and one district\./),
     ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Applicants (waiting for a batch)' })).toHaveAttribute('href', '/manage?application_stage=BATCH');
 
