@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import type { ApplicantDetail, FieldConfig, Form, Options, ViewField } from '../src/types';
 import { DEFAULT_CHECKS } from './defaultChecks';
-import { access, type TestRole } from './admins';
+import { access, CENTRE_ALL, type TestRole } from './admins';
 
 const ID = '11111111-1111-4111-8111-111111111111';
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -133,7 +133,7 @@ function mockApi(opts: Opts = {}) {
     const method = init?.method ?? 'GET';
     const body: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
     calls.push({ method, url, body, raw: init?.body });
-    if (url.endsWith('/manage/me')) return json(200, { data: { id: 'm1', name: 'Program Auditor', email: 'a@example.com', ...access(opts.role ?? 'ADMIN') } });
+    if (url.endsWith('/manage/me')) return json(200, { data: { id: 'm1', name: 'Program Auditor', email: 'a@example.com', ...access(opts.role ?? CENTRE_ALL) } });
     if (url.endsWith('/edp/options')) return json(200, { data: OPTIONS });
     if (url.endsWith(`/manage/applicants/${ID}/form`) && method === 'PUT') return opts.put ? opts.put(body) : json(200, { data: current });
     if (url.endsWith(`/manage/applicants/${ID}/documents`) && method === 'POST') {
@@ -300,7 +300,7 @@ describe('Edit form (tracking panel)', () => {
     expect(calls.filter((c) => c.method === 'POST')).toHaveLength(1);
   });
 
-  it('is not offered when the form cannot be changed, nor to a view-only account', async () => {
+  it('is not offered when the form cannot be changed, nor to a view-only account or the Super Admin', async () => {
     mockApi({ detail: detail({ can_edit: false }) });
     const a = await renderAt(`/manage/applicants/${ID}/edit`);
     expect(await screen.findByText(/This form cannot be changed/)).toBeInTheDocument();
@@ -310,7 +310,16 @@ describe('Edit form (tracking panel)', () => {
 
     /* Without students.edit: sent to the first page of the account. */
     mockApi({ role: 'VIEWER' });
-    await renderAt(`/manage/applicants/${ID}/edit`);
+    const b = await renderAt(`/manage/applicants/${ID}/edit`);
     expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
+    b.unmount();
+    vi.restoreAllMocks();
+
+    /* The Super Admin oversees the forms and never edits one: sent back to Student tracking, nothing is saved. */
+    const calls = mockApi({ role: 'ADMIN' });
+    await renderAt(`/manage/applicants/${ID}/edit`);
+    expect(await screen.findByRole('heading', { name: 'Student tracking' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Save changes/ })).not.toBeInTheDocument();
+    expect(calls.filter((c) => c.method !== 'GET')).toEqual([]);
   });
 });

@@ -65,9 +65,10 @@ function FollowUpIcon() {
 /* The EDP tracking panel: every portal account and how far it got (account → step 1 → step 2 → submitted). */
 export default function ManagePage() {
   const isSuper = useIsSuper();
-  const canApprove = useCan('approval.approve');
-  /* Approve selected and Create batch are the centre's work: not offered to the Super Admin (a row's own Approve is). */
-  const canApproveSelected = canApprove && !isSuper;
+  /* The Super Admin oversees the forms: never approves one, nor fills one in (the API refuses it too). */
+  const canApprove = useCan('approval.approve') && !isSuper;
+  /* Approve selected and Create batch are the centre's work: not offered to the Super Admin. */
+  const canApproveSelected = canApprove;
   const canCreateBatch = useCan('batches.create') && !isSuper;
   /* "Waiting for a batch" is a filter: for whoever may make batches, the Super Admin too. */
   const canSeeWaiting = useCan('batches.create');
@@ -77,12 +78,12 @@ export default function ManagePage() {
   /* Final approval only with "Final approved candidates: View": its tile and filter too. */
   const canSeeFinal = useCan('final_approved.view');
   const canFollowUp = useCan('followups.create') && canSeeFollowUps;
-  /* Fill a new form (at the centre): New student, and Continue form for a form not submitted yet. */
-  const canFill = useCan('students.create');
+  /* Fill a new form (at the centre): New student, and Continue form for a form not submitted yet; never the Super Admin. */
+  const canFill = useCan('students.create') && !isSuper;
   /* Export to Excel: only for a login the API lets export the list (students.export); others would get an error. */
   const canExport = useCan('students.export');
-  /* A new student is added by their centre's login, never by the Super Admin (who may still continue a form). */
-  const canAdd = canFill && !isSuper;
+  /* A new student is added by their centre's login, never by the Super Admin. */
+  const canAdd = canFill;
   /* The rows' checkboxes serve Approve selected and Create batch only. */
   const canSelect = canApproveSelected || canCreateBatch;
   const [trash, setTrash] = useState(false);

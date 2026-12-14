@@ -42,7 +42,7 @@ function ToWebsite() {
 }
 
 /* /manage/masters: the first of the masters the user may open. */
-/* New student is the centre's: the Super Admin is sent back to Student tracking. */
+/* New student, filling in and editing a form are the centre's: the Super Admin is sent back to Student tracking. */
 function NotForSuper({ children }: { children: JSX.Element }) {
   return useIsSuper() ? <Navigate to="/manage" replace /> : children;
 }
@@ -128,7 +128,9 @@ export default function App() {
             path="/manage/students/:id/fill"
             element={
               <RequirePermission can={['students.create']}>
-                <FillStudentFormPage />
+                <NotForSuper>
+                  <FillStudentFormPage />
+                </NotForSuper>
               </RequirePermission>
             }
           />
@@ -136,7 +138,9 @@ export default function App() {
             path="/manage/applicants/:id/edit"
             element={
               <RequirePermission can={['students.edit']}>
-                <EditFormPage />
+                <NotForSuper>
+                  <EditFormPage />
+                </NotForSuper>
               </RequirePermission>
             }
           />

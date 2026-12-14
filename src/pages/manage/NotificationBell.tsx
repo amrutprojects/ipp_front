@@ -3,10 +3,15 @@ import { useNavigate } from 'react-router-dom';
 import { api, type PageMeta } from '../../api';
 import { useCan } from '../../session';
 
-/* One notification of a panel user (GET /manage/notifications): e.g. every student of a batch is final approved. */
+/*
+ * One notification of a panel user (GET /manage/notifications): forms of a batch finally approved (FINAL_APPROVED), approved by
+ * an officer and sent on to the next level (OFFICER_APPROVED), or rejected by an officer and sent back (OFFICER_REJECTED). The
+ * API writes the title and the text.
+ */
+export type NotificationKind = 'FINAL_APPROVED' | 'OFFICER_APPROVED' | 'OFFICER_REJECTED';
 export interface PanelNotification {
   id: string;
-  kind: 'FINAL_APPROVED' | string;
+  kind: NotificationKind;
   title: string;
   body: string;
   batch: { id: string; code: string; name: string } | null;
@@ -22,9 +27,11 @@ const LIMIT = 20;
 /*
  * The bell in the panel's top bar, for the users who see batches (the centre's Auditor): the unread count, asked again every
  * minute, and a list of the latest notifications. Opening one marks it read and opens its batch; "Mark all read" marks all.
+ * The centre's logins are told of every officer decision on their batches; officers and the Super Admin only of final approvals
+ * (the API chooses).
  */
 export default function NotificationBell() {
-  /* The bell tells only of final approvals: for those who may see them. */
+  /* For those who may see the decisions on the batches (final_approved.view). */
   const allowed = useCan('final_approved.view');
   if (!allowed) return null;
   return <Bell />;

@@ -5,7 +5,7 @@ import ApplicantDetailPage from '../src/pages/manage/ApplicantDetailPage';
 import ManagePage from '../src/pages/manage/ManagePage';
 import { SessionProvider } from '../src/session';
 import type { Applicant, ApplicantDetail, Approval, ApprovalEvent, Form, FormField, ViewField } from '../src/types';
-import { access, findSignedInRole, type TestRole } from './admins';
+import { access, CENTRE_ALL, findSignedInRole, type TestRole } from './admins';
 
 const ID = '11111111-1111-4111-8111-111111111111';
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -139,7 +139,7 @@ const detail = (over: Partial<ApplicantDetail> = {}, form: Partial<Record<FormFi
 /* `verify` answers POST …/documents/:docType/verify, from its document and body; `approve` POST …/approve. */
 function mockApi(
   answer: () => Response,
-  role: TestRole = 'ADMIN',
+  role: TestRole = CENTRE_ALL,
   opts: { verify?: (code: string, body: { verified: boolean }) => Response; approve?: () => Response } = {},
 ) {
   const calls: string[] = [];
@@ -376,7 +376,7 @@ describe('Tracking panel: one student', () => {
   it('each uploaded document is verified on its own (who and when), and can be undone; the form can be approved once all are', async () => {
     const bodies: unknown[] = [];
     let current = detail({ documents: twoDocuments() });
-    const calls = mockApi(() => json(200, { data: current }), 'ADMIN', {
+    const calls = mockApi(() => json(200, { data: current }), CENTRE_ALL, {
       verify: (code, body) => {
         bodies.push([code, body]);
         return json(200, {
@@ -469,8 +469,18 @@ describe('Tracking panel: one student', () => {
     expect(within(docs).getByRole('button', { name: 'Verify PAN Card' })).toBeInTheDocument();
   });
 
+  it('the Super Admin sees the form and its documents, but gets no Edit form, Approve, Verify or Undo', async () => {
+    mockApi(() => json(200, { data: detail({ documents: twoDocuments() }) }), 'ADMIN');
+    renderAt(`/manage/applicants/${ID}`);
+    const docs = await screen.findByRole('region', { name: 'Documents' });
+    expect(within(docs).getByText('1 of 2 documents verified')).toBeInTheDocument();
+    expect(within(docs).queryByRole('button', { name: /^(Verify|Undo)/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^(Approve|Resubmit)/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Edit form' })).not.toBeInTheDocument();
+  });
+
   it('shows why a document could not be verified, and leaves it as it was', async () => {
-    mockApi(() => json(200, { data: detail() }), 'ADMIN', { verify: () => json(409, { message: 'The form is finally approved' }) });
+    mockApi(() => json(200, { data: detail() }), CENTRE_ALL, { verify: () => json(409, { message: 'The form is finally approved' }) });
     renderAt(`/manage/applicants/${ID}`);
     const docs = await screen.findByRole('region', { name: 'Documents' });
     await userEvent.click(await within(docs).findByRole('button', { name: 'Verify Photo' }));

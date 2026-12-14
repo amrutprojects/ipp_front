@@ -21,7 +21,7 @@ import { ReturnsCard, useReturns } from './ReturnToCandidate';
 import FollowUpDialog from './FollowUpDialog';
 import { ManageShell } from './ManageLayout';
 import { BatchTransfersCard, StudentActions } from './StudentBatchActions';
-import { useCan } from '../../session';
+import { useCan, useIsSuper } from '../../session';
 
 /* The cards of the form, whichever step a field is asked in. */
 const ADDRESS = new Set(['current_address', 'permanent_address', 'landmark', 'district_id', 'taluka', 'pin_code']);
@@ -195,9 +195,11 @@ export default function ApplicantDetailPage() {
   const [following, setFollowing] = useState(false);
   /* Goes up after the history is cleared or the batch changed: the batch transfers are loaded again. */
   const [changes, setChanges] = useState(0);
-  const canEditForm = useCan('students.edit');
-  const canApprove = useCan('approval.approve');
-  const canVerify = useCan('documents.verify');
+  /* The Super Admin oversees the form: no Edit form, Approve, Verify or document change (the API refuses them too). */
+  const isSuper = useIsSuper();
+  const canEditForm = useCan('students.edit') && !isSuper;
+  const canApprove = useCan('approval.approve') && !isSuper;
+  const canVerify = useCan('documents.verify') && !isSuper;
   const canManageChanges = useCan('batch_changes.manage');
   /* Follow-ups need their view permission (the API refuses their history and statuses without it), e.g. not a centre login. */
   const canSeeFollowUps = useCan('followups.view');
