@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { BatchRunCell, BatchRunHistory, programToday, startDateIssues, startDates } from '../src/pages/manage/BatchRun';
+import { BatchRunCell, BatchRunHistory, endDay, endDayIssue, programToday, startDateIssues, startDates } from '../src/pages/manage/BatchRun';
 import { plusMonths } from '../src/pages/manage/batchPlan';
 import type { Batch, BatchDetail, BatchMember, BatchRun } from '../src/types';
 
@@ -320,42 +320,131 @@ describe('starting a batch', () => {
     expect([email.value, password.value]).toEqual(['auditor@example.test', 'Typed-Pass1']);
   });
 
-  it('ends an ongoing batch the same way', async () => {
+});
+
+describe('ending a batch', () => {
+  const today = programToday();
+  /* Ran 90 days; its end date (set at the start) was 3 days ago. */
+  const [ranFrom, planned] = [plusDays(today, -90), plusDays(today, -3)];
+  const ongoing = (ends_from: string | null | undefined, over: Partial<Batch> = {}) =>
+    batchOf(
+      { ...NOT_STARTED, status: 'ONGOING', started_at: '2026-09-15T04:30:00Z', started_by: 'Program Auditor', ends_from },
+      { start_date: ranFrom, end_date: planned, ...over },
+    );
+  const dmy = (day: string) => day.split('-').reverse().join('/');
+
+  it('is not ended early: End waits for its end date, and says from when', () => {
+    const later = plusDays(today, 30);
+    render(<BatchRunCell batch={ongoing(later, { end_date: later })} canEdit onChanged={() => {}} />);
+    const why = `This batch can be ended from ${dmy(later)}, its end date.`;
+    const button = screen.getByRole('button', { name: 'End batch' });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('title', why);
+    expect(screen.getByText(why)).toBeInTheDocument();
+    expect(button).toHaveAccessibleDescription(why);
+  });
+
+  it('ends it on its end date, filled in and editable to a later day up to today; no time', async () => {
     const calls = mockApi(() => json(200, { data: { ...batchOf({ ...NOT_STARTED, status: 'ENDED' }), members: [], runs: [] } }));
     const onChanged = vi.fn();
-    render(
-      <BatchRunCell
-        batch={batchOf({ ...NOT_STARTED, status: 'ONGOING', started_at: '2026-11-28T04:30:00Z' })}
-        canEdit
-        onChanged={onChanged}
-      />,
-    );
+    render(<BatchRunCell batch={ongoing(planned)} canEdit onChanged={onChanged} />);
+    expect(screen.queryByText(/can be ended from/)).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'End batch' }));
     expect(screen.getByRole('alertdialog', { name: 'End batch IPP-B-0001?' })).toBeInTheDocument();
     await screen.findByRole('cell', { name: 'Asha' });
     await userEvent.click(screen.getByRole('button', { name: 'Yes, continue' }));
     await userEvent.type(screen.getByLabelText(/^Email/), 'auditor@example.test');
     await userEvent.type(screen.getByLabelText(/^Password/), 'Right-Pass1');
-    expect(screen.getByLabelText(/^End date and time/)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/time/i)).toBeNull();
+    const day = screen.getByLabelText(/^End date/) as HTMLInputElement;
+    expect([day.type, day.value, day.min, day.max]).toEqual(['date', planned, planned, today]);
+    expect(screen.getByText(`As set when the batch started (${dmy(planned)}); you can change it to a later day, up to today.`)).toBeInTheDocument();
+    /* Before its end date, or after today: told at the field, not sent. */
+    fireEvent.change(day, { target: { value: plusDays(planned, -1) } });
+    expect(screen.getByText(`The end date cannot be before ${dmy(planned)}, the end date set when the batch started.`)).toBeInTheDocument();
+    fireEvent.change(day, { target: { value: plusDays(today, 1) } });
+    expect(screen.getByText('The end date cannot be after today.')).toBeInTheDocument();
+    await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'End batch' }));
+    expect(calls.filter((c) => c.method === 'POST')).toEqual([]);
+    /* A later day than planned: yesterday. */
+    fireEvent.change(day, { target: { value: plusDays(today, -1) } });
     await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'End batch' }));
     await vi.waitFor(() => expect(onChanged).toHaveBeenCalled());
-    expect(calls.find((c) => c.method === 'POST')!.url).toMatch(/\/manage\/batches\/b1\/end$/);
+    const post = calls.find((c) => c.method === 'POST')!;
+    expect(post.url).toMatch(/\/manage\/batches\/b1\/end$/);
+    expect(post.body).toEqual({ email: 'auditor@example.test', password: 'Right-Pass1', end_date: plusDays(today, -1) });
+  });
+
+  it('shows what the API says of the end date at its field', async () => {
+    mockApi(() =>
+      json(422, {
+        message: 'Validation failed',
+        error: { code: 'VALIDATION_ERROR', details: [{ field: 'body.end_date', message: 'The end date cannot be after today.' }] },
+      }),
+    );
+    render(<BatchRunCell batch={ongoing(planned)} canEdit onChanged={() => {}} />);
+    await userEvent.click(screen.getByRole('button', { name: 'End batch' }));
+    await screen.findByRole('cell', { name: 'Asha' });
+    await userEvent.click(screen.getByRole('button', { name: 'Yes, continue' }));
+    await userEvent.type(screen.getByLabelText(/^Email/), 'auditor@example.test');
+    await userEvent.type(screen.getByLabelText(/^Password/), 'Right-Pass1');
+    await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'End batch' }));
+    expect(await screen.findByText('The end date cannot be after today.')).toBeInTheDocument();
+    expect(screen.getByLabelText(/^End date/)).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('opens with the batch end date, else the first day it may end, else today; checks the day', () => {
+    expect(endDay(ongoing(planned), today)).toEqual({ day: planned, from: planned });
+    expect(endDay(ongoing(plusDays(ranFrom, 1), { end_date: null }), today)).toEqual({ day: plusDays(ranFrom, 1), from: plusDays(ranFrom, 1) });
+    /* An older API (no ends_from) and no end date. */
+    expect(endDay(ongoing(undefined, { end_date: null }), today)).toEqual({ day: today, from: '' });
+    expect(endDayIssue(planned, planned, true, today)).toBe('');
+    expect(endDayIssue(today, planned, true, today)).toBe('');
+    expect(endDayIssue('', planned, true, today)).toBe('End date is required');
+    expect(endDayIssue('2027-02-30', planned, true, today)).toBe('Enter a valid end date');
+    expect(endDayIssue(plusDays(today, 1), planned, true, today)).toBe('The end date cannot be after today.');
+    expect(endDayIssue(ranFrom, plusDays(ranFrom, 1), false, today)).toBe('The end date must be after the start date.');
   });
 });
 
 describe('start and end history', () => {
-  it('lists every start and end with its date and time and who gave it', () => {
+  it('lists every start and end with the batch dates set then, when it was recorded, and who gave it', () => {
     render(
       <BatchRunHistory
         runs={[
-          { action: 'START', at: '2026-11-28T04:30:00Z', by: 'Program Auditor', recorded_at: '2026-11-28T04:31:00Z' },
-          { action: 'END', at: '2027-02-28T11:30:00Z', by: 'Program Auditor', recorded_at: '2027-02-28T11:31:00Z' },
+          /* Recorded before the dates were kept: "—". */
+          { action: 'START', at: '2026-09-01T04:30:00Z', by: 'Old Auditor', recorded_at: '2026-09-01T04:31:00Z', start_date: null, end_date: null },
+          {
+            action: 'START',
+            at: '2026-11-28T04:30:00Z',
+            by: 'Program Auditor',
+            recorded_at: '2026-11-28T04:31:00Z',
+            start_date: '2026-12-01',
+            end_date: '2027-02-28',
+          },
+          {
+            action: 'END',
+            at: '2027-03-02T11:30:00Z',
+            by: 'Program Auditor',
+            recorded_at: '2027-03-02T11:30:00Z',
+            start_date: '2026-12-01',
+            end_date: '2027-03-01',
+          },
         ]}
       />,
     );
-    const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1);
-    expect(rows.map((r) => within(r).getAllByRole('cell')[0]!.textContent)).toEqual(['Batch started', 'Batch ended']);
-    expect(rows.every((r) => r.textContent?.includes('Program Auditor'))).toBe(true);
+    const table = screen.getByRole('table');
+    expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['What', 'Start date', 'End date', 'Recorded on', 'By']);
+    const cells = within(table)
+      .getAllByRole('row')
+      .slice(1)
+      .map((r) => within(r).getAllByRole('cell').map((c) => c.textContent));
+    expect(cells.map((c) => [c[0], c[1], c[2], c[4]])).toEqual([
+      ['Batch started', '—', '—', 'Old Auditor'],
+      ['Batch started', '01/12/2026', '28/02/2027', 'Program Auditor'],
+      ['Batch ended', '01/12/2026', '01/03/2027', 'Program Auditor'],
+    ]);
+    expect(cells[2]![3]).toMatch(/02 Mar 2027/);
   });
 
   it('says when the batch has not started yet', () => {
