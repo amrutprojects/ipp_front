@@ -527,14 +527,35 @@ describe('Batches: code, dates, delivery mode and technology', () => {
     ]);
   });
 
+  const RUN = { ready: false, ready_reason: null, started_at: null, started_by: null, ended_at: null, ended_by: null };
+
   it('once an officer has approved students of it, the details cannot be changed', async () => {
-    const calls = mockApi({ detail: { ...DETAIL, details_locked: true } });
+    const calls = mockApi({ detail: { ...DETAIL, details_locked: true, run: { ...RUN, status: 'NOT_STARTED' } } });
     renderAt('/manage/batches/b1');
     expect(await screen.findByText('An officer has approved students of this batch: its details can no longer be changed. It can still be started.')).toBeInTheDocument();
     for (const field of [screen.getByLabelText(/Batch name/), screen.getByLabelText('Start date'), screen.getByLabelText('End date'), screen.getByLabelText(/^Delivery mode/), screen.getByLabelText(/^Technology/)])
       expect(field).toBeDisabled();
     expect(screen.queryByRole('button', { name: 'Save details' })).not.toBeInTheDocument();
     expect(sent(calls, 'PATCH')).toEqual([]);
+    /* Made and last changed by the same person: the name is told once. */
+    expect(document.body).toHaveTextContent('Created by Program Auditor');
+    expect(document.body).not.toHaveTextContent('Program Auditor by Program Auditor');
+    expect(document.body).not.toHaveTextContent('Last updated by');
+  });
+
+  it('a started batch does not say it can still be started; a change by someone else is told', async () => {
+    mockApi({
+      detail: {
+        ...DETAIL,
+        details_locked: true,
+        updated_by: 'Head Auditor',
+        run: { ...RUN, status: 'ONGOING', started_at: '2026-12-14T09:00:00Z', started_by: 'Program Auditor' },
+      },
+    });
+    renderAt('/manage/batches/b1');
+    expect(await screen.findByText('An officer has approved students of this batch: its details can no longer be changed.')).toBeInTheDocument();
+    expect(screen.queryByText(/It can still be started/)).not.toBeInTheDocument();
+    expect(document.body).toHaveTextContent('Created by Program Auditor · Last updated by Head Auditor');
   });
 
   it('shows what the API refuses at the fields of the batch page', async () => {
