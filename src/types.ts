@@ -589,6 +589,8 @@ export interface BatchRun {
   started_by: string | null;
   ended_at: string | null;
   ended_by: string | null;
+  /* An ongoing batch: the first day it may be ended, its end date (not early); null otherwise; absent from an older API. */
+  ends_from?: string | null;
 }
 /* One start or end of a batch: the date and time given, who gave it, when it was recorded. */
 export interface BatchRunEntry {
@@ -596,6 +598,9 @@ export interface BatchRunEntry {
   at: string;
   by: string;
   recorded_at: string;
+  /* The batch's dates as set at this start or end; null on the ones made before they were kept, absent from an older API. */
+  start_date?: string | null;
+  end_date?: string | null;
 }
 export interface BatchMember {
   id: string;
