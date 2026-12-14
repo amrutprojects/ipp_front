@@ -6,6 +6,13 @@ import { ManageShell } from './ManageLayout';
 import { ConfirmDelete } from './masters/shared';
 import { PermissionMatrix, usePermissionCatalogue } from './PermissionMatrix';
 
+/*
+ * The keys of the catalogue. A role saved before a permission was retired (approval.return, on live) still lists it: it is
+ * neither counted nor sent back, as an API that does not know it any more refuses the whole list.
+ */
+const catalogueKeys = (modules: PermissionModule[]) => new Set<string>(modules.flatMap((m) => m.actions.map((a) => a.key)));
+const knownOf = (permissions: Permission[], known: Set<string>) => permissions.filter((p) => known.has(p));
+
 /* Add or edit a role: its name, description, status and permissions. POST / PATCH /manage/roles. */
 function RoleDialog({
   role,
@@ -21,7 +28,7 @@ function RoleDialog({
   const [name, setName] = useState(role?.name ?? '');
   const [description, setDescription] = useState(role?.description ?? '');
   const [active, setActive] = useState(role?.is_active ?? true);
-  const [permissions, setPermissions] = useState<Set<Permission>>(() => new Set(role?.permissions ?? []));
+  const [permissions, setPermissions] = useState<Set<Permission>>(() => new Set(knownOf(role?.permissions ?? [], catalogueKeys(modules))));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -106,6 +113,7 @@ export default function RolesPage() {
   }, [load]);
 
   const total = modules?.reduce((n, m) => n + m.actions.length, 0) ?? 0;
+  const known = modules ? catalogueKeys(modules) : null;
   return (
     <ManageShell wide>
       <div className="row" style={{ marginBottom: 12 }}>
@@ -155,7 +163,7 @@ export default function RolesPage() {
                     {r.is_super ? <span className="hint"> · fixed</span> : null}
                   </td>
                   <td>{r.description ?? '—'}</td>
-                  <td>{r.is_super ? 'All' : `${r.permissions.length} of ${total || '…'}`}</td>
+                  <td>{r.is_super ? 'All' : known ? `${knownOf(r.permissions, known).length} of ${total}` : '…'}</td>
                   <td>
                     {r.users} <span className="hint">({r.active_users} active)</span>
                   </td>

@@ -99,10 +99,12 @@ interface Opts {
   /* Who /manage/me and the login answer with (default: the role above). */
   admin?: Admin;
   login?: (body: unknown) => Response;
+  /* The roles GET /manage/roles answers with (default: ROLES). */
+  roles?: Role[];
 }
 function mockApi(opts: Opts = {}) {
   const calls: { method: string; path: string; query: URLSearchParams; body: unknown }[] = [];
-  let roles = [...ROLES];
+  let roles = [...(opts.roles ?? ROLES)];
   const me = opts.admin ?? adminOf(opts.role ?? 'ADMIN');
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const url = new URL(String(input), 'http://x');
@@ -437,6 +439,24 @@ describe('Roles (the Super Admin’s)', () => {
     expect(writes(calls)).toEqual([
       ['PATCH', '/manage/roles/r-officer', { name: 'Centre Officer', description: 'Runs a centre', is_active: false, permissions: ['batches.view'] }],
     ]);
+  });
+
+  it('a role that still has a retired permission stored (as on live): not counted, not sent back, so it saves', async () => {
+    const calls = mockApi({
+      roles: ROLES.map((r) => (r.id === 'r-officer' ? { ...r, permissions: ['approval.return' as Permission, ...r.permissions] } : r)),
+    });
+    renderAt('/manage/roles');
+    const officer = await screen.findByRole('row', { name: /Centre Officer/ });
+    await waitFor(() => expect(officer).toHaveTextContent('2 of 6'));
+    await userEvent.click(within(officer).getByRole('button', { name: 'Edit' }));
+    const dialog = screen.getByRole('dialog', { name: 'Edit role Centre Officer' });
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Activity log: View the activity' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Role Centre Officer saved.')).toBeInTheDocument();
+    const [write, ...more] = writes(calls);
+    expect(more).toEqual([]);
+    expect(write!.slice(0, 2)).toEqual(['PATCH', '/manage/roles/r-officer']);
+    expect([...(write![2] as { permissions: string[] }).permissions].sort()).toEqual(['activity.view', 'batches.view', 'students.view']);
   });
 
   it('deletes a role without users after asking', async () => {

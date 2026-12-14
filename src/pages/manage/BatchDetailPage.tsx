@@ -204,7 +204,8 @@ export default function BatchDetailPage() {
         District: <b>{batch.district?.name ?? '—'}</b> · Centre: <b>{batch.centre.name ?? '—'}</b>
         {batch.centre.code ? ` (${batch.centre.code})` : ''}
         {batch.created_by ? ` · Created by ${batch.created_by}` : ''}
-        {batch.updated_by ? ` by ${batch.updated_by}` : ''}
+        {/* The last change is told only when someone else made it (the creator is its first updater). */}
+        {batch.updated_by && batch.updated_by !== batch.created_by ? ` · Last updated by ${batch.updated_by}` : ''}
       </p>
       <p className="hint" style={{ marginTop: 0 }}>
         Code: <b className="mono">{batch.code || '—'}</b> · Delivery mode: <b>{deliveryLabel(batch)}</b> ·
@@ -241,7 +242,10 @@ export default function BatchDetailPage() {
             Batch details
           </h3>
           {batch.details_locked ? (
-            <p className="hint">An officer has approved students of this batch: its details can no longer be changed. It can still be started.</p>
+            <p className="hint">
+              An officer has approved students of this batch: its details can no longer be changed.
+              {batch.run?.status === 'NOT_STARTED' ? ' It can still be started.' : ''}
+            </p>
           ) : null}
           <form onSubmit={(e) => void save(e)} noValidate>
             <fieldset className="plain-fieldset" disabled={!!batch.details_locked}>
