@@ -59,7 +59,10 @@ export default function ManageLoginPage() {
         ) : null}
         <div className="grid one">
           <Field id="m-email" label={T('ईमेल आयडी किंवा युजरनेम', 'Email ID or username')}>
-            <input id="m-email" className="inp inp-icon user" type="text" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus />
+            {/* The icon is drawn by the wrapper: a browser's autofill clears an input's own background image. */}
+            <div className="ic-wrap user">
+              <input id="m-email" className="inp inp-icon" type="text" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus />
+            </div>
           </Field>
           <Field id="m-password" label={T('पासवर्ड', 'Password')}>
             <PasswordInput id="m-password" value={password} onChange={setPassword} autoComplete="current-password" />
