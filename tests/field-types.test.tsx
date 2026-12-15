@@ -442,7 +442,7 @@ describe('As read: preview, submitted form, Edit form', () => {
       status: 'SUBMITTED',
       steps: { basic_completed_at: null, main_completed_at: null, submitted_at: '2026-11-25T10:00:00Z' },
       registration: { registration_id: 'IPP-000001', registration_number: null },
-      aadhaar_masked: 'XXXX-XXXX-2463',
+      aadhaar: '234567892463',
       form: FILLED,
       display: {},
       view_fields: VIEW,

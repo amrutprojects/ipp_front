@@ -223,8 +223,8 @@ interface Call {
   path: string;
   query: Record<string, string>;
 }
-/* The dashboard's answers for a login; every request is recorded (path and query). Exports answer a file without a name, or `exportAnswer`. */
-function mockAs(role: TestRole, exportAnswer?: () => Response) {
+/* The dashboard's answers for a login; every request is recorded (path and query). */
+function mockAs(role: TestRole) {
   const calls: Call[] = [];
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const url = new URL(String(input), 'http://x');
@@ -234,7 +234,6 @@ function mockAs(role: TestRole, exportAnswer?: () => Response) {
     if (path === '/manage/dashboard') return json(200, { data: FIGURES });
     if (path === '/manage/summary') return json(200, { data: WORK });
     if (path === '/manage/filters') return json(200, { data: OPTIONS });
-    if (/\/export\.(xlsx|pdf)$/.test(path)) return exportAnswer?.() ?? new Response(new Blob(['file']), { status: 200 });
     return json(404, { message: 'not mocked' });
   });
   return calls;
@@ -378,68 +377,16 @@ describe('Select Educational Status (Centre Auditor)', () => {
   });
 });
 
-describe('Dashboard exports', () => {
-  function saving() {
-    URL.createObjectURL = vi.fn(() => 'blob:file');
-    URL.revokeObjectURL = vi.fn();
-    const saved: string[] = [];
-    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
-      saved.push(this.download);
-    });
-    return saved;
-  }
-  const d = new Date();
-  const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  const exportButtons = (row: HTMLElement) =>
-    within(row)
-      .getAllByRole('button')
-      .map((b) => b.textContent);
-
+describe('No exports on the dashboard', () => {
   it.each([
     ['the Super Admin', 'ADMIN' as TestRole],
+    ['the Centre Auditor', CENTRE_AUDITOR],
     ['the Documentation Team', DOCUMENTATION_TEAM],
-  ])('%s gets Excel and PDF (list) of the figures, beside the title', async (_who, role) => {
+  ])('%s gets no Excel or PDF button, and nothing is downloaded', async (_who, role) => {
     const calls = mockAs(role);
-    const saved = saving();
-    renderAt('/manage/dashboard');
-    await screen.findByRole('region', { name: 'District' });
-    const row = screen.getByRole('heading', { name: 'Dashboard' }).parentElement!;
-    expect(exportButtons(row)).toEqual(['Export to Excel', 'Export PDF (list)']);
-    await userEvent.click(within(row).getByRole('button', { name: 'Export to Excel' }));
-    await waitFor(() => expect(saved).toHaveLength(1));
-    await userEvent.click(within(row).getByRole('button', { name: 'Export PDF (list)' }));
-    await waitFor(() => expect(saved).toHaveLength(2));
-    expect(saved).toEqual([`IPP_Dashboard_${today}.xlsx`, `IPP_Dashboard_${today}.pdf`]);
-    expect(calls.filter((c) => /export/.test(c.path))).toEqual([
-      { path: '/manage/dashboard/export.xlsx', query: {} },
-      { path: '/manage/dashboard/export.pdf', query: { layout: 'list' } },
-    ]);
-  });
-
-  it('of the Centre Auditor carry the chosen educational status', async () => {
-    const calls = mockAs(CENTRE_AUDITOR);
-    const saved = saving();
     renderAt('/manage/dashboard?educational_status=Final%20Year');
-    await screen.findByRole('navigation', { name: 'Your work' });
-    const row = screen.getByRole('heading', { name: 'Dashboard' }).parentElement!;
-    await userEvent.click(within(row).getByRole('button', { name: 'Export to Excel' }));
-    await waitFor(() => expect(saved).toHaveLength(1));
-    await userEvent.click(within(row).getByRole('button', { name: 'Export PDF (list)' }));
-    await waitFor(() => expect(saved).toHaveLength(2));
-    expect(calls.filter((c) => /export/.test(c.path))).toEqual([
-      { path: '/manage/dashboard/export.xlsx', query: { educational_status: 'Final Year' } },
-      { path: '/manage/dashboard/export.pdf', query: { educational_status: 'Final Year', layout: 'list' } },
-    ]);
-  });
-
-  it('says why an export failed', async () => {
-    mockAs(DOCUMENTATION_TEAM, () => json(409, { message: 'Nothing to export yet.' }));
-    const saved = saving();
-    renderAt('/manage/dashboard');
     await screen.findByRole('region', { name: 'District' });
-    await userEvent.click(screen.getByRole('button', { name: 'Export PDF (list)' }));
-    expect(await screen.findByText('Nothing to export yet.')).toBeInTheDocument();
-    expect(saved).toEqual([]);
-    expect(screen.getByRole('button', { name: 'Export PDF (list)' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: /^Export/ })).not.toBeInTheDocument();
+    expect(calls.filter((c) => /export/.test(c.path))).toEqual([]);
   });
 });

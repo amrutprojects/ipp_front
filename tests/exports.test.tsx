@@ -361,22 +361,13 @@ describe('Batch removals: Excel and PDF (list)', () => {
   });
 });
 
-describe('Overview: Excel and PDF (list)', () => {
-  it('sit beside Refresh and download the overview', async () => {
+describe('Overview (the Super Admin dashboard)', () => {
+  it('has no export: only Refresh beside the title', async () => {
     const exports = mockApi();
-    const saved = saving();
     renderAt('/manage/overview', <OverviewPage />);
     expect(await screen.findByRole('heading', { name: 'Students by centre' })).toBeInTheDocument();
     const bar = screen.getByRole('heading', { name: 'Overview' }).parentElement!;
-    expect(within(bar).getAllByRole('button').map((b) => b.textContent)).toEqual(['Export to Excel', 'Export PDF (list)', 'Refresh']);
-    await userEvent.click(within(bar).getByRole('button', { name: 'Export to Excel' }));
-    await waitFor(() => expect(saved).toHaveLength(1));
-    await userEvent.click(within(bar).getByRole('button', { name: 'Export PDF (list)' }));
-    await waitFor(() => expect(saved).toHaveLength(2));
-    expect(saved).toEqual([`IPP_Overview_${today()}.xlsx`, `IPP_Overview_${today()}.pdf`]);
-    expect(exports.map((e) => [e.path, e.query])).toEqual([
-      ['/manage/overview/export.xlsx', {}],
-      ['/manage/overview/export.pdf', { layout: 'list' }],
-    ]);
+    expect(within(bar).getAllByRole('button').map((b) => b.textContent)).toEqual(['Refresh']);
+    expect(exports).toEqual([]);
   });
 });

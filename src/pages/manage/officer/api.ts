@@ -56,12 +56,6 @@ export const officerApi = {
   summary: () => get<ApprovalSummary>(`${BASE}/summary`),
   /* centreCode: the figures of that centre only (within the user's districts, for a Divisional Officer). */
   dashboard: (centreCode?: string) => get<DashboardFigures>(`${BASE}/dashboard`, { centreCode: centreCode || undefined }),
-  /* The dashboard's "By centre", of the same centre as the figures: an Excel workbook or a PDF table. */
-  exportDashboard: (centreCode: string | undefined, ext: 'xlsx' | 'pdf') =>
-    downloadFile(`${BASE}/dashboard/export.${ext}`, realm, exportName('By_Centre', ext), {
-      centreCode: centreCode || undefined,
-      layout: ext === 'pdf' ? 'list' : undefined,
-    }),
   districts: () => get<District[]>(`${BASE}/districts`),
   /* The Gender filter's choices (Masters → Dropdown lists → GENDER). */
   genders: () => get<NamedRef[]>(`${BASE}/genders`),

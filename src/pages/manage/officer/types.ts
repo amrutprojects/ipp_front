@@ -158,7 +158,8 @@ export interface DecisionTarget {
 }
 
 export interface ApplicationDetail extends ApplicationRow {
-  aadhaarMasked: string | null;
+  /* The Aadhaar number in full, as every login of the panel sees it. */
+  aadhaar: string | null;
   formDistrict: string | null;
   submittedAt: string;
   /* The IPP Auditor's approval, with its reason (null when approved before reasons were asked). */
