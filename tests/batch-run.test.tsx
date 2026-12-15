@@ -1,6 +1,6 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { BatchRunCell, BatchRunHistory, endDay, endDayIssue, programToday, startDateIssues, startDates } from '../src/pages/manage/BatchRun';
+import { BatchRunCell, BatchRunHistory, endDay, EXECUTION_LABEL, endDayIssue, programToday, startDateIssues, startDates } from '../src/pages/manage/BatchRun';
 import { plusMonths } from '../src/pages/manage/batchPlan';
 import type { Batch, BatchDetail, BatchMember, BatchRun } from '../src/types';
 
@@ -67,7 +67,7 @@ afterEach(() => {
 });
 
 describe('batch status (Batches, a batch page)', () => {
-  it('is Not started while some students are not final approved: Start is disabled, with why', () => {
+  it('is Batch Created while some students are not final approved: Start is disabled, with why', () => {
     render(
       <BatchRunCell
         batch={batchOf(
@@ -78,7 +78,7 @@ describe('batch status (Batches, a batch page)', () => {
         onChanged={() => {}}
       />,
     );
-    expect(screen.getByText('Not started')).toBeInTheDocument();
+    expect(screen.getByText('Batch Created')).toBeInTheDocument();
     expect(screen.getByText('Starts once all 2 students are final approved (1 now)')).toBeInTheDocument();
     const start = screen.getByRole('button', { name: 'Start batch' });
     expect(start).toBeDisabled();
@@ -89,7 +89,7 @@ describe('batch status (Batches, a batch page)', () => {
     const why = 'This batch contains 29 out of 30 candidates. Add 1 more candidate before starting it.';
     const batch = batchOf({ ...NOT_STARTED, ready: false, ready_reason: why });
     const { rerender } = render(<BatchRunCell batch={batch} canEdit onChanged={() => {}} />);
-    expect(screen.getByText('Not started')).toBeInTheDocument();
+    expect(screen.getByText('Batch Created')).toBeInTheDocument();
     expect(screen.getByText(why)).toBeInTheDocument();
     expect(screen.queryByText(/Starts once all/)).toBeNull();
     const start = screen.getByRole('button', { name: 'Start batch' });
@@ -101,21 +101,22 @@ describe('batch status (Batches, a batch page)', () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
 
-  it('is Ready to start once all are final approved, with no dates; a viewer gets no button', () => {
+  it('is Ready to Start once all are final approved, with no dates; a viewer gets no button', () => {
     const { rerender } = render(<BatchRunCell batch={batchOf(NOT_STARTED)} canEdit onChanged={() => {}} />);
-    expect(screen.getByText('Ready to start')).toBeInTheDocument();
+    expect(screen.getByText('Ready to Start')).toBeInTheDocument();
     expect(screen.getByText('Every student is final approved: the batch can start.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Start batch' })).toBeEnabled();
     rerender(<BatchRunCell batch={batchOf(NOT_STARTED)} canEdit={false} onChanged={() => {}} />);
     expect(screen.queryByRole('button')).toBeNull();
   });
 
-  it('is Ongoing with when it started, and Ended with both', () => {
+  it('is Batch Ongoing with when it started, and Batch Ended with both (from an older API without its execution status)', () => {
     const started = { started_at: '2026-11-28T04:30:00Z', started_by: 'Program Auditor' };
     const { rerender } = render(
       <BatchRunCell batch={batchOf({ ...NOT_STARTED, status: 'ONGOING', ...started })} canEdit onChanged={() => {}} />,
     );
-    expect(screen.getByText('Ongoing')).toBeInTheDocument();
+    expect(screen.getByText('Batch Ongoing')).toBeInTheDocument();
+    expect(screen.getByText('01/12/2026 to 28/02/2027')).toBeInTheDocument();
     expect(screen.getByText('Started · Program Auditor')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'End batch' })).toBeInTheDocument();
     rerender(
@@ -125,9 +126,53 @@ describe('batch status (Batches, a batch page)', () => {
         onChanged={() => {}}
       />,
     );
-    expect(screen.getByText('Ended')).toBeInTheDocument();
+    expect(screen.getByText('Batch Ended')).toBeInTheDocument();
     expect(screen.getByText('Ended · Program Auditor')).toBeInTheDocument();
     expect(screen.queryByRole('button')).toBeNull();
+  });
+});
+
+describe('Batch Execution Status (from the API, by the batch dates)', () => {
+  const started = { started_at: '2026-11-28T04:30:00Z', started_by: 'Program Auditor' };
+  const cell = (run: Partial<BatchRun>, over: Partial<Batch> = {}) =>
+    render(<BatchRunCell batch={batchOf({ ...NOT_STARTED, ...run }, over)} canEdit={false} onChanged={() => {}} />);
+
+  it('names each status with the dates behind it', () => {
+    const created = { created_at: '2026-11-20T06:00:00Z' };
+    cell({ ready: false, execution: 'NOT_STARTED' }, created);
+    expect(screen.getByText('Batch Created')).toHaveClass('run-NOT_STARTED');
+    expect(screen.getByText('Created 20/11/2026')).toBeInTheDocument();
+    cleanup();
+    cell({ execution: 'READY' }, created);
+    expect(screen.getByText('Ready to Start')).toHaveClass('run-READY');
+    expect(screen.getByText('Created 20/11/2026')).toBeInTheDocument();
+    cleanup();
+    cell({ status: 'ONGOING', execution: 'SCHEDULED', ...started }, { start_date: '2027-01-04', end_date: '2027-04-03' });
+    expect(screen.getByText('Batch Scheduled')).toHaveClass('run-SCHEDULED');
+    expect(screen.getByText('Starts 04/01/2027')).toBeInTheDocument();
+    cleanup();
+    cell({ status: 'ONGOING', execution: 'ONGOING', ...started });
+    expect(screen.getByText('Batch Ongoing')).toHaveClass('run-ONGOING');
+    expect(screen.getByText('01/12/2026 to 28/02/2027')).toBeInTheDocument();
+    cleanup();
+    cell({ status: 'ONGOING', execution: 'END_DUE', ends_from: '2027-02-28', ...started });
+    expect(screen.getByText('End Date Reached')).toHaveClass('run-END_DUE');
+    expect(screen.getByText('End date 28/02/2027 reached: to be ended')).toBeInTheDocument();
+    cleanup();
+    cell({ status: 'ENDED', execution: 'ENDED', ...started, ended_at: '2027-03-02T05:30:00Z', ended_by: 'Program Auditor' });
+    expect(screen.getByText('Batch Ended')).toHaveClass('run-ENDED');
+    expect(screen.getByText('01/12/2026 to 28/02/2027')).toBeInTheDocument();
+  });
+
+  it('names the filter choices the same way', () => {
+    expect(Object.values(EXECUTION_LABEL)).toEqual([
+      'Batch Created',
+      'Ready to Start',
+      'Batch Scheduled',
+      'Batch Ongoing',
+      'End Date Reached',
+      'Batch Ended',
+    ]);
   });
 });
 

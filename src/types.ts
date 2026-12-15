@@ -579,8 +579,15 @@ export interface BatchCapacity {
   complete: boolean;
 }
 export type BatchRunStatus = 'NOT_STARTED' | 'ONGOING' | 'ENDED';
+/*
+ * The batch's execution status, from its dates and whether it was started and ended (the API works it out): Batch Created,
+ * Ready to Start, Batch Scheduled (started, its start date to come), Batch Ongoing, End Date Reached (not ended yet), Batch Ended.
+ */
+export type BatchExecution = 'NOT_STARTED' | 'READY' | 'SCHEDULED' | 'ONGOING' | 'END_DUE' | 'ENDED';
 export interface BatchRun {
   status: BatchRunStatus;
+  /* Its execution status (absent from an older API: worked out from status and ready). */
+  execution?: BatchExecution;
   /* Complete (students = capacity) and every student final approved. */
   ready: boolean;
   /* Why it cannot start yet; null when ready (absent from an older API). */
