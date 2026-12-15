@@ -50,8 +50,10 @@ export function checkPlan(form: HTMLFormElement, id: string, plan: BatchPlan, te
 }
 
 /*
- * A batch's dates, delivery mode and technology (Create batch, and Batch details of the batch page). Choosing the start
- * date fills an empty end date with three months later; that one follows the start date until it is changed by hand.
+ * A batch's dates, delivery mode and technology (Create batch, and Batch details of the batch page).
+ * Create batch (`newBatch`): both dates are required and the user fills in both; nothing is filled in for them.
+ * Batch details: the dates may be empty; choosing the start date fills an empty end date with three months later, which
+ * follows the start date until it is changed by hand.
  */
 export default function BatchPlanFields({
   id,
@@ -60,6 +62,7 @@ export default function BatchPlanFields({
   errors,
   technologies,
   failed,
+  newBatch = false,
 }: {
   id: string;
   value: BatchPlan;
@@ -68,33 +71,38 @@ export default function BatchPlanFields({
   technologies: TechnologyOption[] | null;
   /* The technologies could not be loaded. */
   failed: boolean;
+  /* Create batch: both dates required, the end date never filled in. */
+  newBatch?: boolean;
 }) {
   const filled = useRef('');
   const setStart = (start_date: string) => {
     const next = { ...value, start_date };
-    if (isPlanDate(start_date) && (!value.end_date || value.end_date === filled.current)) next.end_date = filled.current = plusMonths(start_date, 3);
+    if (!newBatch && isPlanDate(start_date) && (!value.end_date || value.end_date === filled.current))
+      next.end_date = filled.current = plusMonths(start_date, 3);
     onChange(next);
   };
 
   return (
     <>
-      <Field id={`${id}-start`} label="Start date" required={false} error={errors.start_date}>
+      <Field id={`${id}-start`} label="Start date" required={newBatch} error={errors.start_date}>
         <input
           id={`${id}-start`}
           className="inp"
           type="date"
           value={value.start_date}
           onChange={(e) => setStart(e.target.value)}
+          required={newBatch}
           aria-invalid={!!errors.start_date || undefined}
         />
       </Field>
-      <Field id={`${id}-end`} label="End date" required={false} error={errors.end_date}>
+      <Field id={`${id}-end`} label="End date" required={newBatch} error={errors.end_date}>
         <input
           id={`${id}-end`}
           className="inp"
           type="date"
           value={value.end_date}
           onChange={(e) => onChange({ ...value, end_date: e.target.value })}
+          required={newBatch}
           aria-invalid={!!errors.end_date || undefined}
         />
       </Field>

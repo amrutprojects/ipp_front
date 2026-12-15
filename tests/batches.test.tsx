@@ -222,6 +222,12 @@ const renderAt = (path: string) =>
 const row = (name: string) => screen.getByRole('row', { name: new RegExp(name) });
 const box = (name: string) => screen.getByRole('checkbox', { name: `Select ${name} for a batch` });
 const createButton = (n: number, size = 3) => screen.getByRole('button', { name: `Create batch (${n} of ${size})` });
+/* Create batch: both dates are required, typed by the user. */
+const DATES = { start_date: '2026-12-01', end_date: '2027-03-01' };
+function typeDates(dialog: HTMLElement) {
+  fireEvent.change(within(dialog).getByLabelText(/^Start date/), { target: { value: DATES.start_date } });
+  fireEvent.change(within(dialog).getByLabelText(/^End date/), { target: { value: DATES.end_date } });
+}
 
 beforeEach(() => {
   localStorage.setItem('edp.manage.token', 'manage-token');
@@ -335,9 +341,10 @@ describe('Create batch (tracking panel)', () => {
     expect(dialog).toHaveTextContent('the batch (district Pune) is sent for officer approval. Its capacity is saved with it');
     await waitFor(() => expect(within(dialog).getByRole('option', { name: 'Data Analytics (T01)' })).toBeInTheDocument());
     await userEvent.selectOptions(within(dialog).getByLabelText(/^Technology/), 'tech1');
+    typeDates(dialog);
     await userEvent.click(within(dialog).getByRole('button', { name: 'Create batch' }));
     expect(await screen.findByText('Batch "Open batch" created with 1 student (Pune) and sent for officer approval.')).toBeInTheDocument();
-    expect(calls.find((c) => c.method === 'POST')).toMatchObject({ body: { name: 'Open batch', centre_id: 'c1', ids: ['s4'] } });
+    expect(calls.find((c) => c.method === 'POST')).toMatchObject({ body: { name: 'Open batch', centre_id: 'c1', ids: ['s4'], ...DATES } });
   });
 
   it('students without a district go with those of one, never with two districts', async () => {
@@ -451,11 +458,17 @@ describe('Create batch (tracking panel)', () => {
     await waitFor(() => expect(within(dialog).getByLabelText(/^Centre/)).toHaveValue('c1'));
     await waitFor(() => expect(within(dialog).getByRole('option', { name: 'Data Analytics (T01)' })).toBeInTheDocument());
     await userEvent.selectOptions(within(dialog).getByLabelText(/^Technology/), 'tech1');
+    /* Without its dates, nothing is sent. */
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Create batch' }));
+    expect(within(dialog).getByText('Start date is required')).toBeInTheDocument();
+    expect(within(dialog).getByText('End date is required')).toBeInTheDocument();
+    expect(calls.some((c) => c.method === 'POST')).toBe(false);
+    typeDates(dialog);
     await userEvent.click(within(dialog).getByRole('button', { name: 'Create batch' }));
     expect(await screen.findByText('Batch "Pune Batch 1" created with 3 students (Pune) and sent for officer approval.')).toBeInTheDocument();
     expect(calls.find((c) => c.method === 'POST')).toMatchObject({
       url: expect.stringMatching(/\/manage\/batches$/),
-      body: { name: 'Pune Batch 1', centre_id: 'c1', ids: ['s1', 's2', 's6'], technology: 'tech1' },
+      body: { name: 'Pune Batch 1', centre_id: 'c1', ids: ['s1', 's2', 's6'], ...DATES, technology: 'tech1' },
     });
     expect(screen.getByRole('button', { name: 'Create batch (0)' })).toBeDisabled();
   });
@@ -482,6 +495,7 @@ describe('Create batch (tracking panel)', () => {
         '1 of 2 students chose another technology than Data Analytics: Web Design (1). This is allowed: check that it is meant.',
       ),
     ).toBeInTheDocument();
+    typeDates(dialog);
     await userEvent.click(within(dialog).getByRole('button', { name: 'Create batch' }));
     expect(await screen.findByText(/Batch "Pune Batch 1" created with/)).toBeInTheDocument();
     expect(calls.find((c) => c.method === 'POST')).toMatchObject({ body: { ids: ['s1', 's2'], technology: 'tech1' } });
@@ -505,6 +519,7 @@ describe('Create batch (tracking panel)', () => {
     await userEvent.type(within(dialog).getByLabelText(/Batch name/), 'Pune Batch 1');
     await waitFor(() => expect(within(dialog).getByRole('option', { name: 'Data Analytics (T01)' })).toBeInTheDocument());
     await userEvent.selectOptions(within(dialog).getByLabelText(/^Technology/), 'tech1');
+    typeDates(dialog);
     await userEvent.click(within(dialog).getByRole('button', { name: 'Create batch' }));
     expect(await within(dialog).findByText('A batch must have exactly 4 students; this one would have 3.')).toBeInTheDocument();
 

@@ -646,6 +646,13 @@ export interface RemovalsSetting {
   updated_at: string | null;
   updated_by: string | null;
 }
+/* The website's Apply Now button (GET / PUT /manage/settings/apply-now, Super Admin): shown or not, and the form it opens. */
+export interface ApplyNowSetting {
+  enabled: boolean;
+  url: string | null;
+  updated_at: string | null;
+  updated_by: string | null;
+}
 export interface BatchDetail extends Batch {
   members: BatchMember[];
   /* An officer has approved students of it: its name, centre, dates, mode and technology can no longer be changed. */
