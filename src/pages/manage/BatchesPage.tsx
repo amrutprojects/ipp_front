@@ -13,7 +13,7 @@ import BatchFiltersBar, {
 } from './BatchFilters';
 import { CapacityBadge } from './BatchCapacity';
 import { deliveryLabel } from './batchPlan';
-import { BatchRunCell } from './BatchRun';
+import { BatchRunCell, useCanRun } from './BatchRun';
 import { ManageShell } from './ManageLayout';
 import { useCan } from '../../session';
 import { useRemovalsSetting } from './BatchRemovals';
@@ -43,7 +43,7 @@ export const batchPlaces = (b: Batch) =>
  * (BatchFilters.tsx); the filters are kept in the address.
  */
 export default function BatchesPage() {
-  const canEdit = useCan('batches.run');
+  const canEdit = useCanRun();
   /* The records of removed students and dissolved batches: while the Super Admin shows them, to batches.remove. */
   const canSeeRemovals = useCan('batches.remove');
   const { setting: removals } = useRemovalsSetting();
