@@ -204,7 +204,7 @@ function EditForm({
                 rules={rules}
                 locked={locked}
                 current={current}
-                aadhaarMasked={detail.aadhaar_masked}
+                aadhaarOnRecord={detail.aadhaar}
               />
             </fieldset>
           ))}

@@ -135,7 +135,7 @@ export function StepFields({
   rules,
   locked = {},
   current = {},
-  aadhaarMasked,
+  aadhaarOnRecord,
 }: {
   step: 1 | 2;
   model: FormModel;
@@ -146,11 +146,11 @@ export function StepFields({
   locked?: Record<string, string>;
   /* The texts of the saved values: a value no longer among the choices stays selectable (the Edit form). */
   current?: Record<string, { value: string; text: string }>;
-  /* The stored Aadhaar, masked: an empty field keeps it (the Edit form). */
-  aadhaarMasked?: string | null;
+  /* The stored Aadhaar as the page shows it (in full on the panel, masked on the student's own page): an empty field keeps it. */
+  aadhaarOnRecord?: string | null;
 }) {
   const { T } = model;
-  const editing = aadhaarMasked !== undefined;
+  const editing = aadhaarOnRecord !== undefined;
   const today = localToday();
   const { change } = rules;
 
@@ -371,7 +371,7 @@ export function StepFields({
       case 'aadhaar_number':
         return field(
           f,
-          textInput(f, { autoComplete: 'off', ...(editing ? { placeholder: aadhaarMasked ?? '' } : {}) }),
+          textInput(f, { autoComplete: 'off', ...(editing ? { placeholder: aadhaarOnRecord ?? '' } : {}) }),
           editing ? { required: false, hint: 'Leave it empty to keep the number on record; enter it again to change it.' } : {},
         );
       case 'mobile_number':

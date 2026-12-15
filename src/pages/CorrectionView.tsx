@@ -178,7 +178,7 @@ export default function CorrectionView({
                 rules={rules}
                 locked={locked}
                 current={current}
-                aadhaarMasked={app.registration?.aadhaar_masked ?? null}
+                aadhaarOnRecord={app.registration?.aadhaar_masked ?? null}
               />
             </fieldset>
           ))}

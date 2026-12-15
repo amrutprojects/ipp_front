@@ -197,7 +197,7 @@ const studentDetail = (over: Partial<ApplicantDetail> = {}): ApplicantDetail => 
   status: 'SUBMITTED',
   steps: { basic_completed_at: '2026-10-24T11:57:00Z', main_completed_at: '2026-10-24T12:00:00Z', submitted_at: '2026-10-24T12:10:00Z' },
   registration: { registration_id: 'IPP-00008', registration_number: null },
-  aadhaar_masked: null,
+  aadhaar: null,
   form: { first_name: 'Returned', last_name: 'Student', district_id: PUNE } as unknown as Form,
   display: { district: 'Pune' },
   view_fields: [],

@@ -300,7 +300,7 @@ export default function ApplicantDetailPage() {
   };
 
   /* The form under the fields' current names (an empty email or mobile: the account's). */
-  const rows = viewRows(detail.view_fields ?? fallbackView(form, d, detail.aadhaar_masked), 'en').map((r) =>
+  const rows = viewRows(detail.view_fields ?? fallbackView(form, d, detail.aadhaar), 'en').map((r) =>
     r.text ? r : { ...r, text: r.key === 'email' ? account.email : r.key === 'mobile_number' ? account.mobile_number : '' },
   );
   /* The latest clear of the approval history (batch_changes.manage only: the API leaves it out otherwise). */

@@ -17,7 +17,7 @@ export function SummaryCard({ application: a }: { application: ApplicationDetail
           { label: 'Registration number', value: <span className="mono">{a.registrationNumber ?? '—'}</span> },
           { label: 'Mobile', value: a.mobile },
           { label: 'Email', value: a.email },
-          { label: 'Aadhaar', value: <span className="mono">{a.aadhaarMasked ?? '—'}</span> },
+          { label: 'Aadhaar', value: <span className="mono">{a.aadhaar ?? '—'}</span> },
           { label: 'District of the batch', value: a.district.name },
           { label: 'District in the form', value: a.formDistrict ?? '—' },
           { label: 'Category', value: a.category ?? '—' },

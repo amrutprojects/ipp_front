@@ -103,7 +103,7 @@ const detail = (over: Partial<ApplicantDetail> = {}, form: Partial<Record<FormFi
   status: 'SUBMITTED',
   steps: { basic_completed_at: '2026-10-24T11:57:00Z', main_completed_at: '2026-10-24T12:10:00Z', submitted_at: '2026-10-24T12:30:00Z' },
   registration: { registration_id: 'IPP-000001', registration_number: '1028153012345678' },
-  aadhaar_masked: 'XXXX-XXXX-2463',
+  aadhaar: '234567892463',
   form: { ...FORM, ...form },
   display: {
     caste: 'Maratha',
@@ -231,7 +231,7 @@ describe('Tracking panel: one student', () => {
     expect(screen.getAllByText(label).length).toBeGreaterThan(0);
   });
 
-  it('shows the whole form with names, the masked Aadhaar, and — for empty values', async () => {
+  it('shows the whole form with names, the Aadhaar number in full, and — for empty values', async () => {
     mockApi(() => json(200, { data: detail() }));
     renderAt(`/manage/applicants/${ID}`);
     expect(await screen.findByRole('heading', { name: 'Kavya Jadhav', level: 2 })).toBeInTheDocument();
@@ -239,7 +239,7 @@ describe('Tracking panel: one student', () => {
     expect(screen.getByText('1028153012345678')).toBeInTheDocument();
 
     const basic = screen.getByRole('region', { name: 'Basic Details' });
-    expect(valueOf(basic, 'Aadhaar Number')).toHaveTextContent('XXXX-XXXX-2463');
+    expect(valueOf(basic, 'Aadhaar Number')).toHaveTextContent('234567892463');
     expect(valueOf(basic, 'Caste')).toHaveTextContent('Maratha');
     expect(valueOf(basic, 'Date of Birth')).toHaveTextContent('01/06/2002');
     expect(valueOf(basic, 'Alternate Mobile Number')).toHaveTextContent('—');

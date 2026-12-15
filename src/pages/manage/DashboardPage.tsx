@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { api, ApiError, datedName, downloadFile } from '../../api';
+import { api, ApiError } from '../../api';
 import { Notice } from '../../components/ui';
 import { useIsCentreAuditor } from '../../session';
 import type { ListFilterOptions, Summary } from '../../types';
-import { useExports } from './ExportButtons';
 import { ManageShell } from './ManageLayout';
 import { countOf, EDUCATIONAL_STATUSES, educationalStatusOf } from './StudentFilters';
 
@@ -41,7 +40,7 @@ const listPath = (status: string, key?: string, value?: string) => {
   return parts.length ? `/manage?${parts.join('&')}` : '/manage';
 };
 type ListPath = (key?: string, value?: string) => string;
-/* The query of GET /manage/dashboard, /manage/summary and the exports for a status; nothing to send for all. */
+/* The query of GET /manage/dashboard and /manage/summary for a status; nothing to send for all. */
 const narrowedTo = (status: string) => (status ? { educational_status: status } : undefined);
 
 interface Row {
@@ -103,7 +102,7 @@ const checkRows = (checks: Checks, key: string, yes: string, no: string, to: Lis
  * Every figure opens Student tracking with that filter. The Centre Auditor also has two cards on top (the forms with the
  * Auditor, the approved ones waiting for a batch) and chooses an educational status: every figure is then of the students
  * of that status (the API narrows them), and every link opens Student tracking with it. The choice is kept in the address
- * (?educational_status=Final%20Year). Everyone on the page exports the figures to Excel or PDF.
+ * (?educational_status=Final%20Year). No dashboard has an export: the lists (Student tracking, Batches, a batch) do.
  */
 export default function DashboardPage() {
   const auditor = useIsCentreAuditor();
@@ -148,13 +147,6 @@ export default function DashboardPage() {
     navigate({ search: search ? `?${search}` : '' }, { replace: true });
   };
 
-  /* The figures as shown (of the chosen status): the server builds the file. */
-  const exports = useExports({
-    what: 'the dashboard',
-    excel: () => downloadFile('/manage/dashboard/export.xlsx', 'manage', datedName('IPP_Dashboard', 'xlsx'), narrowedTo(status)),
-    pdfList: () => downloadFile('/manage/dashboard/export.pdf', 'manage', datedName('IPP_Dashboard', 'pdf'), { ...narrowedTo(status), layout: 'list' }),
-  });
-
   const to: ListPath = (key, value) => listPath(status, key, value);
   const stageRows: Row[] = (options?.stages ?? []).map((s) => ({
     label: s.label,
@@ -181,12 +173,10 @@ export default function DashboardPage() {
               </select>
             </span>
           ) : null}
-          {exports.buttons}
         </div>
         <p className="sub dash-sub">
           The students by stage and by what their forms say. Click a figure to open those students in Student tracking.
         </p>
-        {exports.problem}
         {error ? (
           <Notice tone="error">
             {error}{' '}

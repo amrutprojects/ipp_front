@@ -96,7 +96,7 @@ const detail = (over: Partial<ApplicantDetail> = {}): ApplicantDetail => ({
   status: 'SUBMITTED',
   steps: { basic_completed_at: '2026-10-24T11:57:00Z', main_completed_at: '2026-10-24T12:10:00Z', submitted_at: '2026-10-24T12:30:00Z' },
   registration: { registration_id: 'IPP-000001', registration_number: null },
-  aadhaar_masked: 'XXXX-XXXX-2463',
+  aadhaar: '234567892463',
   /* The own field's value comes with the view fields only. */
   form: VALUES as unknown as Form,
   display: {},
@@ -198,7 +198,7 @@ describe('Edit form (tracking panel)', () => {
     expect(screen.getByLabelText(/^Email/)).toHaveAccessibleDescription('The student signs in with this email ID; it cannot be changed.');
     const aadhaar = screen.getByLabelText(/^Aadhaar Number/);
     expect(aadhaar).toHaveValue('');
-    expect(aadhaar).toHaveAttribute('placeholder', 'XXXX-XXXX-2463');
+    expect(aadhaar).toHaveAttribute('placeholder', '234567892463');
     expect(aadhaar).toHaveAccessibleDescription(/Leave it empty to keep the number on record/);
     /* The panel is in English, whatever language the sign-in page was left in. */
     expect(screen.queryByText(/\(mr\)/)).not.toBeInTheDocument();

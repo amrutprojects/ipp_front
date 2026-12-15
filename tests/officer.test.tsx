@@ -76,7 +76,7 @@ const row = (over: Partial<ApplicationRow> = {}): ApplicationRow => ({
 });
 const detail = (over: Partial<ApplicationDetail> = {}): ApplicationDetail => ({
   ...row(),
-  aadhaarMasked: 'XXXX-XXXX-1234',
+  aadhaar: '234567891234',
   formDistrict: 'Pune',
   submittedAt: '2026-11-18T05:00:00.000Z',
   auditor: { approvedAt: '2026-11-19T05:00:00.000Z', by: 'Auditor One', reason: 'Every document verified' },
@@ -195,8 +195,8 @@ function mockApi(opts: Opts = {}) {
         headers: { 'Content-Disposition': `attachment; filename="IPP_Officer_${list}_2026-12-13.xlsx"` },
       });
     }
-    /* The PDFs, and the dashboard's "By centre" files: without a name (the page names them). */
-    if ([`${O}/applications/export.pdf`, `${O}/batches/export.pdf`, `${O}/dashboard/export.xlsx`, `${O}/dashboard/export.pdf`].includes(path))
+    /* The PDFs: without a name (the page names them). */
+    if ([`${O}/applications/export.pdf`, `${O}/batches/export.pdf`].includes(path))
       return opts.exportAnswer ? opts.exportAnswer() : new Response(new Blob(['%PDF']), { status: 200 });
     if (path === `${O}/applications/app-1`) return json(200, { data: opts.detail ?? detail() });
     if (path.startsWith(`${O}/applications/app-1/documents/`)) return new Response(new Blob(['file'], { type: 'application/octet-stream' }), { status: 200 });
@@ -542,6 +542,9 @@ describe('Read only: officer.view alone', () => {
     expect(page).not.toHaveTextContent(/\d{1,2}:\d{2}/);
     expect(screen.getByRole('region', { name: 'Application' })).toHaveTextContent('Approved by the IPP AuditorIPP Auditor');
     expect(screen.getByRole('region', { name: 'Application' })).not.toHaveTextContent(/^Submitted/m);
+    /* The mobile number, the e-mail and the Aadhaar number in full, as on every login's screens. */
+    const summary = screen.getByRole('region', { name: 'Application' });
+    for (const text of ['9876543210', 'asha@example.invalid', '234567891234']) expect(summary).toHaveTextContent(text);
   });
 
   it('an officer login sees no approval history and no names, also with "Final approved candidates: View"', async () => {
@@ -907,7 +910,7 @@ describe('Export to Excel of the officers\' lists', () => {
   });
 });
 
-describe('Export PDF of the officers\' lists and of the dashboard\'s "By centre"', () => {
+describe('Export PDF of the officers\' lists', () => {
   function saving() {
     const saved: string[] = [];
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
@@ -960,30 +963,17 @@ describe('Export PDF of the officers\' lists and of the dashboard\'s "By centre"
     expect(sentTo(calls, '/manage/officer/batches/export.pdf')).toEqual([{ status: 'ONGOING', layout: 'list' }]);
   });
 
-  it('"By centre": Excel and PDF (list) at the top of the card, of the centre the dashboard shows', async () => {
-    const calls = mockApi({ role: ['officer.view', 'officer.head_office'] });
-    const saved = saving();
-    renderAt('/manage/officer?centre=SHV');
-    const card = await screen.findByRole('region', { name: 'By centre' });
-    const buttons = within(card).getAllByRole('button');
-    expect(buttons.map((b) => b.textContent)).toEqual(['Export to Excel', 'Export PDF (list)']);
-    await userEvent.click(buttons[0]!);
-    await waitFor(() => expect(saved).toHaveLength(1));
-    await userEvent.click(buttons[1]!);
-    await waitFor(() => expect(saved).toHaveLength(2));
-    expect(saved).toEqual([`IPP_Officer_By_Centre_${today}.xlsx`, `IPP_Officer_By_Centre_${today}.pdf`]);
-    expect(lastQuery(calls, '/manage/officer/dashboard')?.get('centreCode')).toBe('SHV');
-    expect(sentTo(calls, '/manage/officer/dashboard/export.xlsx')).toEqual([{ centreCode: 'SHV' }]);
-    expect(sentTo(calls, '/manage/officer/dashboard/export.pdf')).toEqual([{ centreCode: 'SHV', layout: 'list' }]);
-  });
-
-  it('"By centre" of every centre: no centre is sent; a failure is told in the card', async () => {
-    const calls = mockApi({ exportAnswer: () => json(500, { message: 'internal' }) });
-    renderAt('/manage/officer');
-    const card = await screen.findByRole('region', { name: 'By centre' });
-    await userEvent.click(within(card).getByRole('button', { name: 'Export PDF (list)' }));
-    expect(await within(card).findByText('Could not export the figures by centre to PDF. Please try again.')).toBeInTheDocument();
-    expect(sentTo(calls, '/manage/officer/dashboard/export.pdf')).toEqual([{ layout: 'list' }]);
+  it('the dashboard\'s "By centre" has no export, for every officer', async () => {
+    const officers: TestRole[] = [['officer.view', 'officer.head_office'], ['officer.view', 'officer.coep'], ['officer.view', 'officer.division']];
+    for (const role of officers) {
+      const calls = mockApi({ role });
+      const { unmount } = renderAt('/manage/officer?centre=SHV');
+      const card = await screen.findByRole('region', { name: 'By centre' });
+      expect(within(card).queryAllByRole('button')).toEqual([]);
+      expect(calls.filter((c) => /export/.test(c.path))).toEqual([]);
+      unmount();
+      vi.restoreAllMocks();
+    }
   });
 });
 

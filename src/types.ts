@@ -746,8 +746,9 @@ export interface ApplicantDetail {
   status: 'DRAFT' | 'SUBMITTED';
   steps: { basic_completed_at: string | null; main_completed_at: string | null; submitted_at: string | null };
   registration: { registration_id: string; registration_number: string | null } | null;
-  aadhaar_masked: string | null;
-  /* Every field as a string, '' when empty (aadhaar_number is always ''; see aadhaar_masked). */
+  /* The Aadhaar number in full, as every login of the panel sees it; null when none is stored. */
+  aadhaar: string | null;
+  /* Every field as a string, '' when empty (aadhaar_number is always ''; see aadhaar). */
   form: Form;
   /* Names for the ids and codes in the form; null when unknown. */
   display: Partial<

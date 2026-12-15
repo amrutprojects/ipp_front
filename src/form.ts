@@ -343,7 +343,7 @@ const DISPLAY_KEY: Record<string, string> = {
   gender: 'gender',
   marital_status: 'marital_status',
 };
-export function fallbackView(form: Form, display: Record<string, string | null | undefined>, aadhaarMasked: string | null): ViewField[] {
+export function fallbackView(form: Form, display: Record<string, string | null | undefined>, aadhaarShown: string | null): ViewField[] {
   const grading: Record<string, string> = { PERCENTAGE: 'Percentage', CGPA: 'CGPA' };
   return DEFAULT_ORDER.map((key) => {
     const value = form[key] ?? '';
@@ -355,7 +355,7 @@ export function fallbackView(form: Form, display: Record<string, string | null |
       label_mr: null,
       type: KINDS[key] ? 'DROPDOWN' : (TYPES[key] ?? 'TEXT'),
       value,
-      text: key === 'aadhaar_number' ? aadhaarMasked : key === 'grading_type' ? (grading[value] ?? value) : (named ?? value),
+      text: key === 'aadhaar_number' ? aadhaarShown : key === 'grading_type' ? (grading[value] ?? value) : (named ?? value),
       custom: false,
     };
   });

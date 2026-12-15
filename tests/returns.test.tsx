@@ -67,7 +67,7 @@ const detail = (): ApplicantDetail =>
     status: 'SUBMITTED',
     steps: { basic_completed_at: '2026-10-24T11:57:00Z', main_completed_at: '2026-10-24T12:10:00Z', submitted_at: '2026-10-24T12:30:00Z' },
     registration: { registration_id: 'IPP-000001', registration_number: '1028153012345678' },
-    aadhaar_masked: 'XXXX-XXXX-2463',
+    aadhaar: '234567892463',
     form: { first_name: 'Kavya', last_name: 'Jadhav' },
     display: {},
     documents: [],
