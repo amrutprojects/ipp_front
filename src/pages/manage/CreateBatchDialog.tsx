@@ -53,8 +53,9 @@ export function useBatchSize(wanted: boolean) {
 /*
  * "Create batch": the selected students (approved by the Auditor, waiting for a batch, all of one district, exactly the
  * batch size of their centre) become a named batch at an active Center Master centre, which goes for officer
- * approval (the first officer level that is on) at once — POST /manage/batches. Its dates, delivery mode and technology may be given now or later. The API checks the
- * number, the district and that each student still waits for a batch.
+ * approval (the first officer level that is on) at once — POST /manage/batches. Its start and end dates (typed by the user,
+ * never filled in) and its technology are required; the delivery mode is offline unless chosen. The API checks the number,
+ * the district, the dates and that each student still waits for a batch.
  */
 export default function CreateBatchDialog({
   students,
@@ -91,6 +92,9 @@ export default function CreateBatchDialog({
     e.preventDefault();
     if (busy) return;
     const local = checkPlan(e.currentTarget, 'batch', plan, technologies);
+    /* Both dates are required for a new batch (a half-typed one is already "Enter a valid … date"). */
+    if (!plan.start_date && !local.start_date) local.start_date = 'Start date is required';
+    if (!plan.end_date && !local.end_date) local.end_date = 'End date is required';
     if (name.trim().length < 2) local.name = 'Enter a batch name (at least 2 characters)';
     if (!centreId) local.centre_id = 'Choose a centre';
     setErrors(local);
@@ -155,7 +159,7 @@ export default function CreateBatchDialog({
           ) : null}
         </div>
         <div className="grid" style={{ marginTop: 14 }}>
-          <BatchPlanFields id="batch" value={plan} onChange={setPlan} errors={errors} technologies={technologies} failed={technologiesFailed} />
+          <BatchPlanFields id="batch" value={plan} onChange={setPlan} errors={errors} technologies={technologies} failed={technologiesFailed} newBatch />
         </div>
         {otherTechnology ? (
           <p className="approve-why" role="status">

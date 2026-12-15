@@ -195,6 +195,14 @@ async function nameAndCentre(dialog: HTMLElement, centre = 'c1') {
   await userEvent.type(within(dialog).getByLabelText(/Batch name/), 'Pune Batch 1');
   await waitFor(() => expect(within(dialog).getByLabelText(/^Centre/)).toHaveValue(centre));
 }
+/* The date boxes of Create batch (both required: their labels end with "*"). */
+const startBox = (dialog: HTMLElement) => within(dialog).getByLabelText(/^Start date/);
+const endBox = (dialog: HTMLElement) => within(dialog).getByLabelText(/^End date/);
+/* Both dates, as the user types them. */
+function datesOf(dialog: HTMLElement, start = '2026-12-01', end = '2027-03-01') {
+  setDate(startBox(dialog), start);
+  setDate(endBox(dialog), end);
+}
 
 beforeEach(() => {
   localStorage.setItem('edp.manage.token', 'manage-token');
@@ -280,11 +288,9 @@ describe('Batch dates, delivery mode and technology (rules)', () => {
 });
 
 describe('Create batch: dates, delivery mode and technology', () => {
-  it('offers the active technologies and the delivery modes; only what is given is sent', async () => {
+  it('offers the active technologies and the delivery modes; the mode is sent only when not offline', async () => {
     const calls = mockApi();
     const dialog = await openDialog();
-    expect(within(dialog).getByLabelText('Start date')).toHaveValue('');
-    expect(within(dialog).getByLabelText('End date')).toHaveValue('');
     const mode = within(dialog).getByLabelText(/^Delivery mode/);
     expect(mode).toHaveValue('OFFLINE');
     expect(optionsOf(mode)).toEqual(['Offline (classroom)', 'Online', 'Blended']);
@@ -293,40 +299,63 @@ describe('Create batch: dates, delivery mode and technology', () => {
     expect(Object.fromEntries(calls.find((c) => c.path === '/manage/masters/TECHNOLOGY')!.query)).toEqual({ page: '1', limit: '100', status: 'ACTIVE' });
 
     await nameAndCentre(dialog);
+    datesOf(dialog);
     await userEvent.click(within(dialog).getByRole('button', { name: 'Create batch' }));
     expect(within(dialog).getByText('Please select a technology.')).toBeInTheDocument();
     expect(sent(calls, 'POST')).toEqual([]);
     await userEvent.selectOptions(tech, 'T01');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Create batch' }));
     expect(await screen.findByText(/Batch "Pune Batch 1" created with 3 students/)).toBeInTheDocument();
-    expect(sent(calls, 'POST')).toEqual([{ name: 'Pune Batch 1', centre_id: 'c1', ids: ['s1', 's2', 's3'], technology: 'T01' }]);
+    expect(sent(calls, 'POST')).toEqual([
+      { name: 'Pune Batch 1', centre_id: 'c1', ids: ['s1', 's2', 's3'], start_date: '2026-12-01', end_date: '2027-03-01', technology: 'T01' },
+    ]);
   });
 
-  it('fills the end date with three months later, as long as it is not given by hand', async () => {
+  it('requires both dates, empty at first and never filled in: the user types each', async () => {
     const calls = mockApi();
     const dialog = await openDialog();
-    const start = within(dialog).getByLabelText('Start date');
-    const end = within(dialog).getByLabelText('End date');
-    /* A year not typed to its end is no date yet. */
-    setDate(start, '0002-12-01');
+    const start = startBox(dialog);
+    const end = endBox(dialog);
+    /* Marked required, and both empty. */
+    expect(start).toHaveValue('');
     expect(end).toHaveValue('');
+    expect(start).toBeRequired();
+    expect(end).toBeRequired();
+    expect(within(dialog).getByText('Start date')).toHaveTextContent('Start date *');
+    expect(within(dialog).getByText('End date')).toHaveTextContent('End date *');
+    /* A start date fills in nothing, however often it changes. */
     setDate(start, '2026-12-01');
-    expect(end).toHaveValue('2027-03-01');
+    expect(end).toHaveValue('');
     setDate(start, '2026-12-15');
-    expect(end).toHaveValue('2027-03-15');
-    setDate(end, '2027-02-28');
-    setDate(start, '2026-12-10');
-    expect(end).toHaveValue('2027-02-28');
-    /* Emptied: filled again. */
-    setDate(end, '');
-    setDate(start, '2026-11-30');
-    expect(end).toHaveValue('2027-02-28');
+    expect(end).toHaveValue('');
 
     await nameAndCentre(dialog);
-    await userEvent.selectOptions(within(dialog).getByLabelText(/^Delivery mode/), 'BLENDED');
     await waitFor(() => expect(within(dialog).getByRole('option', { name: 'Web Design (T03)' })).toBeInTheDocument());
     await userEvent.selectOptions(within(dialog).getByLabelText(/^Technology/), 'T03');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Create batch' }));
+    const create = within(dialog).getByRole('button', { name: 'Create batch' });
+    /* Only the end date missing. */
+    await userEvent.click(create);
+    expect(end).toHaveAccessibleDescription('End date is required');
+    expect(end).toHaveAttribute('aria-invalid', 'true');
+    expect(start).not.toHaveAccessibleDescription();
+    expect(sent(calls, 'POST')).toEqual([]);
+    /* Only the start date missing. */
+    setDate(start, '');
+    setDate(end, '2027-02-28');
+    await userEvent.click(create);
+    expect(start).toHaveAccessibleDescription('Start date is required');
+    expect(end).not.toHaveAccessibleDescription();
+    expect(sent(calls, 'POST')).toEqual([]);
+    /* Both missing. */
+    setDate(end, '');
+    await userEvent.click(create);
+    expect(start).toHaveAccessibleDescription('Start date is required');
+    expect(end).toHaveAccessibleDescription('End date is required');
+    expect(sent(calls, 'POST')).toEqual([]);
+
+    datesOf(dialog, '2026-11-30', '2027-02-28');
+    await userEvent.selectOptions(within(dialog).getByLabelText(/^Delivery mode/), 'BLENDED');
+    await userEvent.click(create);
     await screen.findByText(/Batch "Pune Batch 1" created/);
     expect(sent(calls, 'POST')).toEqual([
       {
@@ -345,10 +374,11 @@ describe('Create batch: dates, delivery mode and technology', () => {
     const calls = mockApi();
     const dialog = await openDialog();
     await nameAndCentre(dialog);
-    const start = within(dialog).getByLabelText('Start date');
-    const end = within(dialog).getByLabelText('End date');
+    const start = startBox(dialog);
+    const end = endBox(dialog);
     const create = within(dialog).getByRole('button', { name: 'Create batch' });
     setDate(start, '0026-12-01');
+    setDate(end, '2027-03-01');
     await userEvent.click(create);
     expect(within(dialog).getByText('Enter a valid start date')).toBeInTheDocument();
     expect(start).toHaveAccessibleDescription('Enter a valid start date');
@@ -359,10 +389,15 @@ describe('Create batch: dates, delivery mode and technology', () => {
     expect(within(dialog).getByText('End date must be after the start date')).toBeInTheDocument();
     expect(end).toHaveAttribute('aria-invalid', 'true');
     expect(sent(calls, 'POST')).toEqual([]);
-    /* Dates may be left empty, but technology is required. */
+    /* Neither date may be left empty. */
     setDate(start, '');
     setDate(end, '');
     await userEvent.selectOptions(within(dialog).getByLabelText(/^Technology/), 'T01');
+    await userEvent.click(create);
+    expect(within(dialog).getByText('Start date is required')).toBeInTheDocument();
+    expect(within(dialog).getByText('End date is required')).toBeInTheDocument();
+    expect(sent(calls, 'POST')).toEqual([]);
+    datesOf(dialog, '2026-12-01', '2026-12-02');
     await userEvent.click(create);
     await screen.findByText(/Batch "Pune Batch 1" created/);
     expect(sent(calls, 'POST')).toHaveLength(1);
@@ -380,13 +415,13 @@ describe('Create batch: dates, delivery mode and technology', () => {
     mockApi({ create: () => answer });
     const dialog = await openDialog();
     await nameAndCentre(dialog);
-    setDate(within(dialog).getByLabelText('Start date'), '2026-12-01');
+    datesOf(dialog);
     await waitFor(() => expect(within(dialog).getByRole('option', { name: 'Data Analytics (T01)' })).toBeInTheDocument());
     await userEvent.selectOptions(within(dialog).getByLabelText(/^Technology/), 'T01');
     const create = within(dialog).getByRole('button', { name: 'Create batch' });
     await userEvent.click(create);
     expect(await within(dialog).findByText('Please correct the highlighted fields.')).toBeInTheDocument();
-    for (const [label, d] of [/Batch name/, 'Start date', 'End date', /^Delivery mode/, /^Technology/].map((l, i) => [l, details[i]!] as const))
+    for (const [label, d] of [/Batch name/, /^Start date/, /^End date/, /^Delivery mode/, /^Technology/].map((l, i) => [l, details[i]!] as const))
       expect(within(dialog).getByLabelText(label)).toHaveAccessibleDescription(d.message);
 
     /* The name is taken: said at the field and on top. */
@@ -397,7 +432,7 @@ describe('Create batch: dates, delivery mode and technology', () => {
     await userEvent.click(create);
     expect(await within(dialog).findByText('A batch with this name already exists. Choose another name.')).toBeInTheDocument();
     expect(within(dialog).getByLabelText(/Batch name/)).toHaveAccessibleDescription('Choose another name');
-    expect(within(dialog).getByLabelText('Start date')).not.toHaveAccessibleDescription();
+    expect(startBox(dialog)).not.toHaveAccessibleDescription();
   });
 
   it('makes the batch at the students’ own centre, which cannot be changed', async () => {
@@ -593,6 +628,10 @@ describe('Batches: code, dates, delivery mode and technology', () => {
     expect(screen.queryByText(/chose another center/)).not.toBeInTheDocument();
     expect(within(row(/Asha Kulkarni/)).getByText('Technology').nextElementSibling).toHaveTextContent('—');
     expect(screen.getByLabelText('Start date')).toHaveValue('');
+    /* Batch details (unlike Create batch): the dates are optional, and a start date fills in an empty end date. */
+    expect(screen.getByLabelText('Start date')).not.toBeRequired();
+    setDate(screen.getByLabelText('Start date'), '2026-12-01');
+    expect(screen.getByLabelText('End date')).toHaveValue('2027-03-01');
     expect(screen.getByLabelText(/^Delivery mode/)).toHaveValue('OFFLINE');
     expect(screen.getByLabelText(/^Technology/)).toHaveValue('');
     const name = screen.getByLabelText(/Batch name/);
