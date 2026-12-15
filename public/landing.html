@@ -1224,6 +1224,11 @@ html:not(.js) .page-loader{display:none}
      Render and behaviour
      ====================================================================== */
   var reveal = null;
+  /* Apply Now (header and mobile menu): the Super Admin's form, in a new tab; nothing while the button is off. */
+  function applyButton(href, size) {
+    if (!href) return '';
+    return '<a class="btn btn-primary' + (size ? ' ' + size : '') + '" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer" data-apply-now aria-label="Apply Now (opens in a new tab)">Apply Now ' + icon('arrow', 'icon-arrow') + '</a>';
+  }
   function setMeta(selector, value) { var el = doc.querySelector(selector); if (el && value) el.setAttribute('content', value); }
 
   function render(data) {
@@ -1249,9 +1254,9 @@ html:not(.js) .page-loader{display:none}
     var nav = navItems().map(function (n) { return '<li><a href="#' + n.section + '">' + esc(n.label) + '</a></li>'; }).join('');
     doc.getElementById('nav-list').innerHTML = nav;
     doc.getElementById('mobile-nav').innerHTML = nav;
-    var headerButtons = button(C.header.login, 'btn-secondary btn-sm') + button(C.header.register, 'btn-primary btn-sm');
+    var headerButtons = button(C.header.login, 'btn-secondary btn-sm') + button(C.header.register, 'btn-primary btn-sm') + applyButton(data.apply_url, 'btn-sm');
     doc.getElementById('header-cta').innerHTML = headerButtons;
-    doc.getElementById('mobile-menu-cta').innerHTML = button(C.header.login, 'btn-secondary') + button(C.header.register, 'btn-primary');
+    doc.getElementById('mobile-menu-cta').innerHTML = button(C.header.login, 'btn-secondary') + button(C.header.register, 'btn-primary') + applyButton(data.apply_url, '');
     var bar = C.header.mobile_bar !== false ? button(C.header.login, 'btn-secondary') + button(C.header.register, 'btn-primary') : '';
     var barEl = doc.getElementById('mobile-bar');
     barEl.innerHTML = bar;
@@ -1358,6 +1363,15 @@ html:not(.js) .page-loader{display:none}
   function imageOf(l) {
     return isObj(l) && /^\/[\w/-]+$/.test(String(l.path)) && API ? API + l.path + '?v=' + encodeURIComponent(String(l.version || '')) : '';
   }
+  /*
+   * The Apply Now button of the header (Manage → Settings, the Super Admin's): the form it opens while it is on, '' while
+   * it is off or the API has none. Only a full https:// address is ever used.
+   */
+  function applyOf(a) {
+    if (!isObj(a) || a.enabled !== true) return '';
+    var href = webAddress(a.url);
+    return href && href.indexOf('https:') === 0 ? href : '';
+  }
   function normalise(d) {
     var logo = imageOf(d.logo);
     var content = merge(DEFAULT_CONTENT, isObj(d.content) ? d.content : {});
@@ -1372,7 +1386,8 @@ html:not(.js) .page-loader{display:none}
       faqs: list(d.faqs).filter(function (f) { return isObj(f) && f.question && f.is_active !== false; }),
       logo: logo,
       logo_right: imageOf(d.logo_right),
-      favicon: imageOf(d.favicon)
+      favicon: imageOf(d.favicon),
+      apply_url: applyOf(d.apply_now)
     };
   }
   var DEFAULTS = { content: DEFAULT_CONTENT, courses: DEFAULT_COURSES, faqs: DEFAULT_FAQS, logo: null, logo_right: '', favicon: '' };
