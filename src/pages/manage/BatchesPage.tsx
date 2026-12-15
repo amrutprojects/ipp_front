@@ -203,7 +203,7 @@ export default function BatchesPage() {
               <th>Remaining</th>
               <th>Status</th>
               <th>Where it is now</th>
-              <th>Batch status</th>
+              <th>Batch Execution Status</th>
               <th>Rejected</th>
               <th>Delivery</th>
               <th>Actions</th>

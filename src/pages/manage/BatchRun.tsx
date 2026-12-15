@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { api, ApiError } from '../../api';
 import { ddmmyyyy, Field, fmtDate, Modal, Notice, PasswordInput } from '../../components/ui';
 import { useCan, useIsSuper } from '../../session';
-import type { Batch, BatchDetail, BatchRunEntry } from '../../types';
+import type { Batch, BatchDetail, BatchExecution, BatchRunEntry } from '../../types';
 import { isPlanDate, plusMonths } from './batchPlan';
 
 /*
@@ -23,12 +23,41 @@ export function useCanRun(): boolean {
   return can && !isSuper;
 }
 
-/* The batch's flag: Not started, Ready to start, Ongoing, Ended. */
-export function runLabel(b: Batch): { label: string; tone: string } {
+/* The Batch Execution Status, as the Batches list, its filter and the batch page name it. */
+export const EXECUTION_LABEL: Record<BatchExecution, string> = {
+  NOT_STARTED: 'Batch Created',
+  READY: 'Ready to Start',
+  SCHEDULED: 'Batch Scheduled',
+  ONGOING: 'Batch Ongoing',
+  END_DUE: 'End Date Reached',
+  ENDED: 'Batch Ended',
+};
+
+/* The batch's execution status (from an older API without it: from whether it started, ended or may start). */
+export function executionOf(b: Batch): BatchExecution {
   const run = b.run;
-  if (!run || run.status === 'NOT_STARTED')
-    return run?.ready ? { label: 'Ready to start', tone: 'READY' } : { label: 'Not started', tone: 'NOT_STARTED' };
-  return run.status === 'ONGOING' ? { label: 'Ongoing', tone: 'ONGOING' } : { label: 'Ended', tone: 'ENDED' };
+  if (run?.execution) return run.execution;
+  if (!run || run.status === 'NOT_STARTED') return run?.ready ? 'READY' : 'NOT_STARTED';
+  return run.status;
+}
+
+/* The batch's flag: its execution status, coloured by it. */
+export function runLabel(b: Batch): { label: string; tone: string } {
+  const execution = executionOf(b);
+  return { label: EXECUTION_LABEL[execution], tone: execution };
+}
+
+/* The dates behind the execution status: when it was made, starts, runs, reached its end date or ended. */
+export function executionDates(b: Batch): string {
+  const execution = executionOf(b);
+  if (execution === 'NOT_STARTED' || execution === 'READY') return `Created ${ddmmyyyy(b.created_at)}`;
+  if (execution === 'SCHEDULED') return b.start_date ? `Starts ${ddmmyyyy(b.start_date)}` : '';
+  if (execution === 'END_DUE') {
+    const due = b.end_date ?? b.run?.ends_from;
+    return due ? `End date ${ddmmyyyy(due)} reached: to be ended` : 'To be ended';
+  }
+  if (!b.start_date) return '';
+  return `${ddmmyyyy(b.start_date)} to ${b.end_date ? ddmmyyyy(b.end_date) : '—'}`;
 }
 
 /* The batch's flag with when it started or ended, and the button that starts or ends it (an admin's). */
@@ -45,6 +74,7 @@ export function BatchRunCell({ batch, canEdit, onChanged }: { batch: Batch; canE
   return (
     <div className="run-cell">
       <span className={`badge run-${tone}`}>{label}</span>
+      {executionDates(batch) ? <div className="hint run-dates">{executionDates(batch)}</div> : null}
       {run.status === 'NOT_STARTED' ? (
         run.ready ? (
           <div className="hint">Every student is final approved: the batch can start.</div>
