@@ -16,7 +16,7 @@ import type {
   BatchTransfer,
   Form,
 } from '../src/types';
-import { access, type TestRole } from './admins';
+import { access, CENTRE_ALL, type TestRole } from './admins';
 
 /*
  * Clear history, Change batch, the batch transfer history, a batch's saved capacity and Add candidates (plan: Clear History,
@@ -714,7 +714,9 @@ describe("A batch's saved capacity", () => {
 
 describe('Batches list: capacity', () => {
   it('shows Capacity, Students, Remaining and Status (Complete / Incomplete) from the saved capacity', async () => {
+    /* A centre's Auditor, who starts batches (the Super Admin does not). */
     mockApi({
+      role: CENTRE_ALL,
       batches: [
         { ...BATCH, capacity: { size: 30, students: 29, remaining: 1, complete: false } },
         { ...BATCH, id: 'b2', name: 'Pune Batch 2', capacity: { size: 25, students: 25, remaining: 0, complete: true } },
@@ -731,6 +733,14 @@ describe('Batches list: capacity', () => {
     const start = within(first).getByRole('button', { name: 'Start batch' });
     expect(start).toBeDisabled();
     expect(start).toHaveAccessibleDescription('Starts once all 8 students are final approved (1 now).');
+  });
+
+  it('gives the Super Admin no Start or End: the Centre Auditor starts and ends batches', async () => {
+    mockApi({ batches: [{ ...BATCH, capacity: { size: 30, students: 29, remaining: 1, complete: false } }] });
+    renderAt('/manage/batches');
+    const first = await screen.findByRole('row', { name: /Pune Batch 1/ });
+    expect(within(first).queryByRole('button', { name: 'Start batch' })).toBeNull();
+    expect(within(first).queryByRole('button', { name: 'End batch' })).toBeNull();
   });
 });
 

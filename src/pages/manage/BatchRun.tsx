@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { api, ApiError } from '../../api';
 import { ddmmyyyy, Field, fmtDate, Modal, Notice, PasswordInput } from '../../components/ui';
+import { useCan, useIsSuper } from '../../session';
 import type { Batch, BatchDetail, BatchRunEntry } from '../../types';
 import { isPlanDate, plusMonths } from './batchPlan';
 
@@ -14,6 +15,13 @@ import { isPlanDate, plusMonths } from './batchPlan';
  */
 
 type Action = 'START' | 'END';
+
+/* Who may start and end a batch: batches.run, and never the Super Admin (the API refuses them too). */
+export function useCanRun(): boolean {
+  const can = useCan('batches.run');
+  const isSuper = useIsSuper();
+  return can && !isSuper;
+}
 
 /* The batch's flag: Not started, Ready to start, Ongoing, Ended. */
 export function runLabel(b: Batch): { label: string; tone: string } {

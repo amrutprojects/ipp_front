@@ -11,7 +11,7 @@ import { coepApprovedLabel } from './officer/labels';
 import { deliveryLabel, NO_PLAN, otherCentreText, planChanges, planOf, technologyLabel } from './batchPlan';
 import BatchPlanFields, { checkPlan, useTechnologies } from './BatchPlanFields';
 import { CapacityBlock } from './BatchCapacity';
-import { BatchRunCell, BatchRunHistory } from './BatchRun';
+import { BatchRunCell, BatchRunHistory, useCanRun } from './BatchRun';
 import { BATCH_FIELDS, useActiveCentres } from './CreateBatchDialog';
 import { ManageShell } from './ManageLayout';
 import { StudentActions } from './StudentBatchActions';
@@ -48,7 +48,7 @@ export default function BatchDetailPage() {
   const canEdit = useCan('batches.edit');
   /* Export to Excel and to PDF: only for a login the API lets export a batch (batches.export); others would get an error. */
   const canExport = useCan('batches.export');
-  const canRun = useCan('batches.run');
+  const canRun = useCanRun();
   const canManageChanges = useCan('batch_changes.manage');
   const canRemove = useCanRemove();
   const navigate = useNavigate();
