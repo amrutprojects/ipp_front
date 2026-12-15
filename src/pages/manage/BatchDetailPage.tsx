@@ -231,7 +231,7 @@ export default function BatchDetailPage() {
         }}
       />
       <div className="run-block">
-        <b>Batch status</b>
+        <b>Batch Execution Status</b>
         <BatchRunCell
           batch={batch}
           canEdit={canRun}

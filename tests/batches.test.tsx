@@ -597,7 +597,7 @@ describe('Batches (tracking panel)', () => {
       'Remaining',
       'Status',
       'Where it is now',
-      'Batch status',
+      'Batch Execution Status',
       'Rejected',
       'Delivery',
       'Actions',
@@ -748,7 +748,7 @@ describe('Batches: filters', () => {
     'Centre',
     'Technology',
     'Delivery mode',
-    'Batch status',
+    'Batch Execution Status',
     'Capacity',
     'Where the students are',
     'Rejected students',
@@ -769,7 +769,7 @@ describe('Batches: filters', () => {
     expect(texts(bar.getByLabelText('Centre'))).toEqual(['All centres', 'Pune Centre']);
     expect(texts(bar.getByLabelText('Technology'))).toEqual(['All technologies', 'Data Analytics']);
     expect(texts(bar.getByLabelText('Delivery mode'))).toEqual(['All modes', 'Offline (classroom)', 'Online', 'Blended']);
-    expect(texts(bar.getByLabelText('Batch status'))).toEqual(['All', 'Not started', 'Ready to start', 'Ongoing', 'Ended']);
+    expect(texts(bar.getByLabelText('Batch Execution Status'))).toEqual(['All', 'Batch Created', 'Ready to Start', 'Batch Scheduled', 'Batch Ongoing', 'End Date Reached', 'Batch Ended']);
     expect(texts(bar.getByLabelText('Capacity'))).toEqual(['All', 'Complete', 'Incomplete']);
     expect(texts(bar.getByLabelText('Where the students are'))).toEqual([
       'Anywhere',
@@ -787,7 +787,7 @@ describe('Batches: filters', () => {
     await userEvent.selectOptions(bar.getByLabelText('Centre'), 'Pune Centre');
     await userEvent.selectOptions(bar.getByLabelText('Technology'), 'Data Analytics');
     await userEvent.selectOptions(bar.getByLabelText('Delivery mode'), 'Online');
-    await userEvent.selectOptions(bar.getByLabelText('Batch status'), 'Ready to start');
+    await userEvent.selectOptions(bar.getByLabelText('Batch Execution Status'), 'Ready to Start');
     await userEvent.selectOptions(bar.getByLabelText('Capacity'), 'Incomplete');
     await userEvent.selectOptions(bar.getByLabelText('Where the students are'), 'Sent back to the Auditor');
     await userEvent.selectOptions(bar.getByLabelText('Rejected students'), 'Has rejected students');
@@ -839,7 +839,7 @@ describe('Batches: filters', () => {
     renderAt(`/manage/batches?status=ENDED&place=COEP&centre_id=${C1}&search=pune&sort=OLDEST&capacity=FULL&district_id=x&start_from=2026-1-1`);
     expect(await screen.findByText('No batches match.')).toBeInTheDocument();
     const bar = filterBar();
-    expect(bar.getByLabelText('Batch status')).toHaveValue('ENDED');
+    expect(bar.getByLabelText('Batch Execution Status')).toHaveValue('ENDED');
     expect(bar.getByLabelText('Where the students are')).toHaveValue('COEP');
     await waitFor(() => expect(bar.getByLabelText('Centre')).toHaveValue(C1));
     expect(bar.getByLabelText('Capacity')).toHaveValue('');

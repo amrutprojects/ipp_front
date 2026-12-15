@@ -1,5 +1,6 @@
-import { DELIVERY_MODE_LABEL, type BatchPlace, type DeliveryMode, type FilterChoice, type ListFilterOptions } from '../../types';
+import { DELIVERY_MODE_LABEL, type BatchExecution, type BatchPlace, type DeliveryMode, type FilterChoice, type ListFilterOptions } from '../../types';
 import { Choice, SORTS, sortQuery, type StudentSort } from './StudentFilters';
+import { EXECUTION_LABEL } from './BatchRun';
 
 /*
  * The Batches list's filters (GET /manage/batches): its search, the batch's centre, district, technology and delivery mode,
@@ -7,7 +8,7 @@ import { Choice, SORTS, sortQuery, type StudentSort } from './StudentFilters';
  * it was created and its start date (from / to, both days included), and the order. Kept in the address, so a link or a
  * refresh opens the list as it was filtered.
  */
-export type BatchStatusFilter = 'NOT_STARTED' | 'READY' | 'ONGOING' | 'ENDED';
+export type BatchStatusFilter = BatchExecution;
 export type BatchCapacityFilter = 'COMPLETE' | 'NOT_FULL';
 export type BatchRejectedFilter = 'YES' | 'NO';
 export interface BatchFilters {
@@ -44,12 +45,10 @@ export const NO_BATCH_FILTERS: BatchFilters = {
   sort: 'NEWEST',
 };
 
-const STATUSES: { value: BatchStatusFilter; label: string }[] = [
-  { value: 'NOT_STARTED', label: 'Not started' },
-  { value: 'READY', label: 'Ready to start' },
-  { value: 'ONGOING', label: 'Ongoing' },
-  { value: 'ENDED', label: 'Ended' },
-];
+/* As the Batch Execution Status column says. */
+const STATUSES: { value: BatchStatusFilter; label: string }[] = (
+  ['NOT_STARTED', 'READY', 'SCHEDULED', 'ONGOING', 'END_DUE', 'ENDED'] as const
+).map((value) => ({ value, label: EXECUTION_LABEL[value] }));
 /* As the Status column's badge says. */
 const CAPACITIES: { value: BatchCapacityFilter; label: string }[] = [
   { value: 'COMPLETE', label: 'Complete' },
@@ -164,7 +163,7 @@ export default function BatchFiltersBar({
           onChange={(v) => onChange({ delivery_mode: v as BatchFilters['delivery_mode'] })}
         />
         <Choice
-          label="Batch status"
+          label="Batch Execution Status"
           all="All"
           value={value.status}
           options={STATUSES}
