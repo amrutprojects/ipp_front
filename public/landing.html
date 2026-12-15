@@ -234,11 +234,22 @@ html:not(.js) .page-loader{display:none}
 .snap-icon .icon{width:24px;height:24px}
 .kicker{margin:0;font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;font-weight:800;color:var(--glow)}
 .snap-title{margin:0;color:#fff;font-size:1.15rem;font-weight:800;line-height:1.3}
-.snap-list{position:relative;list-style:none;display:grid;gap:7px;margin-bottom:22px}
-.snap-list li{display:flex;align-items:center;gap:12px;padding:8px 12px;border-radius:12px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);color:#fff;font-weight:600;font-size:.91rem;line-height:1.35;transition:background-color .2s,transform .2s}
+/* Career tracks: compact tiles, one column in a narrow card and two or three in a wide one; a long name takes two lines. */
+.snap-list{position:relative;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:7px;margin-bottom:22px}
+.snap-list li{display:flex;align-items:center;gap:10px;min-width:0;padding:7px 11px;border-radius:12px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);color:#fff;font-weight:600;font-size:.89rem;line-height:1.35;transition:background-color .2s,transform .2s}
 .snap-list li:hover{background:rgba(255,255,255,.12);transform:translateX(3px)}
-.snap-list .ico{flex:none;width:32px;height:32px;border-radius:9px;background:rgba(255,255,255,.1);color:var(--glow);display:grid;place-items:center}
-.snap-list .ico .icon{width:17px;height:17px}
+.snap-list .ico{flex:none;width:30px;height:30px;border-radius:9px;background:rgba(255,255,255,.1);color:var(--glow);display:grid;place-items:center}
+.snap-list .ico .icon{width:16px;height:16px}
+.snap-name{min-width:0;overflow:hidden;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2}
+/* Many tracks: the first few, then "Show all"; once shown, they scroll inside the card instead of stretching the page. */
+.snap-list.has-more{margin-bottom:10px}
+.snap-list:not(.all) .snap-extra{display:none}
+.snap-list.all{max-height:min(28rem,62vh);overflow-x:hidden;overflow-y:auto;padding-right:4px;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.4) transparent}
+.snap-more{position:relative;display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:44px;margin:0 0 22px;padding:9px 14px;border-radius:12px;border:1px dashed rgba(255,255,255,.4);background:transparent;color:#fff;font:inherit;font-size:.86rem;font-weight:700;cursor:pointer;transition:background-color .2s,border-color .2s}
+.snap-more:hover{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.7)}
+.snap-more .icon{width:16px;height:16px;transform:rotate(180deg);transition:transform .25s}
+.snap-more[aria-expanded="true"] .icon{transform:none}
+.snapshot :focus-visible{outline-color:#fff}
 .mix-labels{display:flex;justify-content:space-between;gap:12px;font-size:.85rem;margin-bottom:8px}
 .mix-labels b{font-weight:800}
 .mix-bar{display:flex;gap:3px;height:10px;border-radius:999px;overflow:hidden}
@@ -1042,6 +1053,25 @@ html:not(.js) .page-loader{display:none}
     return shown(C.nav).filter(function (n) { return n.label && SECTION_IDS.indexOf(n.section) >= 0 && sectionOn(n.section); });
   };
 
+  /*
+   * The snapshot's career tracks (the CMS courses). Up to SNAP_ALL of them are all shown; with more, the first SNAP_FIRST
+   * and a "Show all N tracks" button (the rest then scroll inside the card), so many courses never stretch the hero.
+   */
+  var SNAP_FIRST = 6, SNAP_ALL = 8;
+  function snapTracks(snap) {
+    if (!COURSES.length) return '';
+    var many = COURSES.length > SNAP_ALL;
+    var items = COURSES.map(function (c, i) {
+      var name = courseName(c);
+      return '<li' + (many && i >= SNAP_FIRST ? ' class="snap-extra"' : '') + '><span class="ico" aria-hidden="true">' + icon(c.icon) + '</span><span class="snap-name">' + esc(name) + '</span></li>';
+    }).join('');
+    if (!many) return '<ul class="snap-list">' + items + '</ul>';
+    var more = 'Show all ' + COURSES.length + ' tracks';
+    return '<ul class="snap-list has-more" id="snap-tracks" aria-label="' + esc(snap.title || 'Career tracks') + '">' + items + '</ul>' +
+      '<button type="button" class="snap-more" aria-expanded="false" aria-controls="snap-tracks" data-more="' + esc(more) + '" data-less="Show fewer tracks">' +
+      '<span>' + esc(more) + '</span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-up"/></svg></button>';
+  }
+
   function hero() {
     var h = C.hero, s = C.structure, snap = h.snapshot;
     var snapOn = isObj(snap) && snap.enabled !== false && (COURSES.length || snap.title);
@@ -1060,7 +1090,7 @@ html:not(.js) .page-loader{display:none}
       '</div>' +
       (snapOn ? '<aside class="snapshot reveal" aria-label="' + esc(snap.kicker || 'Programme snapshot') + '"><div class="snap-head"><span class="snap-icon" aria-hidden="true">' + icon('cap') + '</span><div>' +
         (snap.kicker ? '<p class="kicker">' + esc(snap.kicker) + '</p>' : '') + (snap.title ? '<p class="snap-title">' + esc(snap.title) + '</p>' : '') + '</div></div>' +
-        (COURSES.length ? '<ul class="snap-list">' + COURSES.map(function (c) { return '<li><span class="ico" aria-hidden="true">' + icon(c.icon) + '</span>' + esc(courseName(c)) + '</li>'; }).join('') + '</ul>' : '') +
+        snapTracks(snap) +
         (snap.show_mix !== false ? '<div class="mix-labels"><span>' + esc(s.theory_label) + ' <b>' + theory + '%</b></span><span>' + esc(s.practical_label) + ' <b>' + (100 - theory) + '%</b></span></div>' +
           '<div class="mix-bar" role="img" aria-label="' + esc(s.theory_label + ' ' + theory + ' percent, ' + s.practical_label + ' ' + (100 - theory) + ' percent') + '"><span style="width:' + theory + '%"></span><span style="width:' + (100 - theory) + '%"></span></div>' : '') +
         (list(snap.chips).filter(Boolean).length ? '<ul class="snap-foot">' + list(snap.chips).filter(Boolean).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') +
@@ -1331,6 +1361,20 @@ html:not(.js) .page-loader{display:none}
     btn.setAttribute('aria-expanded', open ? 'false' : 'true');
     var item = btn.closest('.faq-item');
     if (item) item.classList.toggle('open', !open);
+  });
+
+  /* The snapshot's "Show all N tracks" / "Show fewer tracks" (works across re-renders) */
+  doc.addEventListener('click', function (e) {
+    var btn = e.target.closest ? e.target.closest('.snap-more') : null;
+    var tracks = btn && doc.getElementById(btn.getAttribute('aria-controls'));
+    if (!tracks) return;
+    var open = btn.getAttribute('aria-expanded') !== 'true';
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    btn.firstChild.textContent = btn.getAttribute(open ? 'data-less' : 'data-more');
+    tracks.classList.toggle('all', open);
+    tracks.scrollTop = 0;
+    /* A list that scrolls can be scrolled from the keyboard too. */
+    if (open && tracks.scrollHeight > tracks.clientHeight + 1) tracks.setAttribute('tabindex', '0'); else tracks.removeAttribute('tabindex');
   });
 
   /* Header shadow, back-to-top and the menu item of the section in view */
