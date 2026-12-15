@@ -2750,7 +2750,7 @@ a.dash-row:focus-visible {
   }
 }
 
-/* A batch's flag (Batches, a batch's page, its history): not started, ready to start, ongoing, ended. */
+/* A batch's flag (Batches, a batch's page, its history): its execution status. */
 .badge.run-NOT_STARTED {
   background: #f2ede7;
   color: var(--text-2);
@@ -2762,6 +2762,14 @@ a.dash-row:focus-visible {
 .badge.run-ONGOING {
   background: var(--info-bg);
   color: var(--info);
+}
+.badge.run-SCHEDULED {
+  background: #eef0fb;
+  color: #3d4a9e;
+}
+.badge.run-END_DUE {
+  background: #fdf1d8;
+  color: #8a5a00;
 }
 .badge.run-ENDED {
   background: var(--saffron-100);
