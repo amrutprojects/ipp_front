@@ -36,6 +36,7 @@ export const ALL_PERMISSIONS: Permission[] = [
   'officer.division',
   'officer.coep',
   'officer.head_office',
+  'officer.batch_dates',
 ];
 
 /*

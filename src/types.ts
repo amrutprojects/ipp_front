@@ -968,7 +968,9 @@ export type Permission =
   | 'officer.view'
   | 'officer.division'
   | 'officer.coep'
-  | 'officer.head_office';
+  | 'officer.head_office'
+  /* A batch's start and end dates on the officers' screens; without it the API sends none and the status shows alone. */
+  | 'officer.batch_dates';
 
 /* The permissions of the officers' screens (module `officer`). */
 export const OFFICER_PERMISSIONS: readonly Permission[] = ['officer.view', 'officer.division', 'officer.coep', 'officer.head_office'];

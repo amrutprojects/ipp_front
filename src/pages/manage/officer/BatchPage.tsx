@@ -9,7 +9,11 @@ import { approveManyQuestion, auditorLabel, BATCH_STATUS_LABEL, BATCH_STATUS_TON
 import type { BatchRow } from './types';
 import { BATCHES_PATH, fmt, fmtDateTime, fmtDay, isStatus } from './utils';
 
-/* Whether the centre has started the batch, and its dates: "Ongoing · 16/12/2026 to 15/03/2027"; "—" from an older API. */
+/*
+ * Whether the centre has started the batch, and its dates: "Ongoing · 16/12/2026 to 15/03/2027"; "—" from an older API.
+ * The dates come only to a user with "See batch start and end dates" (officer.batch_dates, by role or the user's own grant;
+ * the Super Admin always): without it the API sends none, and the status shows alone ("Ongoing").
+ */
 function BatchRunStatus({ batch }: { batch: BatchRow }) {
   if (!batch.status) return <>—</>;
   const dates =
