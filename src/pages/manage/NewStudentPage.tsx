@@ -161,7 +161,7 @@ export default function NewStudentPage() {
             {input('last_name', 'Last Name')}
           </div>
           <div className="grid mt16">
-            {input('email', 'Email ID', 'email', { hint: "The student's own email ID: they log in with it." })}
+            {input('email', 'Email ID', 'email', { hint: "The student's own email ID: it cannot be changed later." })}
             {input('mobile_number', 'Mobile Number', 'tel', { hint: 'A 10-digit Indian mobile number.' })}
             {ask ? (
               <Field id="new-centre_id" label="Centre" error={errors.centre_id} required hint="The centre the student trains at. The technologies in the form depend on it.">
