@@ -132,7 +132,7 @@ html:not(.js) .page-loader{display:none}
 .site-header{position:sticky;top:0;z-index:100;background:rgba(255,255,255,.95);-webkit-backdrop-filter:saturate(180%) blur(10px);backdrop-filter:saturate(180%) blur(10px);border-bottom:1px solid transparent;transition:border-color .25s,box-shadow .25s}
 .site-header::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,var(--dark-800),var(--brand-600) 60%,var(--saffron))}
 .site-header.scrolled{border-bottom-color:var(--line);box-shadow:0 6px 24px -12px rgba(20,22,70,.25)}
-.header-inner{display:flex;align-items:center;column-gap:12px}
+.header-inner{display:flex;align-items:center}
 .brand{display:flex;align-items:center;gap:10px;margin-right:auto;text-decoration:none;color:var(--ink);min-width:0;min-height:var(--header-h)}
 .brand-mark{position:relative;flex:none;width:42px;height:42px;border-radius:11px;background:var(--dark-800);color:#fff;display:grid;place-items:center;overflow:hidden}
 .brand-mark::after{content:"";position:absolute;left:0;right:0;bottom:0;height:4px;background:var(--saffron)}
@@ -143,7 +143,6 @@ html:not(.js) .page-loader{display:none}
 .brand-text{display:flex;flex-direction:column;line-height:1.1;font-weight:800;text-transform:uppercase;white-space:nowrap;min-width:0}
 .brand-text .l1{font-size:.84rem;color:var(--dark-800);letter-spacing:.015em}
 .brand-text .l2{font-size:.69rem;color:var(--brand-600);letter-spacing:.07em;margin-top:3px}
-.nav{flex:none}
 .nav ul{display:flex;align-items:center;list-style:none;gap:0}
 .nav a{position:relative;display:block;padding:8px 8px;border-radius:8px;font-size:.84rem;font-weight:600;color:var(--text);text-decoration:none;white-space:nowrap;transition:color .2s,background-color .2s}
 .nav a:hover{color:var(--dark-800);background:var(--saffron-100)}
@@ -151,45 +150,67 @@ html:not(.js) .page-loader{display:none}
 .nav a.active::after{content:"";position:absolute;left:8px;right:8px;bottom:2px;height:2px;border-radius:2px;background:var(--brand-600)}
 .header-cta{display:flex;align-items:center;gap:8px;flex:none;margin-left:6px}
 /*
- * The header's title is never cut or hidden under the right logo: it keeps the width of its text (on phones, with a logo on
- * each side, it may wrap), and when the row is short of space the logos give way instead, smaller but whole.
+ * One line: the logos and the title, the menu links between them and Apply Now. When it is short of room the whole header gets
+ * smaller step by step (html.hdr-1 … hdr-3, set by fitHeader: logos, title, links, gaps and Apply Now together) to keep that
+ * one line; only when even the smallest does not fit, and always on phones, the links go into the ☰ menu (html.nav-folded).
+ */
+.site-header{--logo-h:46px;--logo-max:190px;--t1:.84rem;--t2:.69rem;--nav-fs:.84rem;--nav-px:8px;--brand-gap:10px;--col-gap:12px;--cta-px:.95rem}
+.hdr-1 .site-header{--logo-h:42px;--logo-max:170px;--t1:.8rem;--t2:.66rem;--nav-fs:.8rem;--nav-px:6px;--brand-gap:8px;--col-gap:10px;--cta-px:.85rem}
+.hdr-2 .site-header{--logo-h:38px;--logo-max:150px;--t1:.76rem;--t2:.63rem;--nav-fs:.77rem;--nav-px:5px;--brand-gap:7px;--col-gap:8px;--cta-px:.75rem}
+.hdr-3 .site-header{--logo-h:34px;--logo-max:130px;--t1:.72rem;--t2:.6rem;--nav-fs:.74rem;--nav-px:4px;--brand-gap:6px;--col-gap:6px;--cta-px:.65rem}
+.site-header .header-inner{column-gap:var(--col-gap)}
+.site-header .brand{gap:var(--brand-gap)}
+.site-header .brand-logo,.site-header .brand-logo-r{height:var(--logo-h);max-width:var(--logo-max)}
+.site-header .brand-mark{width:calc(var(--logo-h) - 4px);height:calc(var(--logo-h) - 4px)}
+.site-header .brand-text .l1{font-size:var(--t1)}
+.site-header .brand-text .l2{font-size:var(--t2)}
+/* The links fill the room between the title and Apply Now, centred in it. */
+.site-header .nav{flex:1 0 auto}
+.site-header .nav ul{justify-content:center}
+.site-header .nav a{font-size:var(--nav-fs);padding-left:var(--nav-px);padding-right:var(--nav-px)}
+.site-header .nav a.active::after{left:var(--nav-px);right:var(--nav-px)}
+.header-cta .btn-sm{padding-left:var(--cta-px);padding-right:var(--cta-px)}
+.hdr-3 .header-cta .btn-sm .icon-arrow{display:none}
+/*
+ * The header's title is never cut or hidden under the right logo: it keeps the width of its text (on phones it may wrap), and
+ * when the row is short of space the logos give way instead, smaller but whole.
  */
 .site-header .brand-text{min-width:min-content}
 .site-header .brand-logo,.site-header .brand-logo-r{flex:0 1 auto;min-width:40px}
-/*
- * The links are always in the header, never hidden behind a menu button: in the row of the logos, the title and Apply Now
- * when they all fit at full size; otherwise (a narrower screen, wide logos, many links) in a row of their own under them
- * (html.nav-below, set by fitHeader), which wraps onto more lines on phones so every link shows.
- */
-.nav-below .header-inner{flex-wrap:wrap}
-/* Apply Now stays in the row of the logos: they and the title make room for it, it never drops onto a line of its own. */
-.nav-below .site-header .brand{flex:1 1 0}
-.nav-below .site-header .nav{order:3;flex:1 0 100%;border-top:1px solid var(--line);padding:3px 0 5px}
-.nav-below .site-header .nav ul{flex-wrap:wrap;justify-content:center}
-/* While fitHeader measures the one row: the title on its lines as on a laptop. */
-html.header-measure .site-header .brand-text{white-space:nowrap}
-@media (max-width:767px){
-  .nav-below .site-header .nav a{padding:6px 7px;font-size:.8rem}
-  .nav-below .site-header .nav a.active::after{left:7px;right:7px;bottom:1px}
-}
+/* The ☰ button and its menu, under the header: only while the links are folded into it. */
+.nav-toggle{display:none;flex:none;place-items:center;width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--dark-800);cursor:pointer;transition:background-color .2s,border-color .2s}
+.nav-toggle:hover{background:var(--saffron-100);border-color:var(--line-strong)}
+.nav-toggle .icon{width:22px;height:22px}
+.nav-toggle .i-close,.nav-toggle[aria-expanded="true"] .i-open{display:none}
+.nav-toggle[aria-expanded="true"] .i-close{display:block}
+.menu-backdrop{display:none;position:fixed;inset:0;z-index:98;background:rgba(12,14,50,.45);opacity:0;visibility:hidden;transition:opacity .25s,visibility 0s .25s}
+.menu-backdrop.open{opacity:1;visibility:visible;transition:opacity .25s}
+.mobile-menu{display:none;position:absolute;top:100%;left:0;right:0;max-height:calc(100vh - var(--hdr-h,var(--header-h)));overflow-y:auto;background:#fff;border-top:1px solid var(--line);box-shadow:0 24px 40px -16px rgba(20,22,70,.35);padding:8px var(--gutter) 20px;opacity:0;visibility:hidden;transform:translateY(-8px);transition:opacity .25s,transform .25s,visibility 0s .25s}
+.mobile-menu.open{opacity:1;visibility:visible;transform:none;transition:opacity .25s,transform .25s}
+.mobile-menu ul{list-style:none;max-width:var(--container);margin:0 auto}
+.mobile-menu li a{display:flex;align-items:center;justify-content:space-between;min-height:50px;padding:0 4px;border-bottom:1px solid var(--line);color:var(--ink);font-weight:700;text-decoration:none}
+.mobile-menu li a::after{content:"";width:8px;height:8px;border-right:2px solid var(--muted);border-top:2px solid var(--muted);transform:rotate(45deg)}
+.mobile-menu li a.active{color:var(--brand-600)}
+.nav-folded .site-header .nav{display:none}
+.nav-folded .nav-toggle{display:grid}
+.nav-folded .mobile-menu,.nav-folded .menu-backdrop{display:block}
+body.menu-open{overflow:hidden}
 @media (max-width:560px){
-  /* On phones the title may wrap, to make room beside the logos and Apply Now, instead of running under either. */
+  /* Phones: the title may wrap, and the logos, Apply Now (no arrow) and ☰ get smaller, to share the one line. */
+  .site-header{--logo-h:40px;--logo-max:150px;--t1:.78rem;--t2:.64rem;--brand-gap:8px;--col-gap:8px;--cta-px:.8rem}
   .site-header .brand-text{white-space:normal}
-}
-@media (max-width:400px){
-  .nav-below .site-header .nav a{padding:6px 5px}
-  .nav-below .site-header .nav a.active::after{left:5px;right:5px}
+  .header-cta .btn-sm .icon-arrow{display:none}
+  .nav-toggle{width:42px;height:42px}
 }
 @media (max-width:380px){
-  .brand-mark{width:38px;height:38px}
-  .brand-logo,.brand-logo-r{height:38px;max-width:150px}
-  .brand-text .l1{font-size:.76rem}
-  .brand-text .l2{font-size:.62rem}
-  /* The smallest phones: a narrower Apply Now (no arrow), so the logos and the title keep their room beside it. */
-  .header-cta .btn-sm{padding:.5rem .7rem}
-  .header-cta .btn-sm .icon-arrow{display:none}
-  .site-header .brand{gap:6px}
-  .site-header .brand-logo,.site-header .brand-logo-r{min-width:32px}
+  /* The smallest phones. */
+  .site-header{--logo-h:36px;--logo-max:130px;--t1:.72rem;--t2:.6rem;--brand-gap:5px;--col-gap:6px;--cta-px:.6rem}
+  .header-cta .btn-sm{font-size:.72rem}
+  .site-header .brand-logo,.site-header .brand-logo-r{min-width:28px}
+  .nav-toggle{width:38px;height:38px}
+}
+@media (max-width:340px){
+  .site-header{--t1:.68rem;--t2:.58rem;--brand-gap:4px;--cta-px:.5rem}
 }
 /* A short screen (a phone on its side): the header scrolls away with the page instead of covering a third of it. */
 @media (max-height:520px){
@@ -626,6 +647,8 @@ html.header-measure .site-header .brand-text{white-space:nowrap}
   <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></symbol>
   <symbol id="i-login" viewBox="0 0 24 24"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="m10 17 5-5-5-5M15 12H3"/></symbol>
   <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
 </svg>
 
 <a class="skip-link" href="#main">Skip to main content</a>
@@ -635,8 +658,16 @@ html.header-measure .site-header .brand-text{white-space:nowrap}
     <a class="brand" id="brand" href="#home"></a>
     <nav class="nav" aria-label="Primary"><ul id="nav-list"></ul></nav>
     <div class="header-cta" id="header-cta"></div>
+    <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="mobile-menu" aria-label="Open menu">
+      <svg class="icon i-open" aria-hidden="true"><use href="#i-menu"/></svg>
+      <svg class="icon i-close" aria-hidden="true"><use href="#i-x"/></svg>
+    </button>
+  </div>
+  <div class="mobile-menu" id="mobile-menu">
+    <nav aria-label="Menu"><ul id="mobile-nav"></ul></nav>
   </div>
 </header>
+<div class="menu-backdrop" aria-hidden="true"></div>
 
 <main id="main">
   <div class="page-loader" role="status"><span class="spinner" aria-hidden="true"></span><span>Loading…</span></div>
@@ -1290,6 +1321,7 @@ html.header-measure .site-header .brand-text{white-space:nowrap}
     brandLink.setAttribute('aria-label', brandName() + ' – Home');
     var nav = navItems().map(function (n) { return '<li><a href="#' + n.section + '">' + esc(n.label) + '</a></li>'; }).join('');
     doc.getElementById('nav-list').innerHTML = nav;
+    doc.getElementById('mobile-nav').innerHTML = nav;
     /*
      * The header's one button is Apply Now: no Register or Login button and no bar at the bottom on phones, whatever the CMS
      * stored for the header's buttons before.
@@ -1342,12 +1374,42 @@ html.header-measure .site-header .brand-text{white-space:nowrap}
   var header = doc.querySelector('.site-header');
   var toTop = doc.querySelector('.to-top');
 
+  /* The ☰ menu: on phones, or while the header is too narrow for its links (html.nav-folded). */
+  var toggle = doc.querySelector('.nav-toggle');
+  var menu = doc.getElementById('mobile-menu');
+  var backdrop = doc.querySelector('.menu-backdrop');
+  var isOpen = function () { return menu.classList.contains('open'); };
+  function setMenu(open) {
+    toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    toggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+    menu.classList.toggle('open', open);
+    backdrop.classList.toggle('open', open);
+    body.classList.toggle('menu-open', open);
+    if (open) { var first = menu.querySelector('a'); if (first) first.focus({ preventScroll: true }); }
+  }
+  toggle.addEventListener('click', function () { setMenu(!isOpen()); });
+  backdrop.addEventListener('click', function () { setMenu(false); });
+  menu.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('a')) setMenu(false); });
+  doc.addEventListener('keydown', function (e) {
+    if (!isOpen()) return;
+    if (e.key === 'Escape') { setMenu(false); toggle.focus(); return; }
+    if (e.key === 'Tab') {
+      var items = [toggle].concat([].slice.call(menu.querySelectorAll('a[href]')));
+      var first = items[0], last = items[items.length - 1];
+      if (e.shiftKey && doc.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && doc.activeElement === last) { e.preventDefault(); first.focus(); }
+    }
+  });
+
   /*
-   * The header always shows its links (see .nav-below): in one row when the logos, the title, the links and Apply Now all fit
-   * at full size, else the links in a row of their own under them. Measured in one row with the title on its lines, after each
-   * render, when a logo loads, when the fonts are ready and whenever the header's width changes; the sections then scroll to
-   * just under the header, whatever its height (--sticky-h).
+   * The header is one line: the logos and the title, the links, Apply Now. fitHeader tries it at full size, then smaller and
+   * smaller (html.hdr-1 … hdr-3), and folds the links into the ☰ menu (html.nav-folded) when even the smallest does not fit, and
+   * always on phones. "Fits" means nothing runs past the header, the title stays whole and no logo is squeezed. Measured after
+   * each render, when a logo loads, when the fonts are ready and whenever the header's width changes; the sections then scroll
+   * to just under the header (--sticky-h) and the menu opens under it (--hdr-h).
    */
+  var SIZES = ['hdr-1', 'hdr-2', 'hdr-3'];
+  var phone = window.matchMedia ? window.matchMedia('(max-width: 767px)') : null;
   function logoSqueezed(img) {
     if (!img.naturalWidth || !img.naturalHeight || !img.clientHeight) return false;
     var max = parseFloat(window.getComputedStyle(img).maxWidth);
@@ -1357,12 +1419,23 @@ html.header-measure .site-header .brand-text{white-space:nowrap}
   function fitHeader() {
     var brandEl = doc.getElementById('brand');
     var inner = header.querySelector('.header-inner');
-    root.classList.remove('nav-below');
-    root.classList.add('header-measure');
-    var tight = brandEl.scrollWidth > brandEl.clientWidth + 1 || inner.scrollWidth > inner.clientWidth + 1 ||
-      [].slice.call(brandEl.querySelectorAll('img')).some(logoSqueezed);
-    root.classList.remove('header-measure');
-    if (tight) root.classList.add('nav-below');
+    var fits = function () {
+      return !(brandEl.scrollWidth > brandEl.clientWidth + 1 || inner.scrollWidth > inner.clientWidth + 1 ||
+        [].slice.call(brandEl.querySelectorAll('img')).some(logoSqueezed));
+    };
+    var clear = function () { SIZES.forEach(function (c) { root.classList.remove(c); }); };
+    root.classList.remove('nav-folded');
+    clear();
+    var onPhone = !!(phone && phone.matches);
+    var fitted = !onPhone && fits();
+    for (var i = 0; !onPhone && !fitted && i < SIZES.length; i++) {
+      clear();
+      root.classList.add(SIZES[i]);
+      fitted = fits();
+    }
+    if (!fitted) { clear(); root.classList.add('nav-folded'); }
+    else if (isOpen()) setMenu(false);
+    root.style.setProperty('--hdr-h', header.offsetHeight + 'px');
     root.style.setProperty('--sticky-h', (window.getComputedStyle(header).position === 'sticky' ? header.offsetHeight : 0) + 'px');
   }
   var headerWidth = -1;
@@ -1405,7 +1478,7 @@ html.header-measure .site-header .brand-text{white-space:nowrap}
     toTop.classList.toggle('show', y > 700);
     var line = header.offsetHeight + window.innerHeight * 0.25, current = '';
     [].slice.call(doc.querySelectorAll('main section[id]')).forEach(function (s) { if (s.getBoundingClientRect().top <= line) current = s.id; });
-    [].slice.call(doc.querySelectorAll('.nav a')).forEach(function (a) {
+    [].slice.call(doc.querySelectorAll('.nav a, .mobile-menu a')).forEach(function (a) {
       var on = a.getAttribute('href') === '#' + current;
       a.classList.toggle('active', on);
       if (on) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current');

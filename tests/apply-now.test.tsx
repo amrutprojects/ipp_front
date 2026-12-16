@@ -186,10 +186,10 @@ const page = new DOMParser().parseFromString(landingHtml, 'text/html');
 const pageScript = [...page.querySelectorAll('script')].map((s) => s.textContent ?? '').find((t) => t.includes("'use strict'")) ?? '';
 
 /* The website as a browser opens it, its GET /landing answering `answer`; resolves once it has drawn the answer. */
-async function openWebsite(answer: Record<string, unknown>) {
+async function openWebsite(answer: Record<string, unknown>, { phone = false } = {}) {
   document.head.innerHTML = page.head.innerHTML;
   document.body.innerHTML = page.body.innerHTML;
-  window.matchMedia = vi.fn().mockReturnValue({ matches: false, addEventListener: vi.fn() }) as unknown as typeof window.matchMedia;
+  window.matchMedia = vi.fn().mockReturnValue({ matches: phone, addEventListener: vi.fn() }) as unknown as typeof window.matchMedia;
   const fetched = vi.spyOn(globalThis, 'fetch').mockResolvedValue(json(200, { data: { content: {}, courses: [], faqs: [], ...answer } }));
   new Function(pageScript)();
   await waitFor(() => expect(document.getElementById('site-footer')).not.toHaveAttribute('hidden'));
@@ -214,8 +214,9 @@ describe('the website’s Apply Now button', () => {
     expect(a.getAttribute('rel')).toBe('noopener noreferrer');
     expect(a.getAttribute('aria-label')).toBe('Apply Now (opens in a new tab)');
     expect(a).toHaveClass('btn', 'btn-primary', 'btn-sm');
-    /* Only there: not in the hero or the mobile bar, and there is no menu to hold another. */
+    /* Only there: not in the hero, the mobile bar or the ☰ menu (which holds the links only). */
     expect(document.querySelectorAll('a[data-apply-now]')).toHaveLength(1);
+    expect(document.querySelector('#mobile-menu a[data-apply-now]')).toBeNull();
     expect(document.querySelector('#mobile-bar a[data-apply-now], .hero a[data-apply-now]')).toBeNull();
   });
 
@@ -248,12 +249,14 @@ describe('the website’s Apply Now button', () => {
   });
 });
 
-describe('the website’s header: every link shows, at every screen size', () => {
+describe('the website’s header: one line, the menu links between the logo and Apply Now', () => {
   afterEach(() => {
     document.head.innerHTML = '';
     document.body.innerHTML = '';
-    document.documentElement.classList.remove('nav-below');
+    document.documentElement.classList.remove('nav-folded', 'hdr-1', 'hdr-2', 'hdr-3');
+    document.body.classList.remove('menu-open');
   });
+  const root = document.documentElement;
   const css = [...page.querySelectorAll('style')].map((st) => st.textContent ?? '').join('\n');
   const LINKS = ['Home', 'About Programme', 'Courses', 'Eligibility', 'Documents Required', 'Programme Benefits', 'FAQs'];
   const SITE = {
@@ -263,51 +266,99 @@ describe('the website’s header: every link shows, at every screen size', () =>
     courses: [{ id: 'c1', title: 'Full Stack Java', is_active: true }],
     faqs: [{ id: 'f1', question: 'Who can apply?', answer: 'Eligible youth.', is_active: true }],
   };
-  const headerLinks = () => [...document.querySelectorAll('.site-header .nav a')].map((a) => a.textContent);
-  /* Two logos of 200 × 50 shown 46 high, so 184 wide at full size; `width` is how wide the page lays them out now. */
-  function logosLaidOut() {
-    const laid = { width: 184 };
+  const texts = (sel: string) => [...document.querySelectorAll(sel)].map((a) => a.textContent);
+  const size = () => ['hdr-1', 'hdr-2', 'hdr-3'].filter((c) => root.classList.contains(c));
+  /*
+   * Two logos of 200 × 50, shown as high as the header's size makes them (46, 42, 38 or 34). `width(height)` is how wide the
+   * page lays each out at that height; a logo laid out narrower than 200 × height / 50 is squeezed.
+   */
+  function logosLaidOut(width: (height: number) => number) {
+    const height = () => (root.classList.contains('hdr-3') ? 34 : root.classList.contains('hdr-2') ? 38 : root.classList.contains('hdr-1') ? 42 : 46);
     vi.spyOn(HTMLImageElement.prototype, 'naturalWidth', 'get').mockReturnValue(200);
     vi.spyOn(HTMLImageElement.prototype, 'naturalHeight', 'get').mockReturnValue(50);
     vi.spyOn(Element.prototype, 'clientHeight', 'get').mockImplementation(function (this: Element) {
-      return this instanceof HTMLImageElement ? 46 : 0;
+      return this instanceof HTMLImageElement ? height() : 0;
     });
     vi.spyOn(Element.prototype, 'clientWidth', 'get').mockImplementation(function (this: Element) {
-      return this instanceof HTMLImageElement ? laid.width : 0;
+      return this instanceof HTMLImageElement ? width(height()) : 0;
     });
-    return laid;
   }
   const relayout = () => window.dispatchEvent(new Event('resize'));
 
-  it('shows every link in the header, with no menu button to hide them behind', async () => {
+  it('puts the logo, then every menu link, then Apply Now in one line while they fit at full size', async () => {
+    logosLaidOut((h) => (200 * h) / 50);
     await openWebsite(SITE);
-    expect(headerLinks()).toEqual(LINKS);
-    expect(document.querySelector('.nav-toggle, #mobile-menu, .menu-backdrop')).toBeNull();
-    expect(css).not.toMatch(/\.nav\{display:none\}/);
+    const row = [...document.querySelector('.header-inner')!.children].map((el) => el.id || el.className);
+    expect(row).toEqual(['brand', 'nav', 'header-cta', 'nav-toggle']);
+    expect(texts('#nav-list a')).toEqual(LINKS);
+    expect(root).not.toHaveClass('nav-folded');
+    expect(size()).toEqual([]);
+    /* The ☰ button stays hidden (it shows only while the links are folded). */
+    expect(css).toContain('.nav-toggle{display:none;');
+    expect(css).toContain('.nav-folded .nav-toggle{display:grid}');
   });
 
-  it('puts the links in a row of their own under the logos while they would squeeze the logos, and beside them again once they fit', async () => {
-    const laid = logosLaidOut();
+  it('gets smaller step by step to keep the one line, and folds the links into ☰ only when even the smallest does not fit', async () => {
+    /* The logos have room for 152 px each: squeezed at 46, 42 high (184, 168), whole at 38 high (152). */
+    let room = 152;
+    logosLaidOut((h) => Math.min(room, (200 * h) / 50));
     await openWebsite(SITE);
-    expect(document.querySelectorAll('#brand img')).toHaveLength(2);
-    expect(document.documentElement).not.toHaveClass('nav-below');
-    laid.width = 142;
+    expect(size()).toEqual(['hdr-2']);
+    expect(root).not.toHaveClass('nav-folded');
+    /* Narrower: whole at the smallest size (136 at 34 high). */
+    room = 136;
     relayout();
-    expect(document.documentElement).toHaveClass('nav-below');
-    /* Still every link, and Apply Now, in the header. */
-    expect(headerLinks()).toEqual(LINKS);
+    expect(size()).toEqual(['hdr-3']);
+    expect(root).not.toHaveClass('nav-folded');
+    /* Narrower still: the links go into the ☰ menu, every one of them, and the header is back to full size. */
+    room = 100;
+    relayout();
+    expect(root).toHaveClass('nav-folded');
+    expect(size()).toEqual([]);
+    expect(texts('#mobile-nav a')).toEqual(LINKS);
     expect(document.querySelectorAll('#header-cta a[data-apply-now]')).toHaveLength(1);
-    laid.width = 184;
+    /* Room again: one line at full size. */
+    room = 400;
     relayout();
-    expect(document.documentElement).not.toHaveClass('nav-below');
+    expect(root).not.toHaveClass('nav-folded');
+    expect(size()).toEqual([]);
   });
 
-  it('keeps the title whole and Apply Now beside the logos; the links row wraps, so none is hidden', () => {
+  it('on phones always has the ☰ menu, which opens under the header with every link and closes on a link, Escape or the backdrop', async () => {
+    await openWebsite(SITE, { phone: true });
+    expect(root).toHaveClass('nav-folded');
+    const toggle = document.querySelector<HTMLButtonElement>('.nav-toggle')!;
+    const menu = document.getElementById('mobile-menu')!;
+    expect(menu.closest('.site-header')).not.toBeNull();
+    expect(texts('#mobile-nav a')).toEqual(LINKS);
+
+    toggle.click();
+    expect(menu).toHaveClass('open');
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(toggle).toHaveAttribute('aria-label', 'Close menu');
+    expect(document.body).toHaveClass('menu-open');
+    menu.querySelector<HTMLAnchorElement>('a[href="#eligibility"]')!.click();
+    expect(menu).not.toHaveClass('open');
+    expect(document.body).not.toHaveClass('menu-open');
+
+    toggle.click();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(menu).not.toHaveClass('open');
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+
+    toggle.click();
+    document.querySelector<HTMLElement>('.menu-backdrop')!.click();
+    expect(menu).not.toHaveClass('open');
+  });
+
+  it('keeps the title whole and the links between the logo and Apply Now', () => {
     /* The title never shrinks below its text: the logos give way instead. */
     expect(css).toContain('.site-header .brand-text{min-width:min-content}');
     expect(css).toContain('.site-header .brand-logo,.site-header .brand-logo-r{flex:0 1 auto;min-width:40px}');
-    /* With the links under them, Apply Now stays in the row of the logos. */
-    expect(css).toContain('.nav-below .site-header .brand{flex:1 1 0}');
-    expect(css).toContain('.nav-below .site-header .nav ul{flex-wrap:wrap;justify-content:center}');
+    /* The links fill the room between the title and Apply Now, centred in it, on one line. */
+    expect(css).toContain('.site-header .nav{flex:1 0 auto}');
+    expect(css).toContain('.site-header .nav ul{justify-content:center}');
+    expect(css).toMatch(/\.nav a\{[^}]*white-space:nowrap/);
+    expect(css).not.toContain('nav-below');
   });
 });
