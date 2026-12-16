@@ -3,19 +3,22 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import landingHtml from '../public/landing.html?raw';
 import App from '../src/App';
-import { applyUrlIssue, URL_NEEDED, URL_TEXT } from '../src/pages/manage/ApplyNowSettings';
+import { applyUrlIssue, URL_NEEDED, URL_TEXT } from '../src/pages/manage/cms/ApplyLinkPanel';
 import type { ApplyNowSetting } from '../src/types';
 import { access, CENTRE_ALL, type TestRole } from './admins';
 
 /*
- * The website's Apply Now button: the Super Admin's card in Settings (GET / PUT /manage/settings/apply-now), and the button
- * in the website's header and mobile menu (public/landing.html, from GET /landing's apply_now).
+ * The website's Apply Now button: the Super Admin's tab Manage → CMS → Apply link (GET / PUT /manage/settings/apply-now), and
+ * the button in the website's header and mobile menu (public/landing.html, from GET /landing's apply_now), its only one.
  */
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 const FORM = 'https://forms.gle/AbC123xyz';
 const OFF: ApplyNowSetting = { enabled: false, url: null, updated_at: null, updated_by: null };
 type Call = { method: string; url: string; body: unknown };
+/* A landing page saved earlier with Register / Login header buttons: they stay stored, but neither the CMS nor the website shows them. */
+const headerCta = (label: string) => ({ enabled: true, label, action: 'url', url: 'https://example.org/' + label.toLowerCase(), section: 'home' });
+const LANDING = { header: { register: headerCta('Register'), login: headerCta('Login'), mobile_bar: true }, nav: [{ label: 'About', section: 'about', enabled: true }] };
 
 function mockApi(opts: { role?: TestRole; saved?: ApplyNowSetting | null; put?: (body: unknown) => Response } = {}) {
   const calls: Call[] = [];
@@ -26,6 +29,7 @@ function mockApi(opts: { role?: TestRole; saved?: ApplyNowSetting | null; put?: 
     calls.push({ method, url, body });
     if (url.endsWith('/manage/me')) return json(200, { data: { id: 'm1', name: 'Super Admin', email: 'admin@example.com', ...access(opts.role ?? 'ADMIN') } });
     if (url.endsWith('/manage/settings/batch-sizes')) return json(200, { data: { centres: [] } });
+    if (url.endsWith('/manage/cms/landing')) return json(200, { data: { content: LANDING, defaults: LANDING, logo: null, updated_at: null, updated_by: null } });
     if (url.endsWith('/manage/settings/apply-now')) {
       if (method === 'GET') return opts.saved === null ? json(404, { message: 'Not found' }) : json(200, { data: opts.saved ?? OFF });
       if (opts.put) return opts.put(body);
@@ -38,14 +42,15 @@ function mockApi(opts: { role?: TestRole; saved?: ApplyNowSetting | null; put?: 
 }
 const puts = (calls: Call[]) => calls.filter((c) => c.method === 'PUT' && c.url.endsWith('/manage/settings/apply-now'));
 
-const renderSettings = () =>
+const renderAt = (path: string) =>
   render(
-    <MemoryRouter initialEntries={['/manage/settings']}>
+    <MemoryRouter initialEntries={[path]}>
       <App />
     </MemoryRouter>,
   );
+const renderSettings = () => renderAt('/manage/cms/apply');
 async function card() {
-  const region = await screen.findByRole('region', { name: 'Apply Now button (website)' });
+  const region = await screen.findByRole('region', { name: 'Apply link' });
   await waitFor(() => expect(within(region).queryByText('Loading…')).not.toBeInTheDocument());
   return region;
 }
@@ -73,7 +78,7 @@ describe('the address of the Apply Now button', () => {
   });
 });
 
-describe('the Super Admin’s Apply Now card (Settings)', () => {
+describe('Manage → CMS → Apply link (the Super Admin’s)', () => {
   it('switches the button on with a form address, checked before it is sent', async () => {
     const calls = mockApi();
     renderSettings();
@@ -129,19 +134,49 @@ describe('the Super Admin’s Apply Now card (Settings)', () => {
     expect(within(region).getByText('Please correct the highlighted field.')).toBeInTheDocument();
   });
 
-  it('is not shown to anyone but the Super Admin, nor by an API without it', async () => {
+  it('is a tab of the CMS menu, after Header & menu', async () => {
+    mockApi();
+    renderSettings();
+    await card();
+    const tabs = within(screen.getByRole('navigation', { name: 'Landing page sections' })).getAllByRole('link').map((a) => a.textContent);
+    expect(tabs.slice(0, 4)).toEqual(['Site & links', 'Header & menu', 'Apply link', 'Hero']);
+    expect(screen.getByRole('link', { name: 'Apply link' })).toHaveAttribute('href', '/manage/cms/apply');
+  });
+
+  it('is not shown to anyone but the Super Admin, even one who may edit the CMS', async () => {
     const calls = mockApi({ role: CENTRE_ALL });
     renderSettings();
-    await screen.findByRole('heading', { name: 'Settings of a centre' });
-    expect(screen.queryByRole('region', { name: 'Apply Now button (website)' })).not.toBeInTheDocument();
+    const nav = await screen.findByRole('navigation', { name: 'Landing page sections' });
+    expect(within(nav).queryByRole('link', { name: 'Apply link' })).not.toBeInTheDocument();
+    expect(within(nav).getByRole('link', { name: 'Header & menu' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Apply link' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: 'Show the Apply Now button' })).not.toBeInTheDocument();
     expect(calls.some((c) => c.url.endsWith('/manage/settings/apply-now'))).toBe(false);
-    vi.restoreAllMocks();
+  });
 
+  it('says so on a server without the setting', async () => {
     mockApi({ saved: null });
-    const { unmount } = renderSettings();
+    renderSettings();
+    const region = await screen.findByRole('region', { name: 'Apply link' });
+    expect(await within(region).findByText('This server does not have the Apply Now button yet.')).toBeInTheDocument();
+    expect(within(region).queryByRole('switch')).not.toBeInTheDocument();
+  });
+
+  it('is no longer in Settings', async () => {
+    const calls = mockApi();
+    renderAt('/manage/settings');
     await screen.findByRole('heading', { name: 'Settings of a centre' });
-    await waitFor(() => expect(screen.queryByRole('region', { name: 'Apply Now button (website)' })).not.toBeInTheDocument());
-    unmount();
+    expect(screen.queryByRole('switch', { name: 'Show the Apply Now button' })).not.toBeInTheDocument();
+    expect(calls.some((c) => c.url.endsWith('/manage/settings/apply-now'))).toBe(false);
+  });
+
+  it('the Header & menu tab has no Register or Login button to set any more', async () => {
+    mockApi();
+    renderAt('/manage/cms/header');
+    const region = await screen.findByRole('region', { name: 'Header & menu' });
+    expect(within(region).queryByText('First header button')).not.toBeInTheDocument();
+    expect(within(region).queryByText('Second header button')).not.toBeInTheDocument();
+    expect(within(region).queryByText(/keep both buttons in a bar/)).not.toBeInTheDocument();
   });
 });
 
@@ -187,6 +222,18 @@ describe('the website’s Apply Now button', () => {
     expect(document.querySelector('#mobile-bar a[data-apply-now], .hero a[data-apply-now]')).toBeNull();
   });
 
+  it('is the only button of the header: no Register or Login, and no bar on phones, whatever the CMS stored', async () => {
+    const { header, menu } = await openWebsite({ content: LANDING, apply_now: { enabled: true, url: FORM } });
+    expect(header).toHaveLength(1);
+    expect(menu).toHaveLength(1);
+    expect([...document.querySelectorAll('#header-cta a')]).toEqual(header);
+    expect([...document.querySelectorAll('#mobile-menu-cta a')]).toEqual(menu);
+    expect(document.getElementById('mobile-bar')?.innerHTML).toBe('');
+    expect(document.getElementById('mobile-bar')).not.toHaveClass('on');
+    expect(document.body).not.toHaveClass('has-bar');
+    expect(document.querySelector('a[href="https://example.org/register"], a[href="https://example.org/login"]')).toBeNull();
+  });
+
   it('is not there while it is off, from an API without it, or with an address that is not https://', async () => {
     for (const apply_now of [
       { enabled: false, url: null },
@@ -198,8 +245,10 @@ describe('the website’s Apply Now button', () => {
     ]) {
       localStorage.clear();
       vi.restoreAllMocks();
-      const { header, menu } = await openWebsite(apply_now === undefined ? {} : { apply_now });
+      const { header, menu } = await openWebsite(apply_now === undefined ? { content: LANDING } : { content: LANDING, apply_now });
       expect([header.length, menu.length]).toEqual([0, 0]);
+      /* Nor any other button in its place. */
+      expect(document.querySelectorAll('#header-cta a, #mobile-menu-cta a, #mobile-bar a')).toHaveLength(0);
     }
   });
 });

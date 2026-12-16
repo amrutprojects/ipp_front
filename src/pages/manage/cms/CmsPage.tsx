@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { NavLink, useParams } from 'react-router-dom';
 import { api, ApiError } from '../../../api';
 import { Notice } from '../../../components/ui';
-import { useCan } from '../../../session';
+import { useCan, useIsSuper } from '../../../session';
 import { ManageShell } from '../ManageLayout';
 import { messageOf } from '../masters/shared';
 import type { Doc, LandingDoc } from './cmsTypes';
@@ -10,6 +10,7 @@ import CoursesPanel from './CoursesPanel';
 import FaqsPanel from './FaqsPanel';
 import { Fields } from './fields';
 import AppHeaderPanel from './AppHeaderPanel';
+import ApplyLinkPanel from './ApplyLinkPanel';
 import LogoCard, { FAVICON, WEBSITE_LEFT, type LogoSlotText } from './LogoCard';
 import { showAppHeader, useAppHeader } from '../../../appHeader';
 import { CMS_TABS, partsOf, type CmsTab } from './sections';
@@ -39,9 +40,14 @@ const touches = (tab: CmsTab, key: string) => partsOf(tab).some((p) => key === p
 
 export default function CmsPage() {
   const canEdit = useCan('cms.edit');
+  const isSuper = useIsSuper();
   const header = useAppHeader();
   const { tab: tabKey } = useParams();
-  const tab = CMS_TABS.find((t) => t.key === tabKey) ?? CMS_TABS[0]!;
+  /* Apply link is the Super Admin's only (its API is too). */
+  const tabs = CMS_TABS.filter((t) => t.extra !== 'apply' || isSuper);
+  const tab = tabs.find((t) => t.key === tabKey) ?? tabs[0]!;
+  /* A tab with a form of its own, saved on its own: not part of the landing page document. */
+  const ownForm = tab.extra === 'app-header' || tab.extra === 'apply';
   const [saved, setSaved] = useState<LandingDoc | null>(null);
   const [doc, setDoc] = useState<Doc | null>(null);
   const [loadError, setLoadError] = useState('');
@@ -139,7 +145,7 @@ export default function CmsPage() {
         ) : null}
       </div>
       <nav className="masters-nav cms-tabs" aria-label="Landing page sections">
-        {CMS_TABS.map((t) => (
+        {tabs.map((t) => (
           <NavLink key={t.key} to={`/manage/cms/${t.key}`} className={() => (t.key === tab.key ? 'active' : '')}>
             {t.label}
             {wrongTabs.has(t.key) ? (
@@ -151,16 +157,16 @@ export default function CmsPage() {
         ))}
       </nav>
       {!canEdit ? <Notice tone="info">View only: your account can see the landing page content but not change it.</Notice> : null}
-      {tab.extra === 'app-header' ? (
+      {ownForm ? (
         <section className="card" aria-labelledby="cms-tab-title">
           <h2 id="cms-tab-title">{tab.label}</h2>
           <p className="sub">{tab.intro}</p>
-          <AppHeaderPanel canEdit={canEdit} />
+          {tab.extra === 'apply' ? <ApplyLinkPanel /> : <AppHeaderPanel canEdit={canEdit} />}
         </section>
       ) : null}
-      {tab.extra === 'app-header' ? null : loadError ? <Notice tone="error">{loadError}</Notice> : null}
-      {tab.extra !== 'app-header' && !saved && !loadError ? <div className="loading">Loading…</div> : null}
-      {tab.extra !== 'app-header' && saved && doc ? (
+      {ownForm ? null : loadError ? <Notice tone="error">{loadError}</Notice> : null}
+      {!ownForm && !saved && !loadError ? <div className="loading">Loading…</div> : null}
+      {!ownForm && saved && doc ? (
         <>
           {canEdit ? (
             <div className="cms-savebar" role="region" aria-label="Save the landing page">

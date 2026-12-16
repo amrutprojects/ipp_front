@@ -38,7 +38,8 @@ API side (sarthi-api): `npm run migration:run`, then `npm run edp:admin` to crea
 
 ## Configuration
 
-Frontend (`.env`, see `.env.example`): `VITE_API_BASE_URL` (default `/api/v1`), `VITE_API_PROXY_TARGET` (dev server only).
+Frontend (`.env`, see `.env.example`): `VITE_API_BASE_URL` (default `/api/v1`), `VITE_SITE_URL` (the website's own
+address, e.g. https://ipp.sumago.ai: the picture of a shared link, see below), `VITE_API_PROXY_TARGET` (dev server only).
 
 API (`.env` of sarthi-api, see its `.env.example`):
 
@@ -57,7 +58,8 @@ API (`.env` of sarthi-api, see its `.env.example`):
 
 ```bash
 npm run build      # dist/, a static single-page app: serve index.html for every path (/application, /manage, …)
-                   # dist/landing.html (the home page) reads VITE_API_BASE_URL + /ipp; its Register / Login buttons go to the
-                   # API's PORTAL_REGISTER_URL / PORTAL_LOGIN_URL (else PORTAL_URL + /register, /login) or Manage → CMS → Site & links
+                   # dist/landing.html (the home page) reads VITE_API_BASE_URL + /ipp; its og:image (the picture WhatsApp
+                   # shows for a shared link) is the Manage → CMS favicon: VITE_SITE_URL + VITE_API_BASE_URL +
+                   # /ipp/cms/logos/favicon (VITE_API_BASE_URL alone when it is a full address; neither = no picture)
 npm test
 ```
