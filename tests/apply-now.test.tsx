@@ -186,10 +186,10 @@ const page = new DOMParser().parseFromString(landingHtml, 'text/html');
 const pageScript = [...page.querySelectorAll('script')].map((s) => s.textContent ?? '').find((t) => t.includes("'use strict'")) ?? '';
 
 /* The website as a browser opens it, its GET /landing answering `answer`; resolves once it has drawn the answer. */
-async function openWebsite(answer: Record<string, unknown>) {
+async function openWebsite(answer: Record<string, unknown>, { laptop = false } = {}) {
   document.head.innerHTML = page.head.innerHTML;
   document.body.innerHTML = page.body.innerHTML;
-  window.matchMedia = vi.fn().mockReturnValue({ matches: false, addEventListener: vi.fn() }) as unknown as typeof window.matchMedia;
+  window.matchMedia = vi.fn().mockReturnValue({ matches: laptop, addEventListener: vi.fn() }) as unknown as typeof window.matchMedia;
   const fetched = vi.spyOn(globalThis, 'fetch').mockResolvedValue(json(200, { data: { content: {}, courses: [], faqs: [], ...answer } }));
   new Function(pageScript)();
   await waitFor(() => expect(document.getElementById('site-footer')).not.toHaveAttribute('hidden'));
@@ -250,5 +250,62 @@ describe('the website’s Apply Now button', () => {
       /* Nor any other button in its place. */
       expect(document.querySelectorAll('#header-cta a, #mobile-menu-cta a, #mobile-bar a')).toHaveLength(0);
     }
+  });
+});
+
+describe('the website’s header with a logo on each side and Apply Now', () => {
+  afterEach(() => {
+    document.head.innerHTML = '';
+    document.body.innerHTML = '';
+    document.documentElement.classList.remove('nav-folded');
+  });
+  const LOGOS = {
+    logo: { path: '/cms/logos/logo', version: '1' },
+    logo_right: { path: '/cms/logos/logo_right', version: '1' },
+    apply_now: { enabled: true, url: FORM },
+  };
+  /* Two logos of 200 × 50 shown 46 high, so 184 wide at full size; `width` is how wide the page lays them out now. */
+  function logosLaidOut() {
+    const laid = { width: 184 };
+    vi.spyOn(HTMLImageElement.prototype, 'naturalWidth', 'get').mockReturnValue(200);
+    vi.spyOn(HTMLImageElement.prototype, 'naturalHeight', 'get').mockReturnValue(50);
+    vi.spyOn(Element.prototype, 'clientHeight', 'get').mockImplementation(function (this: Element) {
+      return this instanceof HTMLImageElement ? 46 : 0;
+    });
+    vi.spyOn(Element.prototype, 'clientWidth', 'get').mockImplementation(function (this: Element) {
+      return this instanceof HTMLImageElement ? laid.width : 0;
+    });
+    return laid;
+  }
+  const relayout = () => window.dispatchEvent(new Event('resize'));
+
+  it('on a laptop, puts the links into the menu while the logos would be squeezed, and shows them again once they fit', async () => {
+    const laid = logosLaidOut();
+    await openWebsite(LOGOS, { laptop: true });
+    expect(document.querySelectorAll('#brand img')).toHaveLength(2);
+    expect(document.documentElement).not.toHaveClass('nav-folded');
+    laid.width = 142;
+    relayout();
+    expect(document.documentElement).toHaveClass('nav-folded');
+    /* The links and Apply Now are all in the menu. */
+    expect([...document.querySelectorAll('#mobile-nav a')].length).toBeGreaterThan(0);
+    expect(document.querySelectorAll('#mobile-menu-cta a[data-apply-now]')).toHaveLength(1);
+    laid.width = 184;
+    relayout();
+    expect(document.documentElement).not.toHaveClass('nav-folded');
+  });
+
+  it('below laptop width leaves the links to the menu button as before (nothing to fold)', async () => {
+    const laid = logosLaidOut();
+    laid.width = 90;
+    await openWebsite(LOGOS);
+    relayout();
+    expect(document.documentElement).not.toHaveClass('nav-folded');
+  });
+
+  it('never lets the title shrink below its text: the logos give way instead', () => {
+    const css = [...page.querySelectorAll('style')].map((st) => st.textContent ?? '').join('\n');
+    expect(css).toContain('.site-header .brand-text{min-width:min-content}');
+    expect(css).toContain('.site-header .brand-logo,.site-header .brand-logo-r{flex:0 1 auto;min-width:40px}');
   });
 });
