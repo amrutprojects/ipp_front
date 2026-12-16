@@ -485,7 +485,14 @@ export interface Approval {
    * The batch the student is in (it stays the same when the student is sent back), with the batch's district (absent from
    * an older API): the Divisional Officer of that district gets the form.
    */
-  batch: { id: string; name: string; district_id?: string | null; district?: string | null } | null;
+  batch: {
+    id: string;
+    name: string;
+    district_id?: string | null;
+    district?: string | null;
+    /* The batch's execution status (the Applicants list only; absent elsewhere and from an older API). */
+    execution?: BatchExecution;
+  } | null;
   /*
    * With the Auditor after a rejection or a return to the candidate: approving it again is a second approval, which needs
    * a reason (a first approval does not). Absent from an older API.
