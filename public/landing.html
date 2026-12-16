@@ -170,7 +170,17 @@ html:not(.js) .page-loader{display:none}
   .nav{display:block}
   .nav-toggle,.mobile-menu,.menu-backdrop{display:none}
   .header-cta{margin-left:6px}
+  /* Wide logos: the links do not fit beside the logos, the title and Apply Now, so they go into the menu, as on a tablet. */
+  .nav-folded .nav{display:none}
+  .nav-folded .nav-toggle{display:grid}
+  .nav-folded .mobile-menu,.nav-folded .menu-backdrop{display:block}
 }
+/*
+ * The header's title is never cut or hidden under the right logo: it keeps the width of its text (on phones, with a logo on
+ * each side, it may wrap), and when the row is short of space the logos give way instead, smaller but whole.
+ */
+.site-header .brand-text{min-width:min-content}
+.site-header .brand-logo,.site-header .brand-logo-r{flex:0 1 auto;min-width:40px}
 @media (max-width:560px){
   .header-cta{display:none}
   /* With a logo on each side, a long title wraps instead of running under the right logo or the menu button. */
@@ -1313,11 +1323,17 @@ html:not(.js) .page-loader{display:none}
         var r = a && a.querySelector('img.brand-logo-r');
         if (a) a.innerHTML = '<span class="brand-mark" aria-hidden="true">' + icon('cap') + '</span><span class="brand-text"><span class="l1">' + esc(C.branding.title_line1) + '</span><span class="l2">' + esc(C.branding.title_line2) + '</span></span>';
         if (a && r) a.appendChild(r);
+        fitHeader();
       });
     });
     [].slice.call(doc.querySelectorAll('img.brand-logo-r')).forEach(function (img) {
-      img.addEventListener('error', function () { if (img.parentNode) img.parentNode.removeChild(img); });
+      img.addEventListener('error', function () { if (img.parentNode) img.parentNode.removeChild(img); fitHeader(); });
     });
+    /* The header's logos take their width once loaded. */
+    [].slice.call(brandLink.querySelectorAll('img')).forEach(function (img) {
+      if (!img.complete) img.addEventListener('load', fitHeader);
+    });
+    fitHeader();
     startReveal();
     onScroll();
   }
@@ -1364,6 +1380,31 @@ html:not(.js) .page-loader{display:none}
   var desktop = window.matchMedia('(min-width: 1240px)');
   var onBreakpoint = function (e) { if (e.matches) setMenu(false); };
   if (desktop.addEventListener) desktop.addEventListener('change', onBreakpoint); else if (desktop.addListener) desktop.addListener(onBreakpoint);
+
+  /*
+   * On a laptop the header shows its links; when the logos, the title, the links and Apply Now do not all fit at full size
+   * (wide logos), the links go into the menu instead (html.nav-folded), so the logos are not squeezed. Measured with the links
+   * shown, after each render, when a logo loads, when the fonts are ready and whenever the header's width changes.
+   */
+  function logoSqueezed(img) {
+    if (!img.naturalWidth || !img.naturalHeight || !img.clientHeight) return false;
+    var max = parseFloat(window.getComputedStyle(img).maxWidth);
+    var full = Math.min(img.naturalWidth * img.clientHeight / img.naturalHeight, isNaN(max) ? Infinity : max);
+    return img.clientWidth < full - 2;
+  }
+  function fitHeader() {
+    root.classList.remove('nav-folded');
+    if (!desktop.matches) return;
+    var brandEl = doc.getElementById('brand');
+    var inner = header.querySelector('.header-inner');
+    var tight = brandEl.scrollWidth > brandEl.clientWidth + 1 || inner.scrollWidth > inner.clientWidth + 1 ||
+      [].slice.call(brandEl.querySelectorAll('img')).some(logoSqueezed);
+    if (tight) root.classList.add('nav-folded');
+    else if (isOpen()) setMenu(false);
+  }
+  if (window.ResizeObserver) new ResizeObserver(function () { fitHeader(); }).observe(header.querySelector('.header-inner'));
+  else window.addEventListener('resize', fitHeader);
+  if (doc.fonts && doc.fonts.ready) doc.fonts.ready.then(fitHeader);
 
   /* FAQ accordion (works across re-renders) */
   doc.addEventListener('click', function (e) {
