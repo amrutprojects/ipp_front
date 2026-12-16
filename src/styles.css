@@ -796,9 +796,28 @@ table.tbl {
 .toolbar .inp {
   max-width: 320px;
 }
+.toolbar .inp.narrow {
+  max-width: 260px;
+}
+/*
+ * A phone: the search and the dropdowns of a list's toolbar take the whole width, one to a line (over the narrower width some
+ * of them are given inline, e.g. Center Master's and the masters' dropdowns).
+ */
+@media (max-width: 720px) {
+  .toolbar > .inp {
+    flex: 1 1 100%;
+    max-width: none !important;
+  }
+}
 /* Tracking panel: the list's filters, four to a row (two on small screens) with Clear filters at the end. */
+/*
+ * The boxes take at least 640px: when the buttons beside them (Clear filters, or Reset and the exports of the officers'
+ * lists) leave less, the buttons go to a row of their own under the boxes, on the right, instead of squeezing the boxes.
+ */
 .filters {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: flex-end;
   gap: 14px;
   margin-bottom: 12px;
@@ -807,15 +826,23 @@ table.tbl {
   border-radius: 10px;
   background: var(--surface);
 }
+/* More than one button (Reset and the exports): all of them together in the row under the boxes. */
+.filters:has(> .btn ~ .btn) > .filters-grid {
+  flex-basis: 100%;
+}
 .filters-grid {
-  flex: 1;
+  flex: 1 1 640px;
   min-width: 0;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px 14px;
 }
+/* Each box at the bottom of its cell: a label on two lines (a narrow screen) does not push its box below the one beside it. */
 .filters label {
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
   font-size: 12.5px;
   font-weight: 650;
   color: var(--text-2);
@@ -858,19 +885,29 @@ table.tbl {
   line-height: 1;
   cursor: pointer;
 }
+/*
+ * Narrower screens: the boxes two to a row (one on a phone), and the buttons (Clear filters / Reset, the exports) together in
+ * one row under them, wrapping on the right, instead of one button to a line.
+ */
 @media (max-width: 900px) {
   .filters {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 12px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 10px;
   }
   .filters-grid {
-    flex: none;
+    flex: 1 1 100%;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
   }
+}
+@media (max-width: 480px) {
+  .filters-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .filters > .btn {
-    align-self: flex-end;
+    flex: 1 1 auto;
   }
 }
 /* The list's Details column: district, category, centre and the documents mark, one short line each. */
