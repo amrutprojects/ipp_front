@@ -7,10 +7,11 @@ import { ApproveModal } from './DecisionDialogs';
 import { useApprovalSummary, useBatch, useDecisions, useShowNames } from './hooks';
 import { approveManyQuestion, auditorLabel, BATCH_STATUS_LABEL, BATCH_STATUS_TONE, batchDecisionStages, chainOf, plural, titleCase } from './labels';
 import type { BatchRow } from './types';
-import { BATCHES_PATH, fmt, fmtDateTime, fmtDay, isStatus } from './utils';
+import { BATCHES_PATH, fmt, fmtDay, isStatus } from './utils';
 
 /*
- * Whether the centre has started the batch, and its dates: "Ongoing · 16/12/2026 to 15/03/2027"; "—" from an older API.
+ * Whether the centre has started the batch, and its dates: "Ongoing · 16/12/2026 to 15/03/2027"; an ended batch, the day it was
+ * ended, without its time ("Ended · on 16/03/2027"); "—" from an older API.
  * The dates come only to a user with "See batch start and end dates" (officer.batch_dates, by role or the user's own grant;
  * the Super Admin always): without it the API sends none, and the status shows alone ("Ongoing").
  */
@@ -20,7 +21,7 @@ function BatchRunStatus({ batch }: { batch: BatchRow }) {
     batch.startDate && batch.endDate
       ? `${batch.status === 'NOT_STARTED' ? 'planned ' : ''}${fmtDay(batch.startDate)} to ${fmtDay(batch.endDate)}`
       : '';
-  const when = batch.status === 'ENDED' && batch.endedAt ? `on ${fmtDateTime(batch.endedAt)}` : dates;
+  const when = batch.status === 'ENDED' && batch.endedAt ? `on ${fmtDay(batch.endedAt)}` : dates;
   return (
     <>
       <Badge tone={BATCH_STATUS_TONE[batch.status]}>{BATCH_STATUS_LABEL[batch.status]}</Badge>

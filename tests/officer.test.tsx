@@ -1007,10 +1007,17 @@ describe('The batch status on a batch', () => {
     expect(screen.getByText('Ongoing')).toHaveClass('badge', 'tone-green');
   });
 
-  it('says when the batch ended', async () => {
+  it('says the day the batch ended, without the time', async () => {
     mockApi({ batchRow: batch({ status: 'ENDED', startedAt: '2026-12-01T04:30:00.000Z', endedAt: '2027-02-28T10:00:00.000Z' }) });
     renderAt(`/manage/officer/batches/${BATCH_ID}`);
-    expect(await status()).toHaveTextContent(/^Ended · on 28\/02\/2027/);
+    expect(await status()).toHaveTextContent(/^Ended · on 28\/02\/2027$/);
+  });
+
+  it('takes the day where the program is run (Asia/Kolkata), not UTC', async () => {
+    /* 20:00 UTC on 28/02 is 01:30 on 01/03 in India. */
+    mockApi({ batchRow: batch({ status: 'ENDED', startedAt: '2026-12-01T04:30:00.000Z', endedAt: '2027-02-28T20:00:00.000Z' }) });
+    renderAt(`/manage/officer/batches/${BATCH_ID}`);
+    expect(await status()).toHaveTextContent(/^Ended · on 01\/03\/2027$/);
   });
 
   it('shows a dash with an older API that does not say', async () => {
