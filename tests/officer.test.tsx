@@ -1018,6 +1018,18 @@ describe('The batch status on a batch', () => {
     renderAt(`/manage/officer/batches/${BATCH_ID}`);
     expect(await status()).toHaveTextContent(/^—$/);
   });
+
+  it('shows the status alone when the user may not see the dates (the API sends none)', async () => {
+    const none = { startDate: null, endDate: null, startedAt: null, endedAt: null };
+    mockApi({ role: ['officer.view', 'officer.head_office'], batchRow: batch({ status: 'ONGOING', ...none }) });
+    const view = renderAt(`/manage/officer/batches/${BATCH_ID}`);
+    expect(await status()).toHaveTextContent(/^Ongoing$/);
+    view.unmount();
+    vi.restoreAllMocks();
+    mockApi({ role: ['officer.view', 'officer.head_office'], batchRow: batch({ status: 'ENDED', ...none }) });
+    renderAt(`/manage/officer/batches/${BATCH_ID}`);
+    expect(await status()).toHaveTextContent(/^Ended$/);
+  });
 });
 
 describe('The officer dashboard has no IPP Auditor figure', () => {
