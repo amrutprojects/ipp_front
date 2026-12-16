@@ -414,8 +414,7 @@ export default function ManagePage() {
           />
           <select
             ref={filterRef}
-            className="inp"
-            style={{ maxWidth: 260 }}
+            className="inp narrow"
             aria-label="Filter by follow-up"
             value={followUp}
             onChange={(e) => {
