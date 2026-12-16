@@ -6,20 +6,23 @@ import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { withLandingApi } from './src/landingApi';
 
-/* The built landing page (copied from public/) reads its content from the same API as the portal (src/landingApi.ts). */
-const landingApi = (base: string | undefined): Plugin => ({
+/*
+ * The built landing page (copied from public/) reads its content from the same API as the portal, and names the CMS favicon
+ * as the picture of a shared link (src/landingApi.ts).
+ */
+const landingApi = (base: string | undefined, site: string | undefined): Plugin => ({
   name: 'ipp-landing-api',
   apply: 'build',
   writeBundle(options) {
     const file = join(options.dir ?? 'dist', 'landing.html');
-    if (existsSync(file)) writeFileSync(file, withLandingApi(readFileSync(file, 'utf8'), base));
+    if (existsSync(file)) writeFileSync(file, withLandingApi(readFileSync(file, 'utf8'), base, site));
   },
 });
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, '.', '');
   return {
-    plugins: [react(), landingApi(env.VITE_API_BASE_URL)],
+    plugins: [react(), landingApi(env.VITE_API_BASE_URL, env.VITE_SITE_URL)],
     base: '/',
     server: {
       port: 5176,

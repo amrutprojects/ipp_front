@@ -16,6 +16,11 @@
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="3 Month Internship &amp; Placement Program | Free Skill Development Training">
 <meta name="twitter:description" content="Explore the 3 Month Internship &amp; Placement Program offering 100% free technical skill development training, practical projects and placement assistance for eligible youth in Maharashtra.">
+<!--
+  Link previews (WhatsApp, Facebook, …) read this HTML without running its script: `npm run build` puts the Manage → CMS
+  favicon's fixed address here as og:image / twitter:image (src/landingApi.ts, VITE_SITE_URL), or nothing without one.
+-->
+<!-- share-image -->
 
 <!--
   Where the page's content comes from: the IPP API's public GET /landing (Manage → CMS in the panel at /manage).
@@ -1254,7 +1259,7 @@ html:not(.js) .page-loader{display:none}
      Render and behaviour
      ====================================================================== */
   var reveal = null;
-  /* Apply Now (header and mobile menu): the Super Admin's form, in a new tab; nothing while the button is off. */
+  /* Apply Now (header and mobile menu): the Super Admin's form (Manage → CMS → Apply link), in a new tab; nothing while the button is off. */
   function applyButton(href, size) {
     if (!href) return '';
     return '<a class="btn btn-primary' + (size ? ' ' + size : '') + '" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer" data-apply-now aria-label="Apply Now (opens in a new tab)">Apply Now ' + icon('arrow', 'icon-arrow') + '</a>';
@@ -1284,14 +1289,16 @@ html:not(.js) .page-loader{display:none}
     var nav = navItems().map(function (n) { return '<li><a href="#' + n.section + '">' + esc(n.label) + '</a></li>'; }).join('');
     doc.getElementById('nav-list').innerHTML = nav;
     doc.getElementById('mobile-nav').innerHTML = nav;
-    var headerButtons = button(C.header.login, 'btn-secondary btn-sm') + button(C.header.register, 'btn-primary btn-sm') + applyButton(data.apply_url, 'btn-sm');
-    doc.getElementById('header-cta').innerHTML = headerButtons;
-    doc.getElementById('mobile-menu-cta').innerHTML = button(C.header.login, 'btn-secondary') + button(C.header.register, 'btn-primary') + applyButton(data.apply_url, '');
-    var bar = C.header.mobile_bar !== false ? button(C.header.login, 'btn-secondary') + button(C.header.register, 'btn-primary') : '';
+    /*
+     * The header's one button is Apply Now: no Register or Login button and no bar at the bottom on phones, whatever the CMS
+     * stored for the header's buttons before.
+     */
+    doc.getElementById('header-cta').innerHTML = applyButton(data.apply_url, 'btn-sm');
+    doc.getElementById('mobile-menu-cta').innerHTML = applyButton(data.apply_url, '');
     var barEl = doc.getElementById('mobile-bar');
-    barEl.innerHTML = bar;
-    barEl.classList.toggle('on', !!bar);
-    body.classList.toggle('has-bar', !!bar);
+    barEl.innerHTML = '';
+    barEl.classList.remove('on');
+    body.classList.remove('has-bar');
 
     var main = [about(), courses(), structure(), benefits(), eligibility(), documents(), journey(), placement(), faqs()].join('');
     doc.getElementById('main').innerHTML = hero() + main + finalCta(!main);
@@ -1421,7 +1428,8 @@ html:not(.js) .page-loader{display:none}
     var content = merge(DEFAULT_CONTENT, isObj(d.content) ? d.content : {});
     /*
      * Students register at their centre, which fills in and follows up their form: the website has no "Register" and no
-     * "Login" for students anywhere (header, menu, mobile bar, courses, sections, footer), whatever the settings say.
+     * "Login" for students anywhere (header, menu, mobile bar, courses, sections, footer), whatever the settings say. Its
+     * only header button is Apply Now, the Super Admin's link (Manage → CMS → Apply link).
      */
     content.links = Object.assign({}, content.links, { register_url: '', login_url: '' });
     return {

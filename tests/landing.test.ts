@@ -1,6 +1,6 @@
 import indexHtml from '../index.html?raw';
 import landingHtml from '../public/landing.html?raw';
-import { landingApiFor, withLandingApi } from '../src/landingApi';
+import { landingApiFor, SHARE_IMAGE_MARK, shareImageFor, withLandingApi } from '../src/landingApi';
 
 /*
  * The site's home page is the public landing page (public/landing.html, content from Manage → CMS). "/" opens it before
@@ -45,9 +45,43 @@ describe("the landing page's API (written by npm run build)", () => {
   });
 
   it('is set in the meta of the page, escaped, and nothing else changes', () => {
-    const built = withLandingApi(landingHtml, 'https://ippapi.example.test/api/v1');
-    expect(built).toContain('<meta name="cms-api" content="https://ippapi.example.test/api/v1/ipp">');
-    expect(built.replace('https://ippapi.example.test/api/v1/ipp', '/api/v1/ipp')).toBe(landingHtml);
+    const built = withLandingApi(landingHtml, '/api/v1/');
+    expect(built).toContain('<meta name="cms-api" content="/api/v1/ipp">');
+    expect(built).toBe(landingHtml.replace(SHARE_IMAGE_MARK, ''));
+    const full = withLandingApi(landingHtml, 'https://ippapi.example.test/api/v1');
+    expect(full).toContain('<meta name="cms-api" content="https://ippapi.example.test/api/v1/ipp">');
     expect(withLandingApi(landingHtml, 'https://x.test/a"b<c>&$1')).toContain('content="https://x.test/a&quot;b&lt;c&gt;&amp;$1/ipp"');
+  });
+});
+
+describe('the picture of a shared link (og:image, written by npm run build)', () => {
+  it("is the CMS favicon's fixed address, in full", () => {
+    expect(shareImageFor('https://ippapi.example.test/api/v1', undefined)).toBe('https://ippapi.example.test/api/v1/ipp/cms/logos/favicon');
+    /* A relative API is the website's own: the website's address goes before it. */
+    expect(shareImageFor('/api/v1', 'https://ipp.example.test/')).toBe('https://ipp.example.test/api/v1/ipp/cms/logos/favicon');
+    expect(shareImageFor(undefined, ' https://ipp.example.test ')).toBe('https://ipp.example.test/api/v1/ipp/cms/logos/favicon');
+    expect(shareImageFor('api/v1', 'https://ipp.example.test')).toBe('https://ipp.example.test/api/v1/ipp/cms/logos/favicon');
+    /* No full address to write: no picture. */
+    expect(shareImageFor('/api/v1', undefined)).toBe('');
+    expect(shareImageFor('/api/v1', '')).toBe('');
+    expect(shareImageFor('/api/v1', 'ipp.example.test')).toBe('');
+    expect(shareImageFor('/api/v1', 'javascript:alert(1)')).toBe('');
+  });
+
+  it('is named in the head as og:image and twitter:image in place of the mark, escaped', () => {
+    expect(landingHtml.split(SHARE_IMAGE_MARK)).toHaveLength(2);
+    const built = withLandingApi(landingHtml, '/api/v1', 'https://ipp.example.test');
+    const image = 'https://ipp.example.test/api/v1/ipp/cms/logos/favicon';
+    expect(built).toContain(`<meta property="og:image" content="${image}">\n<meta name="twitter:image" content="${image}">`);
+    expect(built).not.toContain(SHARE_IMAGE_MARK);
+    expect(built.indexOf('og:image')).toBeLessThan(built.indexOf('</head>'));
+    expect(withLandingApi(landingHtml, 'https://x.test/a"b')).toContain('<meta property="og:image" content="https://x.test/a&quot;b/ipp/cms/logos/favicon">');
+  });
+
+  it('is left out, with its mark, when there is no full address', () => {
+    const built = withLandingApi(landingHtml, '/api/v1');
+    expect(built).not.toContain('property="og:image"');
+    expect(built).not.toContain('twitter:image" content');
+    expect(built).not.toContain(SHARE_IMAGE_MARK);
   });
 });

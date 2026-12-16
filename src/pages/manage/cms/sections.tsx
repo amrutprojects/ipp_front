@@ -10,8 +10,11 @@ export interface CmsTab {
   label: string;
   intro: string;
   defs: Def[];
-  /* 'app-header': not the landing page, the header of the signed-in pages (its own form, saved on its own). */
-  extra?: 'logo' | 'courses' | 'faqs' | 'app-header';
+  /*
+   * 'app-header': not the landing page, the header of the signed-in pages (its own form, saved on its own). 'apply': the
+   * website's Apply Now button (its own form, saved on its own; the Super Admin's only).
+   */
+  extra?: 'logo' | 'courses' | 'faqs' | 'app-header' | 'apply';
 }
 
 const BOLD = 'Put **two stars** around words to show them in bold.';
@@ -90,17 +93,8 @@ export const CMS_TABS: CmsTab[] = [
     key: 'header',
     label: 'Header & menu',
     intro:
-      'The buttons in the header and the menu items. A menu item is hidden while its section is hidden. Students do not register or log in on the website, so a button set to the registration or login page is not shown.',
+      'The menu items. A menu item is hidden while its section is hidden. The header has one button, Apply Now: set it in Apply link. There is no Register or Login button on the website.',
     defs: [
-      {
-        kind: 'part',
-        key: 'header',
-        fields: [
-          { kind: 'cta', key: 'register', label: 'First header button' },
-          { kind: 'cta', key: 'login', label: 'Second header button' },
-          { kind: 'toggle', key: 'mobile_bar', label: 'On phones, keep both buttons in a bar at the bottom of the screen' },
-        ],
-      },
       {
         kind: 'list',
         key: 'nav',
@@ -116,6 +110,14 @@ export const CMS_TABS: CmsTab[] = [
         ],
       },
     ],
+  },
+  {
+    key: 'apply',
+    label: 'Apply link',
+    intro:
+      'The Apply Now button of the website. On: it shows in the header and the mobile menu, and opens this link (a Google Form or any https:// page) in a new tab. Off: there is no button; the link is kept. A change shows on the website within about a minute.',
+    extra: 'apply',
+    defs: [],
   },
   {
     key: 'hero',

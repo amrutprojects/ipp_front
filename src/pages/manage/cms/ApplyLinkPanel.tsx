@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
-import { api, ApiError } from '../../api';
-import { Field, fmtDate, Notice } from '../../components/ui';
-import { useIsSuper } from '../../session';
-import type { ApplyNowSetting } from '../../types';
+import { api, ApiError } from '../../../api';
+import { Field, fmtDate, Notice } from '../../../components/ui';
+import type { ApplyNowSetting } from '../../../types';
 
 /*
- * The website's Apply Now button (Settings, the Super Admin's only): on or off, and the form it opens (GET / PUT
- * /manage/settings/apply-now). The website shows it in its header and mobile menu while it is on, opening the address saved
- * last in a new tab. The address is kept when the button is switched off.
+ * Manage → CMS → Apply link (the Super Admin's only): the website's Apply Now button, on or off, and the link it opens
+ * (GET / PUT /manage/settings/apply-now). The website shows it in its header and mobile menu while it is on, opening the
+ * link saved last in a new tab; it never opens the portal's own forms. The link is kept when the button is switched off.
+ * Saved on its own, apart from the texts of the landing page. CmsPage gives the card, its title and the text under it.
  */
 
 export const APPLY_MAX = 2000;
@@ -33,9 +33,8 @@ export const applyUrlIssue = (enabled: boolean, url: string): string => {
   return isApplyAddress(v) ? '' : URL_TEXT;
 };
 
-export function ApplyNowSettings() {
-  const isSuper = useIsSuper();
-  /* null while loading; 'none' = an API without this setting (the card is not shown). */
+export default function ApplyLinkPanel() {
+  /* null while loading; 'none' = an API without this setting. */
   const [saved, setSaved] = useState<ApplyNowSetting | 'none' | null>(null);
   const [enabled, setEnabled] = useState(false);
   const [url, setUrl] = useState('');
@@ -52,7 +51,6 @@ export function ApplyNowSettings() {
   };
 
   useEffect(() => {
-    if (!isSuper) return;
     let live = true;
     api<ApplyNowSetting>('/manage/settings/apply-now', { realm: 'manage' })
       .then((r) => live && take(r.data))
@@ -64,9 +62,9 @@ export function ApplyNowSettings() {
     return () => {
       live = false;
     };
-  }, [isSuper]);
+  }, []);
 
-  if (!isSuper || saved === 'none') return null;
+  if (saved === 'none') return <Notice tone="info">This server does not have the Apply Now button yet.</Notice>;
 
   const edited = () => {
     setFlash('');
@@ -104,17 +102,13 @@ export function ApplyNowSettings() {
   };
 
   return (
-    <section className="card" aria-labelledby="apply-now-title">
-      <h2 id="apply-now-title">Apply Now button (website)</h2>
-      <p className="sub">
-        On: the website shows an Apply Now button in its header and mobile menu, which opens this form in a new tab. Off: there
-        is no button; the address is kept. A change shows on the website within about a minute.
-      </p>
+    <>
       {loadError ? <Notice tone="error">{loadError}</Notice> : null}
       {!saved && !loadError ? <div className="loading">Loading…</div> : null}
       {saved ? (
         <form
           noValidate
+          aria-label="Apply Now button"
           onSubmit={(e) => {
             e.preventDefault();
             void save();
@@ -189,6 +183,6 @@ export function ApplyNowSettings() {
           </div>
         </form>
       ) : null}
-    </section>
+    </>
   );
 }

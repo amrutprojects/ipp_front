@@ -4,7 +4,6 @@ import { Field, Notice } from '../../components/ui';
 import { useCan } from '../../session';
 import { type BatchSettings, type BatchSizes } from '../../types';
 import { ManageShell } from './ManageLayout';
-import { ApplyNowSettings } from './ApplyNowSettings';
 import { RemovalRecordsSwitch } from './BatchRemovals';
 
 /*
@@ -255,7 +254,6 @@ export default function SettingsPage() {
   return (
     <ManageShell>
       <RemovalRecordsSwitch />
-      <ApplyNowSettings />
       <section className="card">
         <h2>Settings of a centre</h2>
         <p className="sub">Every centre has its own batch size: the number of students in a new batch.</p>
