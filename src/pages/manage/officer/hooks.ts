@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import { useSearchParams } from 'react-router-dom';
 import { useManage } from '../../../session';
 import { officerApi } from './api';
-import { plural } from './labels';
+import { plural, type OfficerLevel } from './labels';
 import type { ApplicationDetail, ApplicationListQuery, ApproveResult, BatchListQuery } from './types';
 import { errorText, isStatus, type NoticeValue } from './utils';
 
@@ -73,6 +73,21 @@ export function useLoad<T>(key: string | null, load: () => Promise<T>, keepPrevi
 }
 
 export const useApprovalSummary = () => useLoad('summary', officerApi.summary);
+/*
+ * The officer levels the signed-in user holds, for what their counts and Stage filter show (labels.ts officerStages):
+ * null for the Super Admin; the Head Office's for a user who holds none (officer.view alone), as their dashboard is.
+ */
+export function useOfficerLevels(): OfficerLevel[] | null {
+  const user = useManage().user;
+  if (!user || user.is_super) return null;
+  const has = (p: string) => user.permissions.includes(p as (typeof user.permissions)[number]);
+  const levels: OfficerLevel[] = [
+    ...(has('officer.division') ? (['DO'] as const) : []),
+    ...(has('officer.coep') ? (['COEP'] as const) : []),
+    ...(has('officer.head_office') ? (['HO'] as const) : []),
+  ];
+  return levels.length ? levels : ['HO'];
+}
 /* The figures of one centre when centreCode is given; the previous ones stay on screen while another centre's load. */
 export const useDashboardFigures = (centreCode?: string) => useLoad(`dashboard:${centreCode ?? ''}`, () => officerApi.dashboard(centreCode), true);
 export const useOfficerDistricts = (enabled = true) => useLoad(enabled ? 'districts' : null, officerApi.districts);

@@ -2,12 +2,28 @@ import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import ApplicationsPanel from './ApplicationsPanel';
 import { Badge, Callout, Card, DecisionNotice, KvList, LoadProblem, Loading, OfficerShell, PageHead, StageCounts } from './common';
-import { DecideAs, ReadOnlyNote } from './DecideAs';
+import { ReadOnlyNote } from './DecideAs';
 import { ApproveModal } from './DecisionDialogs';
 import { useApprovalSummary, useBatch, useDecisions, useShowNames } from './hooks';
-import { approveManyQuestion, auditorLabel, batchDecisionStages, chainOf, coepApprovedLabel, plural, titleCase } from './labels';
+import { approveManyQuestion, auditorLabel, BATCH_STATUS_LABEL, BATCH_STATUS_TONE, batchDecisionStages, chainOf, plural, titleCase } from './labels';
 import type { BatchRow } from './types';
-import { BATCHES_PATH, fmt, isStatus } from './utils';
+import { BATCHES_PATH, fmt, fmtDateTime, fmtDay, isStatus } from './utils';
+
+/* Whether the centre has started the batch, and its dates: "Ongoing · 16/12/2026 to 15/03/2027"; "—" from an older API. */
+function BatchRunStatus({ batch }: { batch: BatchRow }) {
+  if (!batch.status) return <>—</>;
+  const dates =
+    batch.startDate && batch.endDate
+      ? `${batch.status === 'NOT_STARTED' ? 'planned ' : ''}${fmtDay(batch.startDate)} to ${fmtDay(batch.endDate)}`
+      : '';
+  const when = batch.status === 'ENDED' && batch.endedAt ? `on ${fmtDateTime(batch.endedAt)}` : dates;
+  return (
+    <>
+      <Badge tone={BATCH_STATUS_TONE[batch.status]}>{BATCH_STATUS_LABEL[batch.status]}</Badge>
+      {when ? <span className="muted"> · {when}</span> : null}
+    </>
+  );
+}
 
 function BatchData({ batch }: { batch: BatchRow }) {
   const names = useShowNames();
@@ -26,6 +42,7 @@ function BatchData({ batch }: { batch: BatchRow }) {
         />
         <KvList
           rows={[
+            { label: 'Batch status', value: <BatchRunStatus batch={batch} /> },
             { label: 'Students', value: `${fmt(batch.students)} (batch size ${fmt(batch.size)})` },
             { label: 'Sent by', value: auditorLabel(batch.sentBy, names) },
             { label: 'Where they are now', value: <StageCounts stages={batch.stages} /> },
@@ -45,15 +62,12 @@ export default function OfficerBatchPage() {
   const decisions = useDecisions(id);
   const [confirm, setConfirm] = useState(false);
   const batch = q.data;
-  const coep = batch ? coepApprovedLabel(batch.coepApproved, batch.students) : null;
   const close = () => setConfirm(false);
 
   return (
     <OfficerShell crumbs={[{ l: 'Batches', to: BATCHES_PATH }, { l: batch?.code ?? 'Batch' }]} docTitle={batch ? `Batch ${batch.code}` : 'IPP batch'}>
       <PageHead
         title={batch ? batch.name : 'IPP batch'}
-        badge={coep ? <Badge tone={coep.all ? 'green' : 'blue'}>{coep.text}</Badge> : undefined}
-        sub={summary.data ? <DecideAs summary={summary.data} /> : undefined}
         actions={
           <>
             {batch?.toDecide ? (

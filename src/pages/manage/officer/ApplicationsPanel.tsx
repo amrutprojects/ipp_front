@@ -19,6 +19,7 @@ import {
   useListParams,
   useOfficerDistricts,
   useOfficerGenders,
+  useOfficerLevels,
   useRowSelection,
 } from './hooks';
 import {
@@ -88,11 +89,13 @@ export default function ApplicationsPanel({ summary, batch, defaultView }: Props
   const { text, id, oneOf, page, update } = useListParams();
   const decides = summary.stages.length > 0;
   const chain = chainOf(summary);
+  const levels = useOfficerLevels();
   const view: ApplicationView = decides ? (oneOf('view', APPLICATION_VIEWS) ?? defaultView) : 'ALL';
   const search = text('q');
   const stage = oneOf('stage', STAGES);
   /* Past a level (the dashboard's approval pipeline): a choice of the Stage filter, as a stage is. */
   const past = stage ? undefined : oneOf('past', PAST_LEVELS);
+  const pasts = pastChoices(chain, past, levels);
   const batchStatus = batch ? undefined : oneOf('batchStatus', BATCH_STATUSES);
   /* The course a bar of the dashboard opens; no list of them here, so it shows as a filter to remove. */
   const course = batch ? '' : text('course');
@@ -233,19 +236,21 @@ export default function ApplicationsPanel({ summary, batch, defaultView }: Props
             >
               <option value="">All stages</option>
               <optgroup label="Where it is now">
-                {stageChoices(chain, stage).map((s) => (
+                {stageChoices(chain, stage, levels).map((s) => (
                   <option key={s} value={s}>
                     {STAGE_LABEL[s]}
                   </option>
                 ))}
               </optgroup>
-              <optgroup label="Approved by a level, wherever it is now">
-                {pastChoices(chain, past).map((l) => (
-                  <option key={l} value={`past:${l}`}>
-                    {PAST_LABEL[l]}
-                  </option>
-                ))}
-              </optgroup>
+              {pasts.length ? (
+                <optgroup label="Approved by a level, wherever it is now">
+                  {pasts.map((l) => (
+                    <option key={l} value={`past:${l}`}>
+                      {PAST_LABEL[l]}
+                    </option>
+                  ))}
+                </optgroup>
+              ) : null}
             </select>
           </label>
           <label htmlFor="ipp-gender">

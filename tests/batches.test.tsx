@@ -651,21 +651,8 @@ describe('Batches (tracking panel)', () => {
     await waitFor(() => expect(calls.some((c) => c.url.includes('/manage/applicants?') && c.url.includes('application_stage=BATCH'))).toBe(true));
   });
 
-  it('"Approved by COEP" beside the name: all of its students, some of them, or none yet', async () => {
-    const all = { ...DETAIL, students: 30, stages: { AUDITOR: 0, DIVISION: 0, COEP: 0, HEAD_OFFICE: 30, ADMIN: 0, APPROVED: 0 }, rejected: 0, coep_approved: 30 };
-    mockApi({ detail: all });
-    const view = renderAt('/manage/batches/b1');
-    expect(await screen.findByRole('heading', { name: 'Batch Details - Pune Batch 1' })).toBeInTheDocument();
-    expect(screen.getByText('Approved by COEP')).toHaveClass('badge', 'do-APPROVED');
-    view.unmount();
-    vi.restoreAllMocks();
-    mockApi({ detail: { ...all, stages: { ...all.stages, COEP: 3, HEAD_OFFICE: 27 }, coep_approved: 27 } });
-    const some = renderAt('/manage/batches/b1');
-    expect(await screen.findByText('Approved by COEP: 27 of 30')).toHaveClass('badge', 'do-PENDING');
-    some.unmount();
-    vi.restoreAllMocks();
-    /* None yet (DETAIL: with the Divisional Officer and COEP), or an older API without the count. */
-    mockApi();
+  it('shows no "Approved by COEP" beside the name, even when COEP has approved every student', async () => {
+    mockApi({ detail: { ...DETAIL, students: 30, stages: { AUDITOR: 0, DIVISION: 0, COEP: 0, HEAD_OFFICE: 30, ADMIN: 0, APPROVED: 0 }, rejected: 0, coep_approved: 30 } });
     renderAt('/manage/batches/b1');
     expect(await screen.findByRole('heading', { name: 'Batch Details - Pune Batch 1' })).toBeInTheDocument();
     expect(screen.queryByText(/Approved by COEP/)).not.toBeInTheDocument();
@@ -791,7 +778,6 @@ describe('Batches: filters', () => {
       'Divisional Officer',
       'COEP',
       'Head Office',
-      'Super Admin',
       'Final approved',
       'Sent back to the Auditor',
     ]);
@@ -883,9 +869,17 @@ describe('Batches: filters', () => {
       'Divisional Officer',
       'COEP',
       'Head Office',
-      'Super Admin',
       'Sent back to the Auditor',
     ]);
+  });
+
+  it('Where the students are: Super Admin is not offered, and stays listed only when a link chose it', async () => {
+    mockApi();
+    renderAt('/manage/batches?place=ADMIN');
+    await screen.findByRole('row', { name: /Pune Batch 1/ });
+    const where = filterBar().getByLabelText('Where the students are');
+    expect(where).toHaveValue('ADMIN');
+    expect(texts(where)).toContain('Super Admin');
   });
 
   it('says so when the filter choices cannot be loaded', async () => {

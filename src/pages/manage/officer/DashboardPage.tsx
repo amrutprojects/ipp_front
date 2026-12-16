@@ -1,10 +1,10 @@
 import { Link, useSearchParams } from 'react-router-dom';
-import { useCan } from '../../../session';
+import { useCan, useIsSuper } from '../../../session';
 import CentreFilter from './CentreFilter';
 import { Card, LoadProblem, Loading, OfficerShell, PageHead } from './common';
-import { DecideAs, ReadOnlyNote } from './DecideAs';
+import { ReadOnlyNote } from './DecideAs';
 import { useApprovalSummary, useBatches, useDashboardFigures } from './hooks';
-import { chainOf, STAGE_LABEL, STAGE_TONE, type Tone } from './labels';
+import { chainOf, officerStages, STAGE_LABEL, STAGE_TONE, type OfficerLevel, type Tone } from './labels';
 import { CentreBreakdown, CoepDashboard, DivisionDashboard, HeadOfficeDashboard } from './RoleDashboards';
 import { STAGES, type ApplicationView, type ApprovalSummary, type Chain, type Stage } from './types';
 import { APPLICATIONS_PATH, BATCHES_PATH, centreParam, fmt } from './utils';
@@ -43,7 +43,10 @@ function Figure({ to, label, value, hint, note, tone }: { to: string; label: str
   );
 }
 
-/* Whether a stage's figure is shown: a level that is off has none, unless forms still wait there. */
+/*
+ * The Super Admin's figures of where the applications are: a level that is off has none, unless forms still wait there.
+ * An officer's are those of their dashboard's level (labels.ts officerStages: never With IPP Auditor).
+ */
 function shownStage(s: Stage, chain: Chain, counts: Record<Stage, number>): boolean {
   const waiting = (counts[s] ?? 0) > 0;
   if (s === 'DIVISION') return chain.division || waiting;
@@ -55,11 +58,11 @@ function shownStage(s: Stage, chain: Chain, counts: Record<Stage, number>): bool
 }
 
 /* The work of the lists, side by side under the charts: how many each list holds, and where the applications are. */
-function WorkLists({ summary, batches }: { summary: ApprovalSummary; batches: number | undefined }) {
+function WorkLists({ summary, batches, level }: { summary: ApprovalSummary; batches: number | undefined; level: OfficerLevel | null }) {
   const decides = summary.stages.length > 0;
   const lists: Partial<Record<ApplicationView, number>> = summary.views ?? { TO_DECIDE: summary.toDecide, ALL: sum(summary.counts) };
   const chain = chainOf(summary);
-  const stages = STAGES.filter((s) => shownStage(s, chain, summary.counts));
+  const stages = level ? officerStages([level], chain) : STAGES.filter((s) => shownStage(s, chain, summary.counts));
   /* The four lists and the batches; all and the batches for a user who decides nothing. */
   const shown = decides ? LISTS : LISTS.filter((l) => l.view === 'ALL');
   return (
@@ -154,6 +157,7 @@ export default function OfficerDashboardPage() {
   const summary = useApprovalSummary();
   const chain = summary.data ? chainOf(summary.data) : undefined;
   const { personas, persona, choose } = usePersonas(chain);
+  const isSuper = useIsSuper();
   const meta = PERSONAS[persona];
   const [centre, chooseCentre] = useCentre();
   const figures = useDashboardFigures(centre || undefined);
@@ -161,14 +165,7 @@ export default function OfficerDashboardPage() {
   const Body = persona === 'COEP' ? CoepDashboard : persona === 'DO' ? DivisionDashboard : HeadOfficeDashboard;
   return (
     <OfficerShell className="oa-dash" crumbs={[{ l: 'Dashboard' }]} tab="dashboard" docTitle={meta.title}>
-      <PageHead
-        title={meta.title}
-        sub={
-          <>
-            {meta.sub} {summary.data ? <DecideAs summary={summary.data} /> : null}
-          </>
-        }
-      />
+      <PageHead title={meta.title} sub={meta.sub} />
       {summary.data ? <ReadOnlyNote summary={summary.data} /> : null}
       {personas.length > 1 ? (
         <div className="oa-tabs" role="group" aria-label="Dashboard of">
@@ -201,7 +198,7 @@ export default function OfficerDashboardPage() {
         <Loading what="dashboard figures" />
       )}
       {summary.data ? (
-        <WorkLists summary={summary.data} batches={batches.data?.meta.total} />
+        <WorkLists summary={summary.data} batches={batches.data?.meta.total} level={isSuper ? null : persona} />
       ) : summary.isError ? (
         <LoadProblem error={summary.error} what="the IPP applications" onRetry={summary.refetch} />
       ) : (

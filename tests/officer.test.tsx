@@ -404,7 +404,9 @@ describe('The applications list', () => {
     expect(lastQuery(calls, '/manage/officer/applications')?.get('view')).toBe('TO_DECIDE');
     expect(screen.getByText('Applications that wait for your decision now.')).toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: 'Select Asha Patil, IPP-000001' })).toBeInTheDocument();
-    expect(screen.getByText('You decide as Divisional Officer for: Pune. 12 applications to decide, 2 of them sent back to you after a rejection.', { exact: false })).toBeInTheDocument();
+    /* No 'You decide as …' line: the page's own text only. */
+    expect(screen.queryByText(/You decide as/)).not.toBeInTheDocument();
+    expect(screen.getByText('Student forms of the 3 Month Internship Placement Program (IPP).')).toBeInTheDocument();
 
     await userEvent.click(within(tabs).getByRole('button', { name: /Sent back/ }));
     await waitFor(() => expect(lastQuery(calls, '/manage/officer/applications')?.get('view')).toBe('SENT_BACK'));
@@ -519,7 +521,7 @@ describe('Read only: officer.view alone', () => {
     await screen.findByRole('link', { name: 'Asha Patil' });
     expect(screen.getByText('Read only.')).toBeInTheDocument();
     expect(screen.getByText('Your role sees the applications but does not decide on them.')).toBeInTheDocument();
-    expect(screen.getByText('You see these applications; you do not decide on them.')).toBeInTheDocument();
+    expect(screen.queryByText(/You see these applications|You decide as/)).not.toBeInTheDocument();
     expect(screen.queryByRole('group', { name: 'Applications' })).not.toBeInTheDocument();
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Approve/ })).not.toBeInTheDocument();
@@ -601,7 +603,7 @@ describe('The Super Admin decides only at SUPER_ADMIN', () => {
     });
     renderAt('/manage/officer/applications?view=ALL');
     await screen.findByRole('link', { name: 'Meera Shinde' });
-    expect(screen.getByText(/You decide as Super Admin for all districts\./)).toBeInTheDocument();
+    expect(screen.queryByText(/You decide as/)).not.toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: /^Approve (Meera|Asha|Kiran)/ }).map((b) => b.textContent)).toEqual(['Approve Meera Shinde']);
     await userEvent.click(screen.getByRole('button', { name: /^Approve Meera Shinde/ }));
     expect(screen.getByRole('dialog')).toHaveTextContent('Once approved, this will be its final approval.');
@@ -977,28 +979,129 @@ describe('Export PDF of the officers\' lists', () => {
   });
 });
 
-describe('"Approved by COEP" on a batch', () => {
-  const heading = () => screen.findByRole('heading', { name: /Pune 1/ });
-
-  it('says so when COEP has approved every student of the batch', async () => {
+describe('No "Approved by COEP" on a batch', () => {
+  it('shows none, even when COEP has approved every student of the batch', async () => {
     mockApi({ role: ['officer.view', 'officer.head_office'], batchRow: batch({ students: 30, stages: counts({ HEAD_OFFICE: 30 }), toDecide: 30, coepApproved: 30 }) });
     renderAt(`/manage/officer/batches/${BATCH_ID}`);
-    expect(await heading()).toHaveTextContent('Approved by COEP');
-    expect(screen.getByText('Approved by COEP')).toHaveClass('badge', 'tone-green');
-  });
-
-  it('says how many when COEP has approved some of them', async () => {
-    mockApi({ batchRow: batch({ students: 30, stages: counts({ COEP: 2, HEAD_OFFICE: 28 }), toDecide: 2, coepApproved: 28 }) });
-    renderAt(`/manage/officer/batches/${BATCH_ID}`);
-    expect(await heading()).toHaveTextContent('Approved by COEP: 28 of 30');
-  });
-
-  it('says nothing before COEP has approved any, or with an older API', async () => {
-    mockApi({ batchRow: batch({ coepApproved: 0 }) });
-    renderAt(`/manage/officer/batches/${BATCH_ID}`);
-    await heading();
+    expect(await screen.findByRole('heading', { name: 'Pune 1' })).toBeInTheDocument();
     expect(screen.queryByText(/Approved by COEP/)).not.toBeInTheDocument();
   });
+});
+
+describe('The batch status on a batch', () => {
+  const status = async () => {
+    await screen.findByRole('heading', { name: /Pune 1/ });
+    return screen.getByText('Batch status').nextElementSibling;
+  };
+
+  it('says the batch is not started yet, with its planned dates', async () => {
+    mockApi({ batchRow: batch({ status: 'NOT_STARTED' }) });
+    renderAt(`/manage/officer/batches/${BATCH_ID}`);
+    expect(await status()).toHaveTextContent('Not started · planned 01/12/2026 to 28/02/2027');
+  });
+
+  it('says the batch is ongoing, with its dates', async () => {
+    mockApi({ batchRow: batch({ status: 'ONGOING', startedAt: '2026-12-01T04:30:00.000Z' }) });
+    renderAt(`/manage/officer/batches/${BATCH_ID}`);
+    expect(await status()).toHaveTextContent('Ongoing · 01/12/2026 to 28/02/2027');
+    expect(screen.getByText('Ongoing')).toHaveClass('badge', 'tone-green');
+  });
+
+  it('says when the batch ended', async () => {
+    mockApi({ batchRow: batch({ status: 'ENDED', startedAt: '2026-12-01T04:30:00.000Z', endedAt: '2027-02-28T10:00:00.000Z' }) });
+    renderAt(`/manage/officer/batches/${BATCH_ID}`);
+    expect(await status()).toHaveTextContent(/^Ended · on 28\/02\/2027/);
+  });
+
+  it('shows a dash with an older API that does not say', async () => {
+    mockApi({ batchRow: batch({ status: undefined }) });
+    renderAt(`/manage/officer/batches/${BATCH_ID}`);
+    expect(await status()).toHaveTextContent(/^—$/);
+  });
+});
+
+describe('The officer dashboard has no IPP Auditor figure', () => {
+  it('leaves out With IPP Auditor, even when forms are there', async () => {
+    mockApi({ role: ['officer.view', 'officer.division'], summary: summary({ counts: counts({ AUDITOR: 5, DIVISION: 12, APPROVED: 3 }) }) });
+    renderAt('/manage/officer');
+    const where = await screen.findByRole('region', { name: 'Where the applications are' });
+    expect(within(where).queryByText('With IPP Auditor')).not.toBeInTheDocument();
+    expect(within(where).getByText('With Divisional Officer')).toBeInTheDocument();
+  });
+});
+
+describe('Where the applications are and the Stage filter, by login and Divisional Officer on or off', () => {
+  const ON = { division: true, coep: true, headOffice: true };
+  const DO_OFF = { division: false, coep: true, headOffice: true };
+  const CASES = [
+    { who: 'COEP', role: ['officer.view', 'officer.coep'], stages: ['COEP'], chain: ON, shown: ['With Divisional Officer', 'With COEP'] },
+    { who: 'COEP', role: ['officer.view', 'officer.coep'], stages: ['COEP'], chain: DO_OFF, shown: ['With COEP'] },
+    { who: 'HO', role: ['officer.view', 'officer.head_office'], stages: ['HEAD_OFFICE'], chain: ON, shown: ['With Divisional Officer', 'With COEP', 'With Head Office', 'Final approved'] },
+    { who: 'HO', role: ['officer.view', 'officer.head_office'], stages: ['HEAD_OFFICE'], chain: DO_OFF, shown: ['With COEP', 'With Head Office', 'Final approved'] },
+  ] as const;
+  /* Forms at every stage, the Auditor's and the old Super Admin's included: what is shown does not follow the counts. */
+  const EVERYWHERE = counts({ AUDITOR: 4, DIVISION: 6, COEP: 8, HEAD_OFFICE: 11, SUPER_ADMIN: 1, APPROVED: 3 });
+
+  for (const c of CASES) {
+    const config = `${c.who} (DO ${c.chain.division ? 'ON' : 'OFF'})`;
+    const setup = () =>
+      mockApi({ role: [...c.role], summary: summary({ stages: [...c.stages], districts: null, counts: EVERYWHERE, chain: c.chain }) });
+
+    it(`${config}: the dashboard counts ${c.shown.join(', ')}`, async () => {
+      setup();
+      renderAt('/manage/officer');
+      const where = await screen.findByRole('region', { name: 'Where the applications are' });
+      expect(within(where).getAllByRole('link').map((a) => a.querySelector('.kpi-t')?.textContent)).toEqual([...c.shown]);
+    });
+
+    it(`${config}: the Stage filter offers ${c.shown.join(', ')}`, async () => {
+      setup();
+      renderAt('/manage/officer/applications?view=ALL');
+      const select = await screen.findByRole('combobox', { name: 'Stage' });
+      expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual(['All stages', ...c.shown]);
+    });
+  }
+
+  it('a stage chosen in the Stage filter asks the API for it', async () => {
+    const calls = setupCoep();
+    renderAt('/manage/officer/applications?view=ALL');
+    const select = await screen.findByRole('combobox', { name: 'Stage' });
+    await userEvent.selectOptions(select, 'With COEP');
+    await waitFor(() => expect(lastQuery(calls, '/manage/officer/applications')?.get('stage')).toBe('COEP'));
+    expect(select).toHaveValue('COEP');
+  });
+
+  it('a link of the dashboard (Final approved, Auditor approved) stays chosen in the filter', async () => {
+    setupCoep();
+    renderAt('/manage/officer/applications?view=ALL&past=AUDITOR');
+    const select = await screen.findByRole('combobox', { name: 'Stage' });
+    expect(select).toHaveValue('past:AUDITOR');
+    expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual(['All stages', 'With Divisional Officer', 'With COEP', 'Auditor approved']);
+  });
+
+  it('a Divisional Officer has no With IPP Auditor either', async () => {
+    mockApi({ role: ['officer.view', 'officer.division'], summary: summary({ counts: EVERYWHERE }) });
+    renderAt('/manage/officer/applications?view=ALL');
+    const select = await screen.findByRole('combobox', { name: 'Stage' });
+    expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual([
+      'All stages',
+      'With Divisional Officer',
+      'With COEP',
+      'With Head Office',
+      'Final approved',
+    ]);
+  });
+
+  it('the Super Admin still sees every stage, With IPP Auditor included', async () => {
+    mockApi({ summary: summary({ stages: ['SUPER_ADMIN'], districts: null, counts: EVERYWHERE }) });
+    renderAt('/manage/officer');
+    const where = await screen.findByRole('region', { name: 'Where the applications are' });
+    expect(within(where).getByText('With IPP Auditor')).toBeInTheDocument();
+  });
+
+  function setupCoep() {
+    return mockApi({ role: ['officer.view', 'officer.coep'], summary: summary({ stages: ['COEP'], districts: null, counts: EVERYWHERE, chain: ON }) });
+  }
 });
 
 describe('An officer whose level is switched off', () => {

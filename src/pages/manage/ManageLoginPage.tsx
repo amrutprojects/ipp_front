@@ -4,6 +4,7 @@ import { api } from '../../api';
 import { AuthLayout } from '../../components/AuthLayout';
 import { Field, Notice, PasswordInput } from '../../components/ui';
 import { serverMessage, toFailure, useLang, type Failure } from '../../i18n';
+import { usePageTitle } from '../../pageTitles';
 import { useManage } from '../../session';
 import type { Admin } from '../../types';
 
@@ -15,6 +16,7 @@ interface ManageSession {
 
 export default function ManageLoginPage() {
   const { user, signIn } = useManage();
+  usePageTitle();
   const { T } = useLang();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
