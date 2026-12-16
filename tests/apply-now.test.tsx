@@ -186,17 +186,16 @@ const page = new DOMParser().parseFromString(landingHtml, 'text/html');
 const pageScript = [...page.querySelectorAll('script')].map((s) => s.textContent ?? '').find((t) => t.includes("'use strict'")) ?? '';
 
 /* The website as a browser opens it, its GET /landing answering `answer`; resolves once it has drawn the answer. */
-async function openWebsite(answer: Record<string, unknown>, { laptop = false } = {}) {
+async function openWebsite(answer: Record<string, unknown>) {
   document.head.innerHTML = page.head.innerHTML;
   document.body.innerHTML = page.body.innerHTML;
-  window.matchMedia = vi.fn().mockReturnValue({ matches: laptop, addEventListener: vi.fn() }) as unknown as typeof window.matchMedia;
+  window.matchMedia = vi.fn().mockReturnValue({ matches: false, addEventListener: vi.fn() }) as unknown as typeof window.matchMedia;
   const fetched = vi.spyOn(globalThis, 'fetch').mockResolvedValue(json(200, { data: { content: {}, courses: [], faqs: [], ...answer } }));
   new Function(pageScript)();
   await waitFor(() => expect(document.getElementById('site-footer')).not.toHaveAttribute('hidden'));
   await waitFor(() => expect(localStorage.getItem('ipp-landing-cms-v1')).not.toBeNull());
   expect(String(fetched.mock.calls[0]?.[0])).toMatch(/\/api\/v1\/ipp\/landing$/);
-  const buttons = (id: string) => [...document.querySelectorAll<HTMLAnchorElement>(`#${id} a[data-apply-now]`)];
-  return { header: buttons('header-cta'), menu: buttons('mobile-menu-cta') };
+  return [...document.querySelectorAll<HTMLAnchorElement>('#header-cta a[data-apply-now]')];
 }
 
 describe('the website’s Apply Now button', () => {
@@ -205,29 +204,25 @@ describe('the website’s Apply Now button', () => {
     document.body.innerHTML = '';
   });
 
-  it('is in the header and the mobile menu while it is on, opening the form in a new tab', async () => {
-    const { header, menu } = await openWebsite({ apply_now: { enabled: true, url: FORM } });
+  it('is in the header while it is on, opening the form in a new tab', async () => {
+    const header = await openWebsite({ apply_now: { enabled: true, url: FORM } });
     expect(header).toHaveLength(1);
-    expect(menu).toHaveLength(1);
-    for (const a of [...header, ...menu]) {
-      expect(a.textContent?.trim()).toBe('Apply Now');
-      expect(a.getAttribute('href')).toBe(FORM);
-      expect(a.getAttribute('target')).toBe('_blank');
-      expect(a.getAttribute('rel')).toBe('noopener noreferrer');
-      expect(a.getAttribute('aria-label')).toBe('Apply Now (opens in a new tab)');
-    }
-    expect(header[0]).toHaveClass('btn', 'btn-primary', 'btn-sm');
-    /* Not in the hero or the mobile bar. */
-    expect(document.querySelectorAll('a[data-apply-now]')).toHaveLength(2);
+    const a = header[0]!;
+    expect(a.textContent?.trim()).toBe('Apply Now');
+    expect(a.getAttribute('href')).toBe(FORM);
+    expect(a.getAttribute('target')).toBe('_blank');
+    expect(a.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(a.getAttribute('aria-label')).toBe('Apply Now (opens in a new tab)');
+    expect(a).toHaveClass('btn', 'btn-primary', 'btn-sm');
+    /* Only there: not in the hero or the mobile bar, and there is no menu to hold another. */
+    expect(document.querySelectorAll('a[data-apply-now]')).toHaveLength(1);
     expect(document.querySelector('#mobile-bar a[data-apply-now], .hero a[data-apply-now]')).toBeNull();
   });
 
   it('is the only button of the header: no Register or Login, and no bar on phones, whatever the CMS stored', async () => {
-    const { header, menu } = await openWebsite({ content: LANDING, apply_now: { enabled: true, url: FORM } });
+    const header = await openWebsite({ content: LANDING, apply_now: { enabled: true, url: FORM } });
     expect(header).toHaveLength(1);
-    expect(menu).toHaveLength(1);
     expect([...document.querySelectorAll('#header-cta a')]).toEqual(header);
-    expect([...document.querySelectorAll('#mobile-menu-cta a')]).toEqual(menu);
     expect(document.getElementById('mobile-bar')?.innerHTML).toBe('');
     expect(document.getElementById('mobile-bar')).not.toHaveClass('on');
     expect(document.body).not.toHaveClass('has-bar');
@@ -245,25 +240,30 @@ describe('the website’s Apply Now button', () => {
     ]) {
       localStorage.clear();
       vi.restoreAllMocks();
-      const { header, menu } = await openWebsite(apply_now === undefined ? { content: LANDING } : { content: LANDING, apply_now });
-      expect([header.length, menu.length]).toEqual([0, 0]);
+      const header = await openWebsite(apply_now === undefined ? { content: LANDING } : { content: LANDING, apply_now });
+      expect(header).toHaveLength(0);
       /* Nor any other button in its place. */
-      expect(document.querySelectorAll('#header-cta a, #mobile-menu-cta a, #mobile-bar a')).toHaveLength(0);
+      expect(document.querySelectorAll('#header-cta a, #mobile-bar a')).toHaveLength(0);
     }
   });
 });
 
-describe('the website’s header with a logo on each side and Apply Now', () => {
+describe('the website’s header: every link shows, at every screen size', () => {
   afterEach(() => {
     document.head.innerHTML = '';
     document.body.innerHTML = '';
-    document.documentElement.classList.remove('nav-folded');
+    document.documentElement.classList.remove('nav-below');
   });
-  const LOGOS = {
+  const css = [...page.querySelectorAll('style')].map((st) => st.textContent ?? '').join('\n');
+  const LINKS = ['Home', 'About Programme', 'Courses', 'Eligibility', 'Documents Required', 'Programme Benefits', 'FAQs'];
+  const SITE = {
     logo: { path: '/cms/logos/logo', version: '1' },
     logo_right: { path: '/cms/logos/logo_right', version: '1' },
     apply_now: { enabled: true, url: FORM },
+    courses: [{ id: 'c1', title: 'Full Stack Java', is_active: true }],
+    faqs: [{ id: 'f1', question: 'Who can apply?', answer: 'Eligible youth.', is_active: true }],
   };
+  const headerLinks = () => [...document.querySelectorAll('.site-header .nav a')].map((a) => a.textContent);
   /* Two logos of 200 × 50 shown 46 high, so 184 wide at full size; `width` is how wide the page lays them out now. */
   function logosLaidOut() {
     const laid = { width: 184 };
@@ -279,33 +279,35 @@ describe('the website’s header with a logo on each side and Apply Now', () => 
   }
   const relayout = () => window.dispatchEvent(new Event('resize'));
 
-  it('on a laptop, puts the links into the menu while the logos would be squeezed, and shows them again once they fit', async () => {
+  it('shows every link in the header, with no menu button to hide them behind', async () => {
+    await openWebsite(SITE);
+    expect(headerLinks()).toEqual(LINKS);
+    expect(document.querySelector('.nav-toggle, #mobile-menu, .menu-backdrop')).toBeNull();
+    expect(css).not.toMatch(/\.nav\{display:none\}/);
+  });
+
+  it('puts the links in a row of their own under the logos while they would squeeze the logos, and beside them again once they fit', async () => {
     const laid = logosLaidOut();
-    await openWebsite(LOGOS, { laptop: true });
+    await openWebsite(SITE);
     expect(document.querySelectorAll('#brand img')).toHaveLength(2);
-    expect(document.documentElement).not.toHaveClass('nav-folded');
+    expect(document.documentElement).not.toHaveClass('nav-below');
     laid.width = 142;
     relayout();
-    expect(document.documentElement).toHaveClass('nav-folded');
-    /* The links and Apply Now are all in the menu. */
-    expect([...document.querySelectorAll('#mobile-nav a')].length).toBeGreaterThan(0);
-    expect(document.querySelectorAll('#mobile-menu-cta a[data-apply-now]')).toHaveLength(1);
+    expect(document.documentElement).toHaveClass('nav-below');
+    /* Still every link, and Apply Now, in the header. */
+    expect(headerLinks()).toEqual(LINKS);
+    expect(document.querySelectorAll('#header-cta a[data-apply-now]')).toHaveLength(1);
     laid.width = 184;
     relayout();
-    expect(document.documentElement).not.toHaveClass('nav-folded');
+    expect(document.documentElement).not.toHaveClass('nav-below');
   });
 
-  it('below laptop width leaves the links to the menu button as before (nothing to fold)', async () => {
-    const laid = logosLaidOut();
-    laid.width = 90;
-    await openWebsite(LOGOS);
-    relayout();
-    expect(document.documentElement).not.toHaveClass('nav-folded');
-  });
-
-  it('never lets the title shrink below its text: the logos give way instead', () => {
-    const css = [...page.querySelectorAll('style')].map((st) => st.textContent ?? '').join('\n');
+  it('keeps the title whole and Apply Now beside the logos; the links row wraps, so none is hidden', () => {
+    /* The title never shrinks below its text: the logos give way instead. */
     expect(css).toContain('.site-header .brand-text{min-width:min-content}');
     expect(css).toContain('.site-header .brand-logo,.site-header .brand-logo-r{flex:0 1 auto;min-width:40px}');
+    /* With the links under them, Apply Now stays in the row of the logos. */
+    expect(css).toContain('.nav-below .site-header .brand{flex:1 1 0}');
+    expect(css).toContain('.nav-below .site-header .nav ul{flex-wrap:wrap;justify-content:center}');
   });
 });
