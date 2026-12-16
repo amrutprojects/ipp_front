@@ -2750,6 +2750,13 @@ a.dash-row:focus-visible {
   }
 }
 
+/* Beside a student's name in the Applicants list (StudentBatchBadge): forwarded for a batch, or the batch's status. */
+.badge.name-badge {
+  margin-left: 6px;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
 /* A batch's flag (Batches, a batch's page, its history): its execution status. */
 .badge.run-NOT_STARTED {
   background: #f2ede7;

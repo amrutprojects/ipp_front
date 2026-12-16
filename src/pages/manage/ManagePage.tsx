@@ -5,6 +5,7 @@ import { Notice } from '../../components/ui';
 import { type Applicant, type FollowUpStatus, type ListFilterOptions, type Summary } from '../../types';
 import { useCan, useIsSuper } from '../../session';
 import ApprovalStageCell from './ApprovalStageCell';
+import StudentBatchBadge from './StudentBatchBadge';
 import ApproveDialog, { type ApproveTarget } from './ApproveDialog';
 import { addPicks, isBatch, pickBlocked, pickedCentre, pickedDistrict, sizeFor, toPick, type BatchPick } from './batchPicks';
 import CreateBatchDialog, { useBatchSize } from './CreateBatchDialog';
@@ -496,6 +497,7 @@ export default function ManagePage() {
                     <td>{(page - 1) * LIMIT + i + 1}</td>
                     <td>
                       <b>{r.name}</b>
+                      <StudentBatchBadge approval={r.approval} />
                       <div className="hint">{r.email}</div>
                     </td>
                     <td className="nowrap">{r.mobile_number}</td>
