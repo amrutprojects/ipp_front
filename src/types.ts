@@ -555,7 +555,7 @@ export interface Batch {
   stages: Record<BatchPlace, number>;
   /* Students whose latest move was a rejection, not approved again yet. */
   rejected: number;
-  /* Students COEP has approved (not rejected since): "Approved by COEP". Absent from an older API. */
+  /* Students COEP has approved (not rejected since), as the API sends it; not shown. Absent from an older API. */
   coep_approved?: number;
   created_at: string;
   created_by: string | null;

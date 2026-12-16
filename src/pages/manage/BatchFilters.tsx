@@ -54,7 +54,10 @@ const CAPACITIES: { value: BatchCapacityFilter; label: string }[] = [
   { value: 'COMPLETE', label: 'Complete' },
   { value: 'NOT_FULL', label: 'Incomplete' },
 ];
-/* In the order the Where it is now column tells them. */
+/*
+ * In the order the Where it is now column tells them. Super Admin is not offered (no student reaches that old stage now,
+ * the last officer level that is on gives the final approval); it stays listed only when a link has chosen it.
+ */
 const PLACES: { value: BatchPlace; label: string }[] = [
   { value: 'DIVISION', label: 'Divisional Officer' },
   { value: 'COEP', label: 'COEP' },
@@ -180,7 +183,7 @@ export default function BatchFiltersBar({
           label="Where the students are"
           all="Anywhere"
           value={value.place}
-          options={PLACES.filter((p) => canSeeFinal || p.value !== 'APPROVED')}
+          options={PLACES.filter((p) => (canSeeFinal || p.value !== 'APPROVED') && (p.value !== 'ADMIN' || value.place === 'ADMIN'))}
           onChange={(v) => onChange({ place: v as BatchFilters['place'] })}
         />
         <Choice

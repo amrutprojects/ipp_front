@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Navigate, NavLink, useLocation } from 'react-router-dom';
 import { Footer, Header } from '../../components/ui';
+import { usePageTitle } from '../../pageTitles';
 import { useCan, useIsSuper, useManage } from '../../session';
 import type { Admin, Permission } from '../../types';
 import NotificationBell from './NotificationBell';
@@ -217,6 +218,7 @@ const COLLAPSED_KEY = 'edp.manage.sidebar.collapsed';
  */
 export function ManageShell({ children, wide }: { children: ReactNode; wide?: boolean }) {
   const { pathname } = useLocation();
+  usePageTitle();
   const [open, setOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(() => {
     try {

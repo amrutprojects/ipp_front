@@ -7,7 +7,6 @@ import type { ApplicantDetail, ApprovalEvent, BatchDetail } from '../../types';
 import ApprovalHistory from './ApprovalHistory';
 import ApprovalStageCell from './ApprovalStageCell';
 import { batchPlaces } from './BatchesPage';
-import { coepApprovedLabel } from './officer/labels';
 import { deliveryLabel, NO_PLAN, otherCentreText, planChanges, planOf, technologyLabel } from './batchPlan';
 import BatchPlanFields, { checkPlan, useTechnologies } from './BatchPlanFields';
 import { CapacityBlock } from './BatchCapacity';
@@ -179,7 +178,6 @@ export default function BatchDetailPage() {
   const pickedMembers = batch.members.filter((m) => picked.has(m.id));
   const columns = removable ? 8 : 7;
   const otherCentre = otherCentreText(batch.other_centre, batch.students);
-  const coep = coepApprovedLabel(batch.coep_approved, batch.students);
   /* The centre may be inactive now: it still shows, so the current value stays selectable. */
   const centreOptions = [
     ...(centres ?? []),
@@ -196,11 +194,6 @@ export default function BatchDetailPage() {
       <div className="row" style={{ marginBottom: 6 }}>
         <h2 style={{ margin: 0 }}>Batch Details - {batch.name}</h2>
         {batch.rejected ? <span className="badge do-REJECTED">{batch.rejected} rejected</span> : null}
-        {coep ? (
-          <span className={`badge ${coep.all ? 'do-APPROVED' : 'do-PENDING'}`} title="COEP has approved these students of the batch">
-            {coep.text}
-          </span>
-        ) : null}
         <span className="spacer" />
         <span className="muted">
           {batch.students} student{batch.students === 1 ? '' : 's'}

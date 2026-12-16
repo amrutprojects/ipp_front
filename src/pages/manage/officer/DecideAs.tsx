@@ -1,23 +1,7 @@
 import { useCan } from '../../../session';
 import { Callout } from './common';
-import { chainOf, DECIDER, plural } from './labels';
+import { chainOf } from './labels';
 import type { ApprovalSummary } from './types';
-
-/* "You decide as Divisional Officer for: Pune, Satara" and how much waits. */
-export function DecideAs({ summary }: { summary: ApprovalSummary }) {
-  if (!summary.stages.length) return <>You see these applications; you do not decide on them.</>;
-  const parts = summary.stages.map((stage) => {
-    const who = DECIDER[stage] ?? stage;
-    if (stage !== 'DIVISION' || !summary.districts) return `${who} for all districts`;
-    return summary.districts.length ? `${who} for: ${summary.districts.map((d) => d.name).join(', ')}` : who;
-  });
-  return (
-    <>
-      You decide as {parts.join(' and as ')}. {plural(summary.toDecide, 'application')} to decide
-      {summary.sentBack ? `, ${summary.sentBack.toLocaleString('en-IN')} of them sent back to you after a rejection` : ''}.
-    </>
-  );
-}
 
 /*
  * Why the user only reads, or has nothing to decide yet. The Head Officer decides only while Head Office approval is on;
