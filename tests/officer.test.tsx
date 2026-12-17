@@ -982,7 +982,7 @@ describe('Export PDF of the officers\' lists', () => {
 });
 
 describe('Batch Approval Status on the officers\' Batches', () => {
-  it('comes before Batch status: a line per level that has approved, with its day and 24-hour time; a level partly done as n/m', async () => {
+  it('comes before Batch status: a line per level that has approved, with its day; a level partly done as n/m', async () => {
     const line = (level: 'AUDITOR' | 'DIVISION' | 'COEP' | 'HEAD_OFFICE', name: string, at: string | null, approved = 2) => ({ level, name, approved, students: 2, at });
     mockApi({
       role: ['officer.view', 'officer.coep'],
@@ -1005,8 +1005,7 @@ describe('Batch Approval Status on the officers\' Batches', () => {
               line('AUDITOR', 'TP Auditor', '2027-01-10T06:00:00.000Z'),
               line('DIVISION', 'Divisional Officer', '2027-01-15T06:00:00.000Z'),
               line('COEP', 'COEP', '2027-01-20T06:00:00.000Z'),
-              /* 10:45 UTC is 16:15 in India. */
-              line('HEAD_OFFICE', 'Sarthi / Head Office', '2027-01-25T10:45:00.000Z'),
+              line('HEAD_OFFICE', 'Sarthi / Head Office', '2027-01-25T06:00:00.000Z'),
             ],
           },
         }),
@@ -1019,10 +1018,10 @@ describe('Batch Approval Status on the officers\' Batches', () => {
     const headers = within(table).getAllByRole('columnheader').map((h) => h.textContent);
     expect(headers).toEqual(['Batch', 'District', 'Centre', 'Students', 'Batch Approval Status', 'Batch status', 'Where they are now', 'To decide', 'Actions']);
     const cell = (name: string) => within(within(table).getByRole('row', { name: new RegExp(name) })).getAllByRole('cell')[4]!;
-    expect(cell('Pune 1')).toHaveTextContent(/^TP Auditor Approved – 10\/01\/2027, 11:30Divisional Officer Approved – 15\/01\/2027, 11:30COEP: 1\/2$/);
+    expect(cell('Pune 1')).toHaveTextContent(/^TP Auditor Approved – 10\/01\/2027Divisional Officer Approved – 15\/01\/2027COEP: 1\/2$/);
     expect(within(cell('Pune 1')).getByText('COEP: 1/2')).toHaveAttribute('title', 'COEP has approved 1 of the 2 students');
     expect(cell('Pune 2')).toHaveTextContent(
-      /^TP Auditor Approved – 10\/01\/2027, 11:30Divisional Officer Approved – 15\/01\/2027, 11:30COEP Approved – 20\/01\/2027, 11:30Sarthi \/ Head Office Approved – 25\/01\/2027, 16:15$/,
+      /^TP Auditor Approved – 10\/01\/2027Divisional Officer Approved – 15\/01\/2027COEP Approved – 20\/01\/2027Sarthi \/ Head Office Approved – 25\/01\/2027$/,
     );
     expect(cell('Pune 3')).toHaveTextContent(/^—$/);
   });

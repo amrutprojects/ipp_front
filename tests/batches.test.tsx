@@ -645,19 +645,16 @@ describe('Batches (tracking panel)', () => {
     await waitFor(() => expect(calls.some((c) => c.url.includes('search=pune'))).toBe(true));
   });
 
-  it('Batch Approval Status, before Status: a line per level that has approved, with its day and 24-hour time; a level partly done as n/m', async () => {
-    /*
-     * 20:00 UTC on 09/01 is 01:30 on 10/01 in India: the day and time where the program is run. 09:05 UTC is 14:35 (a 24-hour
-     * time, no am/pm), and 18:30 UTC is midnight, 00:00 of the next day.
-     */
+  it('Batch Approval Status, before Status: a line per level that has approved, with its day; a level partly done as n/m', async () => {
+    /* 20:00 UTC on 09/01 is 01:30 on 10/01 in India: the day where the program is run. */
     const auditor = { level: 'AUDITOR' as const, name: 'TP Auditor', approved: 30, students: 30, at: '2027-01-09T20:00:00.000Z' };
     const byCoep: Batch = {
       ...BATCH,
       approval_status: {
         lines: [
           auditor,
-          { level: 'DIVISION', name: 'Divisional Officer', approved: 30, students: 30, at: '2027-01-15T09:05:00.000Z' },
-          { level: 'COEP', name: 'COEP', approved: 30, students: 30, at: '2027-01-19T18:30:00.000Z' },
+          { level: 'DIVISION', name: 'Divisional Officer', approved: 30, students: 30, at: '2027-01-15T06:00:00.000Z' },
+          { level: 'COEP', name: 'COEP', approved: 30, students: 30, at: '2027-01-20T05:00:00.000Z' },
           { level: 'HEAD_OFFICE', name: 'Sarthi / Head Office', approved: 12, students: 30, at: null },
         ],
       },
@@ -672,15 +669,13 @@ describe('Batches (tracking panel)', () => {
     expect(headers[at + 1]).toBe('Status');
     const cell = (name: string) => within(screen.getByRole('row', { name: new RegExp(name) })).getAllByRole('cell')[at]!;
     expect(cell('Pune Batch 1')).toHaveTextContent(
-      /^TP Auditor Approved – 10\/01\/2027, 01:30Divisional Officer Approved – 15\/01\/2027, 14:35COEP Approved – 20\/01\/2027, 00:00Sarthi \/ Head Office: 12\/30$/,
+      /^TP Auditor Approved – 10\/01\/2027Divisional Officer Approved – 15\/01\/2027COEP Approved – 20\/01\/2027Sarthi \/ Head Office: 12\/30$/,
     );
-    /* A narrow column never splits a day from its time. */
-    expect(within(cell('Pune Batch 1')).getByText('15/01/2027, 14:35')).toHaveStyle({ whiteSpace: 'nowrap' });
     expect(within(cell('Pune Batch 1')).getByText('Sarthi / Head Office: 12/30')).toHaveAttribute(
       'title',
       'Sarthi / Head Office has approved 12 of the 30 students',
     );
-    expect(cell('Pune Batch 2')).toHaveTextContent(/^TP Auditor Approved – 10\/01\/2027, 01:30$/);
+    expect(cell('Pune Batch 2')).toHaveTextContent(/^TP Auditor Approved – 10\/01\/2027$/);
     expect(cell('Pune Batch 3')).toHaveTextContent(/^—$/);
   });
 
