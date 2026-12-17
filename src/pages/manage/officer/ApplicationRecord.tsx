@@ -25,7 +25,7 @@ export function SummaryCard({ application: a }: { application: ApplicationDetail
           { label: 'Technology', value: a.technology ?? '—' },
           { label: 'Batch', value: <Link to={batchPath(a.batch.id)}>{`${a.batch.code} · ${a.batch.name}`}</Link> },
           /* No dates or times on a student's page: who, not when. */
-          { label: 'Approved by the IPP Auditor', value: a.auditor.approvedAt ? auditorLabel(a.auditor.by, names) : '—' },
+          { label: 'Approved by the TP Auditor', value: a.auditor.approvedAt ? auditorLabel(a.auditor.by, names) : '—' },
           { label: "Auditor's approval reason", value: a.auditor.reason ?? '—' },
         ]}
       />

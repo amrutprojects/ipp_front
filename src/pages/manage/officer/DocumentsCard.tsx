@@ -207,7 +207,7 @@ function DocumentPreview({
   );
 }
 
-/* The documents of the form: the IPP Auditor has checked them; each file is fetched when it is opened. */
+/* The documents of the form: the TP Auditor has checked them; each file is fetched when it is opened. */
 export default function DocumentsCard({ applicationId, documents }: { applicationId: string; documents: ApplicationDocument[] }) {
   const [open, setOpen] = useState<number | null>(null);
   const [downloading, setDownloading] = useState<string | null>(null);

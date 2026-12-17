@@ -108,7 +108,7 @@ export default function OfficerBatchesPage() {
 
   return (
     <OfficerShell crumbs={[{ l: 'Batches' }]} tab="batches" docTitle="IPP batches">
-      <PageHead title="IPP Batches" sub="Batches of student forms sent by the IPP Auditor. Counts cover the applications you may see." />
+      <PageHead title="IPP Batches" sub="Batches of student forms sent by the TP Auditor. Counts cover the applications you may see." />
 
       <div className="filters" role="search" aria-label="Filter batches">
         <div className="filters-grid">

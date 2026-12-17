@@ -45,7 +45,7 @@ function Figure({ to, label, value, hint, note, tone }: { to: string; label: str
 
 /*
  * The Super Admin's figures of where the applications are: a level that is off has none, unless forms still wait there.
- * An officer's are those of their dashboard's level (labels.ts officerStages: never With IPP Auditor).
+ * An officer's are those of their dashboard's level (labels.ts officerStages: never With TP Auditor).
  */
 function shownStage(s: Stage, chain: Chain, counts: Record<Stage, number>): boolean {
   const waiting = (counts[s] ?? 0) > 0;

@@ -587,11 +587,17 @@ export interface Batch {
  * approved some of them, not all yet. A level's approval stays after a later rejection.
  */
 export type BatchApprovalLevel = 'AUDITOR' | 'DIVISION' | 'COEP' | 'HEAD_OFFICE' | 'ADMIN';
-export interface BatchApprovalStatus {
+/* A level that has approved students of the batch: all of them (at = its latest approval of them) or some (at null). */
+export interface BatchApprovalLine {
   level: BatchApprovalLevel;
-  label: string;
-  at: string;
-  next: { level: BatchApprovalLevel; name: string; approved: number; students: number } | null;
+  name: string;
+  approved: number;
+  students: number;
+  at: string | null;
+}
+/* The TP Auditor's line first, then each officer level that has approved, in order. */
+export interface BatchApprovalStatus {
+  lines: BatchApprovalLine[];
 }
 export interface BatchCapacity {
   size: number;
