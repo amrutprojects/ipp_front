@@ -564,6 +564,8 @@ export interface Batch {
   rejected: number;
   /* Students COEP has approved (not rejected since), as the API sends it; not shown. Absent from an older API. */
   coep_approved?: number;
+  /* Batch Approval Status: the latest level that approved all its students, and when; null = no students. Absent from an older API. */
+  approval_status?: BatchApprovalStatus | null;
   created_at: string;
   created_by: string | null;
   updated_at: string;
@@ -578,6 +580,24 @@ export interface Batch {
    * Absent from an older API.
    */
   capacity?: BatchCapacity;
+}
+/*
+ * Batch Approval Status (the API works it out, the same in every login): the latest level that has approved every student
+ * now in the batch (AUDITOR = no officer level has yet), its label ("COEP Approved") and when; next = a level after it that has
+ * approved some of them, not all yet. A level's approval stays after a later rejection.
+ */
+export type BatchApprovalLevel = 'AUDITOR' | 'DIVISION' | 'COEP' | 'HEAD_OFFICE' | 'ADMIN';
+/* A level that has approved students of the batch: all of them (at = its latest approval of them) or some (at null). */
+export interface BatchApprovalLine {
+  level: BatchApprovalLevel;
+  name: string;
+  approved: number;
+  students: number;
+  at: string | null;
+}
+/* The TP Auditor's line first, then each officer level that has approved, in order. */
+export interface BatchApprovalStatus {
+  lines: BatchApprovalLine[];
 }
 export interface BatchCapacity {
   size: number;

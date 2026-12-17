@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { officerApi } from './api';
 import CentreFilter from './CentreFilter';
+import { BatchApprovalCell } from '../BatchApprovalStatus';
 import { useExports } from '../ExportButtons';
 import { Badge, ForWhom, LoadProblem, Loading, OfficerShell, PageHead, StageCounts, Wrap } from './common';
 import { useApprovalSummary, useBatches, useDebouncedSearch, useExistingPage, useListParams, useOfficerDistricts } from './hooks';
@@ -46,6 +47,7 @@ const COLUMNS: ServerColumn<BatchRow>[] = [
     ),
   },
   { key: 'students', label: 'Students', render: (b) => fmt(b.students) },
+  { key: 'approvalStatus', label: 'Batch Approval Status', render: (b) => <BatchApprovalCell status={b.approvalStatus} /> },
   { key: 'status', label: 'Batch status', render: (b) => <BatchStatusCell batch={b} /> },
   {
     key: 'stages',
@@ -106,7 +108,7 @@ export default function OfficerBatchesPage() {
 
   return (
     <OfficerShell crumbs={[{ l: 'Batches' }]} tab="batches" docTitle="IPP batches">
-      <PageHead title="IPP Batches" sub="Batches of student forms sent by the IPP Auditor. Counts cover the applications you may see." />
+      <PageHead title="IPP Batches" sub="Batches of student forms sent by the TP Auditor. Counts cover the applications you may see." />
 
       <div className="filters" role="search" aria-label="Filter batches">
         <div className="filters-grid">

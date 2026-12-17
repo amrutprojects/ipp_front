@@ -2,6 +2,8 @@
  * Types of the officers' approvals (GET … /manage/officer, ipp_api docs/OFFICER_APPROVALS.md): the same shapes as Sarthi's
  * /api/v1/ipp-approvals (sarthi_admin src/modules/ipp-approvals/types), whose screens these are.
  */
+import type { BatchApprovalStatus } from '../../../types';
+
 export const STAGES = ['AUDITOR', 'DIVISION', 'COEP', 'HEAD_OFFICE', 'SUPER_ADMIN', 'APPROVED'] as const;
 export type Stage = (typeof STAGES)[number];
 
@@ -9,7 +11,7 @@ export type Stage = (typeof STAGES)[number];
 export const PAST_LEVELS = ['AUDITOR', 'DIVISION', 'COEP'] as const satisfies readonly Stage[];
 export type PastLevel = (typeof PAST_LEVELS)[number];
 
-/* A batch as IPP sends it: the Auditor of IPP starts it (every student final approved) and ends it. */
+/* A batch as IPP sends it: the TP Auditor starts it (every student final approved) and ends it. */
 export const BATCH_STATUSES = ['NOT_STARTED', 'ONGOING', 'ENDED'] as const;
 export type BatchStatus = (typeof BATCH_STATUSES)[number];
 
@@ -162,7 +164,7 @@ export interface ApplicationDetail extends ApplicationRow {
   aadhaar: string | null;
   formDistrict: string | null;
   submittedAt: string;
-  /* The IPP Auditor's approval, with its reason (null when approved before reasons were asked). */
+  /* The TP Auditor's approval, with its reason (null when approved before reasons were asked). */
   auditor: { approvedAt: string | null; by: string | null; reason: string | null };
   fields: ApplicationField[];
   documentList: ApplicationDocument[];
@@ -226,6 +228,8 @@ export interface BatchRow {
   toDecide: number;
   /* Of those, approved by COEP (not rejected since): "Approved by COEP". Absent from an older API. */
   coepApproved?: number;
+  /* Batch Approval Status, over every student of the batch (not only those I see). Absent from an older API. */
+  approvalStatus?: BatchApprovalStatus | null;
 }
 
 export type BatchSort = 'receivedAt' | 'name';

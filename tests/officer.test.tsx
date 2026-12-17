@@ -112,7 +112,7 @@ const detail = (over: Partial<ApplicationDetail> = {}): ApplicationDetail => ({
   edits: [],
   history: [event()],
   approveTo: { stage: 'COEP', label: 'With COEP' },
-  rejectTo: { stage: 'AUDITOR', label: 'With IPP Auditor' },
+  rejectTo: { stage: 'AUDITOR', label: 'With TP Auditor' },
   ...over,
 });
 const batch = (over: Partial<BatchRow> = {}): BatchRow => ({
@@ -153,6 +153,8 @@ interface Opts {
   detail?: ApplicationDetail;
   /* GET /batches/:id. */
   batchRow?: BatchRow;
+  /* GET /batches. */
+  batches?: BatchRow[];
   /* GET …/export.xlsx: this answer instead of the workbook (an error, or one still on its way). */
   exportAnswer?: () => Response | Promise<Response>;
   /* The answer of a write: the detail after it, or an error. */
@@ -202,9 +204,9 @@ function mockApi(opts: Opts = {}) {
     if (path.startsWith(`${O}/applications/app-1/documents/`)) return new Response(new Blob(['file'], { type: 'application/octet-stream' }), { status: 200 });
     if (path === `${O}/applications/app-1/approve` || path === `${O}/applications/app-2/approve`)
       return opts.approve?.() ?? json(200, { data: detail({ stage: 'COEP', stageLabel: 'With COEP', canDecide: false }) });
-    if (path === `${O}/applications/app-1/reject`) return opts.reject?.() ?? json(200, { data: detail({ stage: 'AUDITOR', stageLabel: 'With IPP Auditor', canDecide: false }) });
+    if (path === `${O}/applications/app-1/reject`) return opts.reject?.() ?? json(200, { data: detail({ stage: 'AUDITOR', stageLabel: 'With TP Auditor', canDecide: false }) });
     if (path === `${O}/approve`) return json(200, { data: { approved: 1, skipped: 0, applications: [] } });
-    if (path === `${O}/batches` && method === 'GET') return json(200, page([batch()]));
+    if (path === `${O}/batches` && method === 'GET') return json(200, page(opts.batches ?? [batch()]));
     if (path === `${O}/batches/${BATCH_ID}`) return json(200, { data: opts.batchRow ?? batch() });
     if (path === `${O}/officers`) return json(200, { data: { officers: [{ id: 'u-do', name: 'Divya Officer', email: 'do@example.invalid', isActive: true, districts: [PUNE] }], withoutOfficer: [] } });
     if (path === `${O}/chain` && method === 'PUT') {
@@ -480,7 +482,7 @@ describe('Approve and reject', () => {
     renderAt('/manage/officer/applications');
     await userEvent.click(await screen.findByRole('button', { name: /^Reject Asha Patil/ }));
     const dialog = screen.getByRole('dialog', { name: 'Reject — Asha Patil' });
-    expect(dialog).toHaveTextContent('Application IPP-000001. After the rejection: With IPP Auditor. The other students of the batch go on.');
+    expect(dialog).toHaveTextContent('Application IPP-000001. After the rejection: With TP Auditor. The other students of the batch go on.');
     const box = within(dialog).getByLabelText(/^Reason/);
     const reject = within(dialog).getByRole('button', { name: 'Reject application' });
     expect(reject).toBeDisabled();
@@ -498,7 +500,7 @@ describe('Approve and reject', () => {
     expect(reject).toBeEnabled();
     await userEvent.click(reject);
     await waitFor(() => expect(writes(calls)).toEqual([['POST', '/manage/officer/applications/app-1/reject', { reason: 'Caste certificate unreadable' }]]));
-    expect(await screen.findByText('Asha Patil (IPP-000001) rejected. Now: With IPP Auditor.')).toBeInTheDocument();
+    expect(await screen.findByText('Asha Patil (IPP-000001) rejected. Now: With TP Auditor.')).toBeInTheDocument();
   });
 
   it('approves the chosen applications together', async () => {
@@ -542,7 +544,7 @@ describe('Read only: officer.view alone', () => {
     const page = document.querySelector('main')!;
     expect(page).not.toHaveTextContent(/\d{1,2}\/\d{1,2}\/\d{4}|\d{1,2} (Nov|Dec)[a-z]* 2026/);
     expect(page).not.toHaveTextContent(/\d{1,2}:\d{2}/);
-    expect(screen.getByRole('region', { name: 'Application' })).toHaveTextContent('Approved by the IPP AuditorIPP Auditor');
+    expect(screen.getByRole('region', { name: 'Application' })).toHaveTextContent('Approved by the TP AuditorTP Auditor');
     expect(screen.getByRole('region', { name: 'Application' })).not.toHaveTextContent(/^Submitted/m);
     /* The mobile number, the e-mail and the Aadhaar number in full, as on every login's screens. */
     const summary = screen.getByRole('region', { name: 'Application' });
@@ -560,12 +562,12 @@ describe('Read only: officer.view alone', () => {
     expect(screen.getByRole('region', { name: 'Application' })).not.toHaveTextContent('Auditor One');
   });
 
-  it('lists no corrections by the IPP Auditor; the form shows the corrected values', async () => {
+  it('lists no corrections by the TP Auditor; the form shows the corrected values', async () => {
     const edits = [{ at: '2026-11-19T06:00:00.000Z', by: 'Auditor One', changes: [{ key: 'taluka', label: 'Taluka', from: 'Nashik', to: 'Nashikk' }] }];
     mockApi({ detail: detail({ edits }) });
     renderAt('/manage/officer/applications/app-1');
     expect(await screen.findByRole('heading', { name: /Asha Patil/ })).toBeInTheDocument();
-    expect(screen.queryByText('Corrections by the IPP Auditor')).not.toBeInTheDocument();
+    expect(screen.queryByText('Corrections by the TP Auditor')).not.toBeInTheDocument();
     expect(screen.queryByRole('columnheader', { name: 'Corrected by' })).not.toBeInTheDocument();
     expect(screen.queryByText('The Auditor has corrected nothing in this form.')).not.toBeInTheDocument();
   });
@@ -750,7 +752,7 @@ describe('The Stage filter of Applications', () => {
     renderAt('/manage/officer/applications');
     expect(await choices()).toEqual([
       'All stages',
-      'With IPP Auditor',
+      'With TP Auditor',
       'With Divisional Officer',
       'With COEP',
       'With Head Office',
@@ -764,7 +766,7 @@ describe('The Stage filter of Applications', () => {
   it('leaves out a level switched off in the approval chain: its "With …" and its "… approved"', async () => {
     mockApi({ summary: summary({ stages: ['COEP'], districts: null, chain: { division: false, coep: true, headOffice: false } }) });
     renderAt('/manage/officer/applications');
-    expect(await choices()).toEqual(['All stages', 'With IPP Auditor', 'With COEP', 'Final approved', 'Auditor approved', 'COEP approved']);
+    expect(await choices()).toEqual(['All stages', 'With TP Auditor', 'With COEP', 'Final approved', 'Auditor approved', 'COEP approved']);
   });
 
   it('COEP switched off: no With COEP, no COEP approved', async () => {
@@ -979,6 +981,52 @@ describe('Export PDF of the officers\' lists', () => {
   });
 });
 
+describe('Batch Approval Status on the officers\' Batches', () => {
+  it('comes before Batch status: a line per level that has approved, with its day; a level partly done as n/m', async () => {
+    const line = (level: 'AUDITOR' | 'DIVISION' | 'COEP' | 'HEAD_OFFICE', name: string, at: string | null, approved = 2) => ({ level, name, approved, students: 2, at });
+    mockApi({
+      role: ['officer.view', 'officer.coep'],
+      batches: [
+        batch({
+          approvalStatus: {
+            lines: [
+              line('AUDITOR', 'TP Auditor', '2027-01-10T06:00:00.000Z'),
+              line('DIVISION', 'Divisional Officer', '2027-01-15T06:00:00.000Z'),
+              line('COEP', 'COEP', null, 1),
+            ],
+          },
+        }),
+        batch({
+          id: 'b-2',
+          code: 'IPP-B-0002',
+          name: 'Pune 2',
+          approvalStatus: {
+            lines: [
+              line('AUDITOR', 'TP Auditor', '2027-01-10T06:00:00.000Z'),
+              line('DIVISION', 'Divisional Officer', '2027-01-15T06:00:00.000Z'),
+              line('COEP', 'COEP', '2027-01-20T06:00:00.000Z'),
+              line('HEAD_OFFICE', 'Sarthi / Head Office', '2027-01-25T06:00:00.000Z'),
+            ],
+          },
+        }),
+        /* An older API. */
+        batch({ id: 'b-3', code: 'IPP-B-0003', name: 'Pune 3' }),
+      ],
+    });
+    renderAt('/manage/officer/batches');
+    const table = await screen.findByRole('table', { name: 'Batches' });
+    const headers = within(table).getAllByRole('columnheader').map((h) => h.textContent);
+    expect(headers).toEqual(['Batch', 'District', 'Centre', 'Students', 'Batch Approval Status', 'Batch status', 'Where they are now', 'To decide', 'Actions']);
+    const cell = (name: string) => within(within(table).getByRole('row', { name: new RegExp(name) })).getAllByRole('cell')[4]!;
+    expect(cell('Pune 1')).toHaveTextContent(/^TP Auditor Approved – 10\/01\/2027Divisional Officer Approved – 15\/01\/2027COEP: 1\/2$/);
+    expect(within(cell('Pune 1')).getByText('COEP: 1/2')).toHaveAttribute('title', 'COEP has approved 1 of the 2 students');
+    expect(cell('Pune 2')).toHaveTextContent(
+      /^TP Auditor Approved – 10\/01\/2027Divisional Officer Approved – 15\/01\/2027COEP Approved – 20\/01\/2027Sarthi \/ Head Office Approved – 25\/01\/2027$/,
+    );
+    expect(cell('Pune 3')).toHaveTextContent(/^—$/);
+  });
+});
+
 describe('No "Approved by COEP" on a batch', () => {
   it('shows none, even when COEP has approved every student of the batch', async () => {
     mockApi({ role: ['officer.view', 'officer.head_office'], batchRow: batch({ students: 30, stages: counts({ HEAD_OFFICE: 30 }), toDecide: 30, coepApproved: 30 }) });
@@ -1039,12 +1087,12 @@ describe('The batch status on a batch', () => {
   });
 });
 
-describe('The officer dashboard has no IPP Auditor figure', () => {
-  it('leaves out With IPP Auditor, even when forms are there', async () => {
+describe('The officer dashboard has no TP Auditor figure', () => {
+  it('leaves out With TP Auditor, even when forms are there', async () => {
     mockApi({ role: ['officer.view', 'officer.division'], summary: summary({ counts: counts({ AUDITOR: 5, DIVISION: 12, APPROVED: 3 }) }) });
     renderAt('/manage/officer');
     const where = await screen.findByRole('region', { name: 'Where the applications are' });
-    expect(within(where).queryByText('With IPP Auditor')).not.toBeInTheDocument();
+    expect(within(where).queryByText('With TP Auditor')).not.toBeInTheDocument();
     expect(within(where).getByText('With Divisional Officer')).toBeInTheDocument();
   });
 });
@@ -1098,7 +1146,7 @@ describe('Where the applications are and the Stage filter, by login and Division
     expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual(['All stages', 'With Divisional Officer', 'With COEP', 'Auditor approved']);
   });
 
-  it('a Divisional Officer has no With IPP Auditor either', async () => {
+  it('a Divisional Officer has no With TP Auditor either', async () => {
     mockApi({ role: ['officer.view', 'officer.division'], summary: summary({ counts: EVERYWHERE }) });
     renderAt('/manage/officer/applications?view=ALL');
     const select = await screen.findByRole('combobox', { name: 'Stage' });
@@ -1111,11 +1159,11 @@ describe('Where the applications are and the Stage filter, by login and Division
     ]);
   });
 
-  it('the Super Admin still sees every stage, With IPP Auditor included', async () => {
+  it('the Super Admin still sees every stage, With TP Auditor included', async () => {
     mockApi({ summary: summary({ stages: ['SUPER_ADMIN'], districts: null, counts: EVERYWHERE }) });
     renderAt('/manage/officer');
     const where = await screen.findByRole('region', { name: 'Where the applications are' });
-    expect(within(where).getByText('With IPP Auditor')).toBeInTheDocument();
+    expect(within(where).getByText('With TP Auditor')).toBeInTheDocument();
   });
 
   function setupCoep() {

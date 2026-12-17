@@ -483,13 +483,14 @@ describe('Batches: code, dates, delivery mode and technology', () => {
     mockApi({ batches: [BATCH, online, { ...OLD, id: 'b3', name: 'Old Batch' }] });
     renderAt('/manage/batches');
     const cells = (r: HTMLElement) => within(r).getAllByRole('cell').map((c) => c.textContent);
-    expect(cells(await screen.findByRole('row', { name: /Pune Batch 1/ })).slice(1, 12)).toEqual([
+    expect(cells(await screen.findByRole('row', { name: /Pune Batch 1/ })).slice(1, 13)).toEqual([
       'Pune Batch 1IPP-B-0007',
       'Pune',
       'Pune CentrePUN',
-      /* Capacity (an older answer: the size it was made with), students; remaining and status: absent. */
+      /* Capacity (an older answer: the size it was made with), students; remaining, approval status and status: absent. */
       '30',
       '30',
+      '—',
       '—',
       '—',
       'Divisional Officer 30',
@@ -498,11 +499,11 @@ describe('Batches: code, dates, delivery mode and technology', () => {
       '—',
       'Blended',
     ]);
-    expect(cells(row(/Pune Batch 2/)).slice(11, 12)).toEqual(['Online']);
+    expect(cells(row(/Pune Batch 2/)).slice(12, 13)).toEqual(['Online']);
     /* An older API leaves them out. */
     const old = cells(row(/Old Batch/));
     expect(old[1]).toBe('Old Batch');
-    expect(old.slice(11, 12)).toEqual(['—']);
+    expect(old.slice(12, 13)).toEqual(['—']);
   });
 
   it('shows them on the batch page, with the technology each student chose', async () => {

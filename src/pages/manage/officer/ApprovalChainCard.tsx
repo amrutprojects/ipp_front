@@ -25,7 +25,7 @@ const LEVELS: { level: Level; name: string; on: string; off: string }[] = [
   {
     level: 'division',
     name: 'Divisional Officer approves',
-    on: 'On: the Divisional Officer of the batch’s district decides first, after the IPP Auditor.',
+    on: 'On: the Divisional Officer of the batch’s district decides first, after the TP Auditor.',
     off: 'Off: the Divisional Officer is skipped; the forms the Auditor approves go straight to the next level.',
   },
   {

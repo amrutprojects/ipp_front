@@ -725,10 +725,11 @@ describe('Batches list: capacity', () => {
     renderAt('/manage/batches');
     const first = await screen.findByRole('row', { name: /Pune Batch 1/ });
     const heads = screen.getAllByRole('columnheader').map((h) => h.textContent);
-    expect(heads.slice(4, 8)).toEqual(['Capacity', 'Students', 'Remaining', 'Status']);
-    const cells = (r: HTMLElement) => within(r).getAllByRole('cell').map((c) => c.textContent).slice(4, 8);
-    expect(cells(first)).toEqual(['30', '29', '1', 'Incomplete']);
-    expect(cells(screen.getByRole('row', { name: /Pune Batch 2/ }))).toEqual(['25', '25', '0', 'Complete']);
+    /* Batch Approval Status comes before Status (absent from this answer). */
+    expect(heads.slice(4, 9)).toEqual(['Capacity', 'Students', 'Remaining', 'Batch Approval Status', 'Status']);
+    const cells = (r: HTMLElement) => within(r).getAllByRole('cell').map((c) => c.textContent).slice(4, 9);
+    expect(cells(first)).toEqual(['30', '29', '1', '—', 'Incomplete']);
+    expect(cells(screen.getByRole('row', { name: /Pune Batch 2/ }))).toEqual(['25', '25', '0', '—', 'Complete']);
     /* Not ready: Start is there, disabled, with why. */
     const start = within(first).getByRole('button', { name: 'Start batch' });
     expect(start).toBeDisabled();

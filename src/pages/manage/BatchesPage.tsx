@@ -11,6 +11,7 @@ import BatchFiltersBar, {
   batchRangeIssue,
   type BatchFilters,
 } from './BatchFilters';
+import { BatchApprovalCell } from './BatchApprovalStatus';
 import { CapacityBadge } from './BatchCapacity';
 import { deliveryLabel } from './batchPlan';
 import { BatchRunCell, useCanRun } from './BatchRun';
@@ -201,6 +202,7 @@ export default function BatchesPage() {
               <th>Capacity</th>
               <th>Students</th>
               <th>Remaining</th>
+              <th>Batch Approval Status</th>
               <th>Status</th>
               <th>Where it is now</th>
               <th>Batch Execution Status</th>
@@ -212,7 +214,7 @@ export default function BatchesPage() {
           <tbody>
             {rows.length === 0 ? (
               <tr>
-                <td colSpan={13} className="center muted" style={{ padding: 28 }}>
+                <td colSpan={14} className="center muted" style={{ padding: 28 }}>
                   {loading ? 'Loading…' : anyBatchFilter(filters) ? 'No batches match.' : 'No batches yet.'}
                 </td>
               </tr>
@@ -233,6 +235,9 @@ export default function BatchesPage() {
                   <td>{b.capacity?.size ?? b.size}</td>
                   <td>{b.capacity?.students ?? b.students}</td>
                   <td>{b.capacity ? b.capacity.remaining : '—'}</td>
+                  <td>
+                    <BatchApprovalCell status={b.approval_status} />
+                  </td>
                   <td>{b.capacity ? <CapacityBadge capacity={b.capacity} /> : '—'}</td>
                   <td>
                     {batchPlaces(b)}

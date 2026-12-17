@@ -12,7 +12,7 @@ export const titleCase = (s: string): string => (s ? s.charAt(0).toUpperCase() +
 
 /* Where an application is (the API's stageLabel), for the places that name a stage without an application: filters, counts. */
 export const STAGE_LABEL: Record<Stage, string> = {
-  AUDITOR: 'With IPP Auditor',
+  AUDITOR: 'With TP Auditor',
   DIVISION: 'With Divisional Officer',
   COEP: 'With COEP',
   HEAD_OFFICE: 'With Head Office',
@@ -33,12 +33,12 @@ export const PAST_LABEL: Record<PastLevel, string> = {
   DIVISION: 'Division approved',
   COEP: 'COEP approved',
 };
-/* A batch as IPP sends it: the Auditor of IPP starts it and ends it. */
+/* A batch as IPP sends it: the TP Auditor starts it and ends it. */
 export const BATCH_STATUS_LABEL: Record<BatchStatus, string> = { NOT_STARTED: 'Not started', ONGOING: 'Ongoing', ENDED: 'Ended' };
 export const BATCH_STATUS_TONE: Record<BatchStatus, Tone> = { NOT_STARTED: 'grey', ONGOING: 'green', ENDED: 'blue' };
 /* Short names for the history ("Divisional Officer → COEP"). */
 export const STAGE_NAME: Record<Stage, string> = {
-  AUDITOR: 'IPP Auditor',
+  AUDITOR: 'TP Auditor',
   DIVISION: 'Divisional Officer',
   COEP: 'COEP',
   HEAD_OFFICE: 'Head Office',
@@ -67,7 +67,7 @@ export const stageOn = (stage: Stage, chain: Chain): boolean =>
 export type OfficerLevel = 'DO' | 'COEP' | 'HO';
 /*
  * The "With …" stages that an officer's counts (dashboard: Where the applications are) and Stage filter show, by the
- * levels they hold and the approval chain. Never With IPP Auditor (the centre's work) nor the old Super Admin stage; a
+ * levels they hold and the approval chain. Never With TP Auditor (the centre's work) nor the old Super Admin stage; a
  * level the Super Admin switched off is left out, except the officer's own:
  *   COEP: With DO (while DO is on), With COEP.
  *   HO:   With DO (while DO is on), With COEP (while it is on), With Head Office, Final approved.
@@ -188,7 +188,7 @@ export const chainText = (chain: Chain): string =>
 const EVENT_LABEL: Record<string, string> = {
   RECEIVED: 'Received from IPP',
   RESUBMITTED: 'Received again after the correction',
-  CORRECTED: 'Corrected by the IPP Auditor',
+  CORRECTED: 'Corrected by the TP Auditor',
   APPROVED: 'Approved',
   REJECTED: 'Rejected',
   MOVED: 'Moved: an approval level was switched off',
@@ -213,7 +213,7 @@ export function stageMove(e: ApprovalEvent): string {
  */
 export const whoLabel = (e: { by: string; role: string | null }, names = true): string =>
   !names ? (e.role ?? 'an officer') : e.role && e.role !== e.by ? `${e.by} (${e.role})` : e.by;
-/* The IPP Auditor, by name for a user who sees names. */
-export const auditorLabel = (name: string | null, names: boolean): string => (names && name ? name : 'IPP Auditor');
+/* The TP Auditor, by name for a user who sees names. */
+export const auditorLabel = (name: string | null, names: boolean): string => (names && name ? name : 'TP Auditor');
 
 export const plural = (n: number, one: string, many = one + 's'): string => `${n.toLocaleString('en-IN')} ${n === 1 ? one : many}`;
