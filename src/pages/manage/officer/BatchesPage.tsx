@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { officerApi } from './api';
 import CentreFilter from './CentreFilter';
+import { BatchApprovalCell } from '../BatchApprovalStatus';
 import { useExports } from '../ExportButtons';
 import { Badge, ForWhom, LoadProblem, Loading, OfficerShell, PageHead, StageCounts, Wrap } from './common';
 import { useApprovalSummary, useBatches, useDebouncedSearch, useExistingPage, useListParams, useOfficerDistricts } from './hooks';
@@ -46,6 +47,7 @@ const COLUMNS: ServerColumn<BatchRow>[] = [
     ),
   },
   { key: 'students', label: 'Students', render: (b) => fmt(b.students) },
+  { key: 'approvalStatus', label: 'Batch Approval Status', render: (b) => <BatchApprovalCell status={b.approvalStatus} /> },
   { key: 'status', label: 'Batch status', render: (b) => <BatchStatusCell batch={b} /> },
   {
     key: 'stages',

@@ -153,6 +153,8 @@ interface Opts {
   detail?: ApplicationDetail;
   /* GET /batches/:id. */
   batchRow?: BatchRow;
+  /* GET /batches. */
+  batches?: BatchRow[];
   /* GET …/export.xlsx: this answer instead of the workbook (an error, or one still on its way). */
   exportAnswer?: () => Response | Promise<Response>;
   /* The answer of a write: the detail after it, or an error. */
@@ -204,7 +206,7 @@ function mockApi(opts: Opts = {}) {
       return opts.approve?.() ?? json(200, { data: detail({ stage: 'COEP', stageLabel: 'With COEP', canDecide: false }) });
     if (path === `${O}/applications/app-1/reject`) return opts.reject?.() ?? json(200, { data: detail({ stage: 'AUDITOR', stageLabel: 'With IPP Auditor', canDecide: false }) });
     if (path === `${O}/approve`) return json(200, { data: { approved: 1, skipped: 0, applications: [] } });
-    if (path === `${O}/batches` && method === 'GET') return json(200, page([batch()]));
+    if (path === `${O}/batches` && method === 'GET') return json(200, page(opts.batches ?? [batch()]));
     if (path === `${O}/batches/${BATCH_ID}`) return json(200, { data: opts.batchRow ?? batch() });
     if (path === `${O}/officers`) return json(200, { data: { officers: [{ id: 'u-do', name: 'Divya Officer', email: 'do@example.invalid', isActive: true, districts: [PUNE] }], withoutOfficer: [] } });
     if (path === `${O}/chain` && method === 'PUT') {
@@ -976,6 +978,40 @@ describe('Export PDF of the officers\' lists', () => {
       unmount();
       vi.restoreAllMocks();
     }
+  });
+});
+
+describe('Batch Approval Status on the officers\' Batches', () => {
+  it('comes before Batch status: the latest level that approved every student, the day, and a level partly done', async () => {
+    mockApi({
+      role: ['officer.view', 'officer.coep'],
+      batches: [
+        batch({
+          approvalStatus: {
+            level: 'DIVISION',
+            label: 'Divisional Officer Approved',
+            at: '2027-01-15T06:00:00.000Z',
+            next: { level: 'COEP', name: 'COEP', approved: 1, students: 2 },
+          },
+        }),
+        batch({
+          id: 'b-2',
+          code: 'IPP-B-0002',
+          name: 'Pune 2',
+          approvalStatus: { level: 'HEAD_OFFICE', label: 'Sarthi / Head Office Approved', at: '2027-01-25T06:00:00.000Z', next: null },
+        }),
+        /* An older API. */
+        batch({ id: 'b-3', code: 'IPP-B-0003', name: 'Pune 3' }),
+      ],
+    });
+    renderAt('/manage/officer/batches');
+    const table = await screen.findByRole('table', { name: 'Batches' });
+    const headers = within(table).getAllByRole('columnheader').map((h) => h.textContent);
+    expect(headers).toEqual(['Batch', 'District', 'Centre', 'Students', 'Batch Approval Status', 'Batch status', 'Where they are now', 'To decide', 'Actions']);
+    const cell = (name: string) => within(within(table).getByRole('row', { name: new RegExp(name) })).getAllByRole('cell')[4]!;
+    expect(cell('Pune 1')).toHaveTextContent(/^Divisional Officer Approved – 15\/01\/2027COEP: 1\/2$/);
+    expect(cell('Pune 2')).toHaveTextContent(/^Sarthi \/ Head Office Approved – 25\/01\/2027$/);
+    expect(cell('Pune 3')).toHaveTextContent(/^—$/);
   });
 });
 

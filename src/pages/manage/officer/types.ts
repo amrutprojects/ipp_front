@@ -2,6 +2,8 @@
  * Types of the officers' approvals (GET … /manage/officer, ipp_api docs/OFFICER_APPROVALS.md): the same shapes as Sarthi's
  * /api/v1/ipp-approvals (sarthi_admin src/modules/ipp-approvals/types), whose screens these are.
  */
+import type { BatchApprovalStatus } from '../../../types';
+
 export const STAGES = ['AUDITOR', 'DIVISION', 'COEP', 'HEAD_OFFICE', 'SUPER_ADMIN', 'APPROVED'] as const;
 export type Stage = (typeof STAGES)[number];
 
@@ -226,6 +228,8 @@ export interface BatchRow {
   toDecide: number;
   /* Of those, approved by COEP (not rejected since): "Approved by COEP". Absent from an older API. */
   coepApproved?: number;
+  /* Batch Approval Status, over every student of the batch (not only those I see). Absent from an older API. */
+  approvalStatus?: BatchApprovalStatus | null;
 }
 
 export type BatchSort = 'receivedAt' | 'name';

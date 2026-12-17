@@ -610,6 +610,7 @@ describe('Batches (tracking panel)', () => {
       'Capacity',
       'Students',
       'Remaining',
+      'Batch Approval Status',
       'Status',
       'Where it is now',
       'Batch Execution Status',
@@ -617,13 +618,14 @@ describe('Batches (tracking panel)', () => {
       'Delivery',
       'Actions',
     ]);
-    expect(within(pune).getAllByRole('cell').slice(1, 11).map((c) => c.textContent)).toEqual([
+    expect(within(pune).getAllByRole('cell').slice(1, 12).map((c) => c.textContent)).toEqual([
       'Pune Batch 1',
       'Pune',
       'Pune CentrePUN',
-      /* Capacity and students; remaining and complete: absent from this (older) answer. */
+      /* Capacity and students; remaining, the approval status and complete: absent from this (older) answer. */
       '30',
       '30',
+      '—',
       '—',
       '—',
       'Divisional Officer 2 · COEP 27 · Sent back 1',
@@ -641,6 +643,40 @@ describe('Batches (tracking panel)', () => {
 
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search batches' }), 'pune');
     await waitFor(() => expect(calls.some((c) => c.url.includes('search=pune'))).toBe(true));
+  });
+
+  it('Batch Approval Status, before Status: the latest level that approved every student and the day; a level partly done under it', async () => {
+    const byCoep: Batch = {
+      ...BATCH,
+      approval_status: {
+        level: 'COEP',
+        label: 'COEP Approved',
+        at: '2027-01-20T05:00:00.000Z',
+        next: { level: 'HEAD_OFFICE', name: 'Sarthi / Head Office', approved: 12, students: 30 },
+      },
+    };
+    /* 20:00 UTC on 09/01 is 01:30 on 10/01 in India: the day where the program is run. */
+    const byAuditor: Batch = {
+      ...BATCH,
+      id: 'b2',
+      name: 'Pune Batch 2',
+      approval_status: { level: 'AUDITOR', label: 'Centre Auditor Approved', at: '2027-01-09T20:00:00.000Z', next: null },
+    };
+    const empty: Batch = { ...BATCH, id: 'b3', name: 'Pune Batch 3', students: 0, approval_status: null };
+    mockApi({ batches: [byCoep, byAuditor, empty] });
+    renderAt('/manage/batches');
+    await screen.findByRole('row', { name: /Pune Batch 1/ });
+    const headers = screen.getAllByRole('columnheader').map((h) => h.textContent);
+    const at = headers.indexOf('Batch Approval Status');
+    expect(headers[at + 1]).toBe('Status');
+    const cell = (name: string) => within(screen.getByRole('row', { name: new RegExp(name) })).getAllByRole('cell')[at]!;
+    expect(cell('Pune Batch 1')).toHaveTextContent(/^COEP Approved – 20\/01\/2027Sarthi \/ Head Office: 12\/30$/);
+    expect(within(cell('Pune Batch 1')).getByText('Sarthi / Head Office: 12/30')).toHaveAttribute(
+      'title',
+      'Sarthi / Head Office has approved 12 of the 30 students',
+    );
+    expect(cell('Pune Batch 2')).toHaveTextContent(/^Centre Auditor Approved – 10\/01\/2027$/);
+    expect(cell('Pune Batch 3')).toHaveTextContent(/^—$/);
   });
 
   it('opens the list on the students waiting for a batch', async () => {
