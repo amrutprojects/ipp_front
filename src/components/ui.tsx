@@ -408,26 +408,3 @@ export const fmtDate = (iso: string | null | undefined, withTime = true): string
 
 /* A date without its time: DD/MM/YYYY. */
 export const ddmmyyyy = (iso: string | null | undefined) => fmtDate(iso, false);
-
-/* The same clock with a 24-hour time (00:00 to 23:59). */
-const programClock24 = new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'Asia/Kolkata',
-  day: '2-digit',
-  month: '2-digit',
-  year: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-});
-
-/*
- * A moment with a 24-hour time, in Asia/Kolkata: "20/01/2027, 14:35" (the Batch Approval Status lines). Anything that is not a
- * moment (none, a day, other text) is shown as ddmmyyyy shows it.
- */
-export const fmtDateTime24 = (iso: string | null | undefined): string => {
-  const at = iso && /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(iso) ? new Date(iso) : null;
-  if (!at || Number.isNaN(at.getTime())) return ddmmyyyy(iso);
-  const p: Record<string, string> = {};
-  for (const { type, value } of programClock24.formatToParts(at)) p[type] = value;
-  return `${p.day}/${p.month}/${p.year}, ${p.hour}:${p.minute}`;
-};
