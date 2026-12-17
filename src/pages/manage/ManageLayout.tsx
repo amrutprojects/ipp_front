@@ -4,6 +4,7 @@ import { Footer, Header } from '../../components/ui';
 import { usePageTitle } from '../../pageTitles';
 import { useCan, useIsSuper, useManage } from '../../session';
 import type { Admin, Permission } from '../../types';
+import AppButtons from './AppButtons';
 import NotificationBell from './NotificationBell';
 
 /* The first page a panel user may open: the Super Admin's overview, else the first section their permissions give. */
@@ -51,6 +52,7 @@ const ICONS = {
   masters: ['M4 6h16', 'M4 12h16', 'M4 18h10'],
   users: ['M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2', 'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z'],
   roles: ['M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z', 'm9 12 2 2 4-4'],
+  link: ['M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71', 'M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71'],
   settings: [
     'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
     'M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z',
@@ -85,7 +87,7 @@ const initialsOf = (name: string) =>
     .map((w) => w[0]!.toUpperCase())
     .join('') || '?';
 
-/* The tracking panel's top bar: who is signed in, their role and centres, and Logout. */
+/* The tracking panel's top bar: the user's external applications, who is signed in, their role and centres, and Logout. */
 export function ManageHeader() {
   const { user, signOut } = useManage();
   const sidebar = useContext(SidebarCtx);
@@ -108,6 +110,7 @@ export function ManageHeader() {
       }
       right={
         <>
+          <AppButtons />
           {user ? (
             <span className="ps-avatar" aria-hidden="true">
               {initialsOf(user.name || user.username || user.email || '')}
@@ -137,7 +140,7 @@ export function ManageHeader() {
   );
 }
 
-/* The sections the user may open: by their permissions; Users, Roles and the overview are the Super Admin's. */
+/* The sections the user may open: by their permissions; Users, Roles, External Integration and the overview are the Super Admin's. */
 export function ManageNav() {
   const isSuper = useIsSuper();
   const dashboard = useCan('dashboard.view');
@@ -159,6 +162,7 @@ export function ManageNav() {
       {masters ? <Item to="/manage/masters" icon="masters" label="Masters" alsoActive={inCentres} /> : null}
       {isSuper ? <Item to="/manage/users" icon="users" label="Users" /> : null}
       {isSuper ? <Item to="/manage/roles" icon="roles" label="Roles" /> : null}
+      {isSuper ? <Item to="/manage/integrations" icon="link" label="External Integration" /> : null}
       {settings ? <Item to="/manage/settings" icon="settings" label="Settings" /> : null}
       {cms ? <Item to="/manage/cms" icon="cms" label="CMS" /> : null}
     </nav>

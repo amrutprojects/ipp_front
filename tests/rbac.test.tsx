@@ -237,12 +237,24 @@ describe('The first page of a user (/manage/home)', () => {
 describe('The sections a user sees', () => {
   beforeEach(() => localStorage.setItem('edp.manage.token', 'manage-token'));
 
-  it('the Super Admin: every one, with Overview, Users and Roles; no Activity', async () => {
+  it('the Super Admin: every one, with Overview, Users, Roles and External Integration; no Activity', async () => {
     mockApi();
     renderAt('/manage/overview');
     await screen.findByRole('heading', { name: 'Overview' });
     await waitFor(() =>
-      expect(navLinks()).toEqual(['Overview', 'Dashboard', 'Applicants', 'Batches', 'Approvals', 'Masters', 'Users', 'Roles', 'Settings', 'CMS']),
+      expect(navLinks()).toEqual([
+        'Overview',
+        'Dashboard',
+        'Applicants',
+        'Batches',
+        'Approvals',
+        'Masters',
+        'Users',
+        'Roles',
+        'External Integration',
+        'Settings',
+        'CMS',
+      ]),
     );
   });
 

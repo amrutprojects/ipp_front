@@ -28,6 +28,7 @@ describe('the browser tab title of a panel page', () => {
     expect(pageNameOf('/manage/users/new')).toBe('New user');
     expect(pageNameOf('/manage/users/u1/edit')).toBe('Edit user');
     expect(pageNameOf('/manage/roles')).toBe('Roles');
+    expect(pageNameOf('/manage/integrations')).toBe('External Integration');
     expect(pageNameOf('/manage/settings')).toBe('Settings');
     expect(pageNameOf('/manage/login')).toBe('Staff login');
   });

@@ -13,6 +13,7 @@ import CmsPage from './pages/manage/cms/CmsPage';
 import DashboardPage from './pages/manage/DashboardPage';
 import EditFormPage from './pages/manage/EditFormPage';
 import FillStudentFormPage from './pages/manage/FillStudentFormPage';
+import IntegrationsPage from './pages/manage/IntegrationsPage';
 import NewStudentPage from './pages/manage/NewStudentPage';
 import ManagePage from './pages/manage/ManagePage';
 import DistrictsPage from './pages/manage/masters/DistrictsPage';
@@ -287,6 +288,14 @@ export default function App() {
             element={
               <RequirePermission superOnly>
                 <RolesPage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/manage/integrations"
+            element={
+              <RequirePermission superOnly>
+                <IntegrationsPage />
               </RequirePermission>
             }
           />

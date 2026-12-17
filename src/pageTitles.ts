@@ -36,6 +36,7 @@ const PAGES: readonly (readonly [RegExp, string])[] = [
   [/^\/manage\/users\/new\/?$/, 'New user'],
   [/^\/manage\/users\/[^/]+\/edit\/?$/, 'Edit user'],
   [/^\/manage\/roles\/?$/, 'Roles'],
+  [/^\/manage\/integrations\/?$/, 'External Integration'],
   [/^\/manage\/settings\/?$/, 'Settings'],
   [/^\/manage\/login\/?$/, 'Staff login'],
 ];
