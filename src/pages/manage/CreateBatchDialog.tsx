@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { api, apiAll, ApiError } from '../../api';
+import { api, apiAll, ApiError, type RefusedStudent } from '../../api';
 import { Field, Modal, Notice } from '../../components/ui';
 import type { BatchDetail, BatchSizes, Centre } from '../../types';
 import { choseOther, pickedDistrict, sizeFor, type BatchPick, type BatchRules } from './batchPicks';
 import { NO_PLAN, otherCentreText, otherTechnologyText, planBody } from './batchPlan';
 import BatchPlanFields, { checkPlan, useTechnologies } from './BatchPlanFields';
 import { BatchProgress } from './BatchProgress';
+import RefusedNotice from './RefusedNotice';
 
 /* The boxes of a batch, which the API's errors are shown at (also on the batch page). */
 export const BATCH_FIELDS = ['name', 'centre_id', 'start_date', 'end_date', 'delivery_mode', 'technology'];
@@ -77,6 +78,8 @@ export default function CreateBatchDialog({
   const [plan, setPlan] = useState(NO_PLAN);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
+  /* Whom the error is about, when the API names them. */
+  const [about, setAbout] = useState<RefusedStudent[]>([]);
   const [refused, setRefused] = useState(false);
   const [busy, setBusy] = useState(false);
   const n = students.length;
@@ -101,6 +104,7 @@ export default function CreateBatchDialog({
     if (Object.keys(local).length) return;
     setBusy(true);
     setError('');
+    setAbout([]);
     try {
       const res = await api<BatchDetail>('/manage/batches', {
         method: 'POST',
@@ -114,6 +118,7 @@ export default function CreateBatchDialog({
         const fields = err.fields();
         setErrors(fields);
         setError(fields.ids ?? (err.status === 422 && BATCH_FIELDS.some((k) => fields[k]) ? 'Please correct the highlighted fields.' : err.message));
+        setAbout(err.students);
         setRefused(true);
       } else setError('Could not create the batch');
       setBusy(false);
@@ -122,7 +127,7 @@ export default function CreateBatchDialog({
 
   return (
     <Modal closeLabel="Close" title={`Create a batch of ${n} student${n === 1 ? '' : 's'}`} onClose={() => !busy && onClose(refused)}>
-      {error ? <Notice tone="error">{error}</Notice> : null}
+      {error ? <RefusedNotice message={error} students={about} /> : null}
       {centresError ? <Notice tone="error">{centresError}</Notice> : null}
       {centres && !centres.length ? <Notice tone="warn">No active centre yet: add one in Center Master first.</Notice> : null}
       <p>

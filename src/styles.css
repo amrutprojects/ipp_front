@@ -2840,6 +2840,28 @@ a.dash-row:focus-visible {
   overflow-y: auto;
   margin-bottom: 12px;
 }
+/* Why the API refused a batch's students (RefusedNotice): the one student, or a table of them scrolling inside the notice. */
+.refused {
+  /* Scrolled to with the dialog's title above it. */
+  scroll-margin-top: 90px;
+}
+.refused-one {
+  margin: 6px 0 0;
+  color: var(--text);
+}
+.refused-one span {
+  display: block;
+  margin-top: 2px;
+}
+.refused-students {
+  max-height: 240px;
+  margin-top: 10px;
+  color: var(--text);
+}
+.refused-students th {
+  position: sticky;
+  top: 0;
+}
 /* Clear history / Change batch: an action that is off shows why on hover (a disabled button takes no pointer events). */
 .act-wrap {
   display: inline-flex;
@@ -5918,6 +5940,20 @@ a.kpi.hero .kpi-t::after {
 @media (max-width: 340px) {
   .tbl.stack tbody tr {
     grid-template-columns: 1fr;
+  }
+}
+/* The refused students' cards still scroll inside the notice, in small cards. */
+@media (max-width: 760px) {
+  .tbl-wrap.refused-students:has(> .tbl.stack) {
+    overflow-y: auto;
+    max-height: 300px;
+  }
+  .refused-students .tbl.stack tbody tr {
+    margin-bottom: 8px;
+    padding: 10px 12px;
+  }
+  .refused-students .tbl.stack td[data-label="Validation"] {
+    grid-column: 1 / -1;
   }
 }
 

@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { apiAll, api, ApiError } from '../../api';
+import { apiAll, api, ApiError, type RefusedStudent } from '../../api';
 import { Modal, Notice } from '../../components/ui';
 import type { Applicant, BatchCapacity, BatchDetail } from '../../types';
 import { choseOther, toPick, type BatchPick } from './batchPicks';
 import { otherCentreText, otherTechnologyText } from './batchPlan';
+import RefusedNotice from './RefusedNotice';
 
 /*
  * A batch's capacity is the size saved on it when it was made (from Settings then), never the current setting: changing the
@@ -78,6 +79,8 @@ export function AddCandidatesDialog({
   const [loadError, setLoadError] = useState('');
   const [picked, setPicked] = useState<string[]>([]);
   const [error, setError] = useState('');
+  /* Whom the error is about, when the API names them. */
+  const [about, setAbout] = useState<RefusedStudent[]>([]);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -109,6 +112,7 @@ export function AddCandidatesDialog({
     if (!n || busy) return;
     setBusy(true);
     setError('');
+    setAbout([]);
     try {
       const res = await api<BatchDetail>(`/manage/batches/${encodeURIComponent(batch.id)}/members`, {
         method: 'POST',
@@ -121,6 +125,7 @@ export function AddCandidatesDialog({
       );
     } catch (e) {
       setError(e instanceof ApiError ? (e.fields().ids ?? e.message) : 'Could not add the candidates');
+      setAbout(e instanceof ApiError ? e.students : []);
       setBusy(false);
     }
   };
@@ -128,7 +133,7 @@ export function AddCandidatesDialog({
   const places = `${remaining} free place${remaining === 1 ? '' : 's'}`;
   return (
     <Modal closeLabel="Close" wide title={`Add candidates to ${batch.name}`} onClose={() => !busy && onClose()}>
-      {error ? <Notice tone="error">{error}</Notice> : null}
+      {error ? <RefusedNotice message={error} students={about} /> : null}
       <p>
         Students approved by the Auditor and waiting for a batch, of <b>{district?.name ?? 'its district'}</b>, with every document
         verified. The batch has {places}: tick up to {remaining}. They join this batch and go for officer approval.

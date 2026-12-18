@@ -710,6 +710,38 @@ describe("A batch's saved capacity", () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add 1 candidate' }));
     expect(await within(screen.getByRole('dialog')).findByRole('alert')).toHaveTextContent('The batch has only 1 free place.');
   });
+
+  it('names the students refused, by the message of a 409 or of a wrong field; the ticks stay', async () => {
+    const open: BatchDetail = { ...DETAIL, capacity: { size: 8, students: 6, remaining: 2, complete: false } };
+    const one = { registration_id: 'IPP-10001', name: 'New One', reason: 'Not verified: Photo' };
+    let answer = json(409, {
+      message: '2 students of the selected cannot be added: every document must be verified first.',
+      error: { code: 'CONFLICT', students: [one, { registration_id: 'IPP-10002', name: 'New Two', reason: 'Not verified: Signature' }] },
+    });
+    mockApi({ batch: () => open, waiting: [waiting('n1', 'New One'), waiting('n2', 'New Two')], add: () => answer });
+    renderAt('/manage/batches/b1');
+    await userEvent.click(await screen.findByRole('button', { name: 'Add candidates' }));
+    const dialog = screen.getByRole('dialog');
+    for (const name of ['Add New One', 'Add New Two']) await userEvent.click(await within(dialog).findByRole('checkbox', { name }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add 2 candidates' }));
+    let alert = await within(dialog).findByRole('alert');
+    expect(alert).toHaveTextContent('2 students of the selected cannot be added: every document must be verified first.');
+    expect(within(alert).getByRole('row', { name: 'IPP-10002 New Two Not verified: Signature' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('checkbox', { name: 'Add New One' })).toBeChecked();
+
+    answer = json(422, {
+      message: 'Validation failed',
+      error: {
+        code: 'VALIDATION_ERROR',
+        details: [{ field: 'body.ids', message: '1 student of the selected are not of Pune.' }],
+        students: [{ ...one, reason: 'District: Satara' }],
+      },
+    });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add 2 candidates' }));
+    await waitFor(() => expect(within(dialog).getByRole('alert')).toHaveTextContent('1 student of the selected are not of Pune.'));
+    alert = within(dialog).getByRole('alert');
+    expect(alert).toHaveTextContent('New One · Registration ID IPP-10001 District: Satara');
+  });
 });
 
 describe('Batches list: capacity', () => {

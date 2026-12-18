@@ -530,6 +530,65 @@ describe('Create batch (tracking panel)', () => {
     expect(createButton(3)).toBeEnabled();
   });
 
+  it('names the students the API refused: one in the message, several in a table; what was typed stays', async () => {
+    /* As in a current Chrome, where it returns a promise (an effect must not hand it to React). */
+    const scrolled = vi.fn(() => Promise.resolve());
+    Element.prototype.scrollIntoView = scrolled as unknown as typeof Element.prototype.scrollIntoView;
+    const message = (n: string) => `${n} of the selected cannot be added: every document must be verified first.`;
+    const refuse = (n: string, students: unknown) => json(409, { message: message(n), error: { code: 'CONFLICT', students } });
+    let answer = refuse('1 student', [{ registration_id: 'IPP-000002', name: 'Nikhil Deshpande', reason: 'Not verified: Photo, Signature' }]);
+    mockApi({
+      create: () => answer,
+      size: () => json(200, { data: { centres: [{ centre_id: 'c1', name: 'Pune Centre', size: 2 }] } }),
+    });
+    renderAt('/manage');
+    await screen.findByText('Asha Kulkarni');
+    await waitFor(() => expect(box('Asha Kulkarni')).toBeEnabled());
+    await userEvent.click(box('Asha Kulkarni'));
+    await userEvent.click(box('Nikhil Deshpande'));
+    await userEvent.click(createButton(2, 2));
+    const dialog = screen.getByRole('dialog', { name: 'Create a batch of 2 students' });
+    await userEvent.type(within(dialog).getByLabelText(/Batch name/), 'Pune Batch 1');
+    await waitFor(() => expect(within(dialog).getByRole('option', { name: 'Data Analytics (T01)' })).toBeInTheDocument());
+    await userEvent.selectOptions(within(dialog).getByLabelText(/^Technology/), 'tech1');
+    typeDates(dialog);
+    const submit = () => userEvent.click(within(dialog).getByRole('button', { name: 'Create batch' }));
+
+    await submit();
+    let alert = await within(dialog).findByRole('alert');
+    expect(alert).toHaveTextContent(message('1 student'));
+    expect(alert).toHaveTextContent('Nikhil Deshpande · Registration ID IPP-000002 Not verified: Photo, Signature');
+    expect(within(alert).queryByRole('table')).not.toBeInTheDocument();
+    /* Brought into view: the button pressed is at the bottom of the dialog. */
+    expect(scrolled).toHaveBeenCalledTimes(1);
+
+    /* Several; one without a registration ID. */
+    answer = refuse('2 students', [
+      { registration_id: null, name: 'Asha Kulkarni', reason: 'No document uploaded' },
+      { registration_id: 'IPP-000002', name: 'Nikhil Deshpande', reason: 'Not verified: Photo' },
+    ]);
+    await submit();
+    const table = await within(dialog).findByRole('table');
+    alert = within(dialog).getByRole('alert');
+    expect(alert).toContainElement(table);
+    expect(alert).toHaveTextContent(message('2 students'));
+    expect(within(table).getAllByRole('row').map((r) => [...r.children].map((c) => c.textContent))).toEqual([
+      ['Registration ID', 'Student name', 'Validation'],
+      ['—', 'Asha Kulkarni', 'No document uploaded'],
+      ['IPP-000002', 'Nikhil Deshpande', 'Not verified: Photo'],
+    ]);
+
+    /* An older API, or students the user may not see: the message alone, nothing left of the last answer. */
+    answer = json(409, { message: message('1 student'), error: { code: 'CONFLICT' } });
+    await submit();
+    await waitFor(() => expect(within(dialog).queryByRole('table')).not.toBeInTheDocument());
+    expect((await within(dialog).findByRole('alert')).textContent).toBe(message('1 student'));
+    expect(within(dialog).getByLabelText(/Batch name/)).toHaveValue('Pune Batch 1');
+    expect(within(dialog).getByLabelText(/^Start date/)).toHaveValue(DATES.start_date);
+    expect(within(dialog).getByLabelText(/^Technology/)).toHaveValue('tech1');
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+  });
+
   it('drops a selected student seen to be no longer waiting for a batch', async () => {
     const pages: Applicant[][] = [[student('s1', 'Asha Kulkarni'), student('s2', 'Nikhil Deshpande')]];
     mockApi({ pages });
