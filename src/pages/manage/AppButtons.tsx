@@ -6,7 +6,8 @@ import { useManage } from '../../session';
 import type { AppSignInLink, MyApp } from '../../types';
 
 /*
- * The signed-in user's external applications in the panel's top bar (Super Admin → External Integration): one button per
+ * The signed-in user's external applications (Super Admin → External Integration) in the top bar, both the panel's
+ * (ManageLayout) and the officers' own (officer/SarthiFrame): one button per
  * active application, named as the Super Admin named it (GET /manage/me/apps). A click opens the application in a new tab,
  * signed in: IPP's API asks it for a one-time sign-in link (POST /manage/me/apps/:id/open) and the tab goes there. The tab is
  * opened in the click itself, so no pop-up blocker stops it; if one does, the link is offered in a dialog. What went wrong is

@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { logoSrc, useAppHeader } from '../../../appHeader';
 import { useManage } from '../../../session';
 import type { Admin } from '../../../types';
+import AppButtons from '../AppButtons';
 import { useApprovalSummary } from './hooks';
 import { APPLICATIONS_PATH, DASHBOARD_PATH, fmt } from './utils';
 
@@ -10,7 +11,8 @@ import { APPLICATIONS_PATH, DASHBOARD_PATH, fmt } from './utils';
  * The frame of Sarthi's admin panel (sarthi_admin: layouts/AdminLayout, components/Sidebar, Topbar, SidebarBackdrop), as the
  * Divisional Officers, COEP and Head Office knew it in Sarthi: the brown sidebar with IPP Approvals, the orange top bar with
  * who is signed in and its menu, and the breadcrumbs. Used for a login whose only permissions are the officers' (styles.css:
- * the .sa-… rules, copied from Sarthi's computed styles).
+ * the .sa-… rules, copied from Sarthi's computed styles). Its top bar also has the user's external applications, as the
+ * panel's does (AppButtons).
  */
 
 /* True inside Sarthi's frame: parts shared with the panel (the tables' pager) then take Sarthi's look. */
@@ -269,6 +271,7 @@ export function SarthiFrame({
             <Icon name="menu" />
           </button>
           <div className="sa-tb-spacer" />
+          <AppButtons />
           <ToDecide />
           <button type="button" className="sa-tb-user" onClick={() => setMenu(!menu)} aria-expanded={menu} aria-haspopup="dialog">
             <Avatar name={user.name} />

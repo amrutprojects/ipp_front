@@ -351,6 +351,32 @@ describe('the user’s applications in the top bar', () => {
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
   });
 
+  /* The officers' screens have a top bar of their own (officer/SarthiFrame). */
+  it.each<[string, TestRole, string]>([
+    ['Head Office', ['officer.view', 'officer.head_office', 'final_approved.view'], '/manage/officer'],
+    ['COEP', ['officer.view', 'officer.coep'], '/manage/officer/batches'],
+    ['a Divisional Officer', ['officer.view', 'officer.division'], '/manage/officer/applications'],
+  ])('shows them to %s too, in the officers’ top bar, and opens them', async (_who, role, path) => {
+    const tab = fakeTab();
+    vi.spyOn(window, 'open').mockReturnValue(tab as unknown as Window);
+    const calls = mockApi({ role, apps: [{ id: 'a1', name: 'LMS' }] });
+    const { container } = renderAt(path);
+    const button = await screen.findByRole('button', { name: 'LMS' });
+    expect(container.querySelector('.sa-topbar')).toContainElement(button);
+    expect(container.querySelector('.topbar')).toBeNull();
+    await userEvent.click(button);
+    await waitFor(() => expect(tab.location.replace).toHaveBeenCalledWith(LINK));
+    expect(writes(calls)).toEqual([['POST', '/manage/me/apps/a1/open', undefined]]);
+  });
+
+  it('shows no applications in the officers’ top bar when the officer has none', async () => {
+    const calls = mockApi({ role: ['officer.view', 'officer.head_office'], apps: [] });
+    const { container } = renderAt('/manage/officer');
+    await waitFor(() => expect(calls.some((c) => c.path === '/manage/me/apps')).toBe(true));
+    expect(container.querySelector('.sa-topbar')).not.toBeNull();
+    expect(screen.queryByRole('group', { name: 'Applications' })).not.toBeInTheDocument();
+  });
+
   it('puts four or more applications in one Apps menu', async () => {
     const tab = fakeTab();
     vi.spyOn(window, 'open').mockReturnValue(tab as unknown as Window);

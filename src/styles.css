@@ -5539,12 +5539,14 @@ a.kpi.hero .kpi-t::after {
 .ps-shell .topbar-user .who small {
   color: var(--muted);
 }
-.topbar .btn.light {
+.topbar .btn.light,
+.sa-topbar .btn.light {
   background: #fff;
   color: var(--text);
   border-color: var(--border-strong);
 }
-.topbar .btn.light:hover {
+.topbar .btn.light:hover,
+.sa-topbar .btn.light:hover {
   background: #f1f2f8;
   border-color: #b6bccd;
 }
@@ -6259,7 +6261,7 @@ table.perm-cards,
   overflow-wrap: anywhere;
 }
 
-/* External Integration: the user's applications in the panel's top bar (AppButtons.tsx), each opened in a new tab, signed in. */
+/* External Integration: the user's applications in the top bar, the panel's and the officers' (AppButtons.tsx), each opened in a new tab, signed in. */
 .ps-apps {
   display: flex;
   align-items: center;
