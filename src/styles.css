@@ -5539,12 +5539,14 @@ a.kpi.hero .kpi-t::after {
 .ps-shell .topbar-user .who small {
   color: var(--muted);
 }
-.topbar .btn.light {
+.topbar .btn.light,
+.sa-topbar .btn.light {
   background: #fff;
   color: var(--text);
   border-color: var(--border-strong);
 }
-.topbar .btn.light:hover {
+.topbar .btn.light:hover,
+.sa-topbar .btn.light:hover {
   background: #f1f2f8;
   border-color: #b6bccd;
 }
@@ -6257,4 +6259,65 @@ table.perm-cards,
 .tech-row .check-row {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+/* External Integration: the user's applications in the top bar, the panel's and the officers' (AppButtons.tsx), each opened in a new tab, signed in. */
+.ps-apps {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+.ps-app {
+  gap: 6px;
+  max-width: 180px;
+  white-space: nowrap;
+}
+.ps-app-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ps-apps-menu {
+  position: relative;
+}
+.ps-apps-list {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 40;
+  min-width: 200px;
+  max-width: 280px;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 10px 30px rgba(20, 22, 50, 0.18);
+  text-align: left;
+}
+.ps-apps-list button {
+  display: block;
+  width: 100%;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.ps-apps-list button:hover,
+.ps-apps-list button:focus-visible {
+  background: #f1f2f8;
+  outline: none;
+}
+@media (max-width: 720px) {
+  .ps-app {
+    max-width: 110px;
+    padding: 7px 9px;
+  }
 }

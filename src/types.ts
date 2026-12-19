@@ -1047,6 +1047,38 @@ export interface ManageUser {
   updated_at?: string;
 }
 
+/*
+ * An external application a panel user opens signed in (Super Admin → External Integration, GET /manage/integrations): the
+ * button's name, the application's address, the user's e-mail there and whether it is on. The password is never sent:
+ * has_password says one is saved.
+ */
+export interface ExternalIntegration {
+  id: string;
+  user: { id: string; name: string; username: string; email: string; role: string; is_active: boolean; deleted: boolean };
+  application_name: string;
+  application_url: string;
+  external_username: string;
+  has_password: boolean;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+  created_by: string | null;
+  updated_by: string | null;
+}
+
+/* One of the signed-in user's own applications that is on: a button of the top bar (GET /manage/me/apps). */
+export interface MyApp {
+  id: string;
+  name: string;
+}
+
+/* The one-time sign-in link of an application (POST /manage/me/apps/:id/open), for the new tab to open at once. */
+export interface AppSignInLink {
+  url: string;
+  expires_at: string | null;
+  expires_in_seconds: number | null;
+}
+
 /* A role (GET /manage/roles). */
 export interface Role {
   id: string;
