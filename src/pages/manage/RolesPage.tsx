@@ -4,7 +4,7 @@ import { Field, Modal, Notice } from '../../components/ui';
 import type { Permission, PermissionModule, Role } from '../../types';
 import { ManageShell } from './ManageLayout';
 import { ConfirmDelete } from './masters/shared';
-import { PermissionMatrix, usePermissionCatalogue } from './PermissionMatrix';
+import { PermissionMatrix, shownModules, usePermissionCatalogue } from './PermissionMatrix';
 
 /*
  * The keys of the catalogue. A role saved before a permission was retired (approval.return, on live) still lists it: it is
@@ -112,8 +112,10 @@ export default function RolesPage() {
     void load();
   }, [load]);
 
-  const total = modules?.reduce((n, m) => n + m.actions.length, 0) ?? 0;
-  const known = modules ? catalogueKeys(modules) : null;
+  /* "5 of 30" counts what the matrix shows; the dialog gets the whole catalogue, so it sends back every permission it knows. */
+  const shown = modules ? shownModules(modules) : null;
+  const total = shown?.reduce((n, m) => n + m.actions.length, 0) ?? 0;
+  const counted = shown ? catalogueKeys(shown) : null;
   return (
     <ManageShell wide>
       <div className="row" style={{ marginBottom: 12 }}>
@@ -163,7 +165,7 @@ export default function RolesPage() {
                     {r.is_super ? <span className="hint"> · fixed</span> : null}
                   </td>
                   <td>{r.description ?? '—'}</td>
-                  <td>{r.is_super ? 'All' : known ? `${knownOf(r.permissions, known).length} of ${total}` : '…'}</td>
+                  <td>{r.is_super ? 'All' : counted ? `${knownOf(r.permissions, counted).length} of ${total}` : '…'}</td>
                   <td>
                     {r.users} <span className="hint">({r.active_users} active)</span>
                   </td>

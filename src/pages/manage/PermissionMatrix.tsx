@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../api';
+import { cmsEnabled } from '../../cmsEnabled';
 import type { Permission, PermissionModule } from '../../types';
 
 /* The permission catalogue (GET /manage/permissions, the Super Admin's), loaded once per page. */
@@ -17,6 +18,12 @@ export function usePermissionCatalogue() {
   }, []);
   return { modules, error };
 }
+
+/*
+ * The modules a person sees and counts: without the CMS while it is switched off. For display only: what is saved is checked
+ * against the whole catalogue, so a role or a user keeps the CMS permissions they have.
+ */
+export const shownModules = (modules: PermissionModule[]): PermissionModule[] => (cmsEnabled() ? modules : modules.filter((m) => m.key !== 'cms'));
 
 const ACTIONS = (modules: PermissionModule[]) => [...new Set(modules.flatMap((m) => m.actions.map((a) => a.action)))];
 
@@ -36,7 +43,8 @@ export function PermissionMatrix({
   onChange: (next: Set<Permission>) => void;
   disabled?: boolean;
 }) {
-  const actions = ACTIONS(modules);
+  const shown = shownModules(modules);
+  const actions = ACTIONS(shown);
   const toggle = (keys: Permission[], on: boolean) => {
     const next = new Set(value);
     for (const k of keys) if (on) next.add(k);
@@ -58,7 +66,7 @@ export function PermissionMatrix({
           </tr>
         </thead>
         <tbody>
-          {modules.map((m) => {
+          {shown.map((m) => {
             const keys = m.actions.map((a) => a.key);
             const all = keys.every((k) => value.has(k));
             return (
@@ -134,7 +142,7 @@ export function OverrideMatrix({
           </tr>
         </thead>
         <tbody>
-          {modules.flatMap((m) =>
+          {shownModules(modules).flatMap((m) =>
             m.actions.map((a, i) => {
               const own = value[a.key] ?? 'ROLE';
               const fromRole = rolePermissions.has(a.key);

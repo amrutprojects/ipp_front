@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Navigate, NavLink, useLocation } from 'react-router-dom';
+import { cmsEnabled } from '../../cmsEnabled';
 import { Footer, Header } from '../../components/ui';
 import { usePageTitle } from '../../pageTitles';
 import { useCan, useIsSuper, useManage } from '../../session';
@@ -21,7 +22,7 @@ export function homeOf(user: Admin | null): string {
   if (has('technologies.view', 'technologies.edit')) return '/manage/masters/technologies';
   if (has('centres.view', 'centres.edit')) return '/manage/centres';
   if (has('settings.view', 'settings.edit', 'batches.size')) return '/manage/settings';
-  if (has('cms.view', 'cms.edit')) return '/manage/cms';
+  if (cmsEnabled() && has('cms.view', 'cms.edit')) return '/manage/cms';
   return '/manage/no-access';
 }
 
@@ -148,7 +149,7 @@ export function ManageNav() {
   const batches = useCan('batches.view');
   const masters = useCan('masters.view', 'masters.edit', 'technologies.view', 'technologies.edit', 'centres.view', 'centres.edit');
   const settings = useCan('settings.view', 'settings.edit', 'batches.size');
-  const cms = useCan('cms.view', 'cms.edit');
+  const cms = useCan('cms.view', 'cms.edit') && cmsEnabled();
   const approvals = useCan('officer.view', 'officer.division', 'officer.coep', 'officer.head_office');
   /* Center Master keeps its own address, under Masters. */
   const inCentres = useLocation().pathname.startsWith('/manage/centres');
