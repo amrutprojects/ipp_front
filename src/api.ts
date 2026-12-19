@@ -28,12 +28,20 @@ export interface FieldError {
   message: string;
 }
 
+/* A student a refusal is about, and why (Create batch, Add candidates); an older API does not name them. */
+export interface RefusedStudent {
+  registration_id: string | null;
+  name: string;
+  reason: string;
+}
+
 export class ApiError extends Error {
   constructor(
     message: string,
     public readonly status: number,
     public readonly code?: string,
     public readonly details: FieldError[] = [],
+    public readonly students: RefusedStudent[] = [],
   ) {
     super(message);
   }
@@ -100,7 +108,7 @@ export async function api<T>(path: string, opts: Options = {}): Promise<{ data: 
     message?: string;
     data?: T;
     meta?: PageMeta;
-    error?: { code?: string; details?: FieldError[] };
+    error?: { code?: string; details?: FieldError[]; students?: RefusedStudent[] };
   } | null;
   if (!res.ok) {
     /* Also without a token: another tab may have signed out (e.g. after a password reset) while this one still shows a page. */
@@ -108,7 +116,8 @@ export async function api<T>(path: string, opts: Options = {}): Promise<{ data: 
       tokens.clear(opts.realm);
       unauthorizedHandlers[opts.realm]?.();
     }
-    throw new ApiError(json?.message ?? `Request failed (${res.status})`, res.status, json?.error?.code, json?.error?.details ?? []);
+    const { code, details, students } = json?.error ?? {};
+    throw new ApiError(json?.message ?? `Request failed (${res.status})`, res.status, code, details ?? [], students ?? []);
   }
   if (opts.realm === 'manage' && (opts.method ?? 'GET') !== 'GET') panelChanges++;
   return { data: json?.data as T, meta: json?.meta, message: json?.message ?? '' };
