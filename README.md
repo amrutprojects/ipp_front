@@ -39,7 +39,8 @@ API side (sarthi-api): `npm run migration:run`, then `npm run edp:admin` to crea
 ## Configuration
 
 Frontend (`.env`, see `.env.example`): `VITE_API_BASE_URL` (default `/api/v1`), `VITE_SITE_URL` (the website's own
-address, e.g. https://ipp.sumago.ai: the picture of a shared link, see below), `VITE_API_PROXY_TARGET` (dev server only).
+address, e.g. https://ipp.sumago.ai: the picture of a shared link, see below), `VITE_CMS_ENABLED` (the CMS and the public
+website, see "Switching the CMS off" below), `VITE_API_PROXY_TARGET` (dev server only).
 
 API (`.env` of sarthi-api, see its `.env.example`):
 
@@ -53,6 +54,22 @@ API (`.env` of sarthi-api, see its `.env.example`):
   `http://localhost:5175` by default in development).
 - `EDP_ADMIN_EMAIL`, `EDP_ADMIN_PASSWORD`: tracking-panel sign-in created by `npm run seed` (production).
 - Add `https://ipp.sumago.ai` to `FRONTEND_URL` when the portal calls the API on another origin.
+
+### Switching the CMS off
+
+`VITE_CMS_ENABLED=false` (any case) builds the portal without the CMS and without the public website. Not set, empty or any
+other value = on.
+
+- The CMS menu item, its pages (`/manage/cms`) and its row in the permissions of Roles and Users are hidden from everyone, the
+  Super Admin included. A user whose only permission is the CMS sees "No access".
+- The domain (`/`), `/landing.html`, the old student addresses and any unknown address open `/manage/login`. Nobody sees the
+  website: courses, FAQ, Apply Now.
+- Only the display changes. The content saved in the CMS and the CMS permissions of roles and users stay stored and are back
+  when the CMS is on again. The header's title, logos and favicon set in the CMS still show.
+
+It is read at **build time**: after a change the portal must be built and published again, a restart is not enough. On the
+server it goes in the file the build loads (`/etc/apps/ipp_front.env`, see `deployment/README.md`, steps 5 and 6). To switch
+the CMS on again set `VITE_CMS_ENABLED=true`: a deleted line can still be set in the shell that loaded it before.
 
 ## Build
 

@@ -33,6 +33,7 @@ import OverviewPage from './pages/manage/OverviewPage';
 import RolesPage from './pages/manage/RolesPage';
 import { officerRoutes } from './pages/manage/officer/routes';
 import { useAppHeader } from './appHeader';
+import { cmsEnabled } from './cmsEnabled';
 import { openWebsite } from './website';
 
 /* The website (public/landing.html): a full page load, as it is not part of this app. */
@@ -60,8 +61,12 @@ function MastersHome() {
   return <Navigate to={to} replace />;
 }
 
-/* The tracking panel at /manage; the website (landing.html) at /. */
+/*
+ * The tracking panel at /manage; the website (landing.html) at /. With the CMS switched off (src/cmsEnabled.ts) there is no
+ * website: / opens the staff login.
+ */
 export default function App() {
+  const cms = cmsEnabled();
   /* The header's texts, logos and the favicon (Manage → CMS), for every page, also one without a header. */
   useAppHeader();
   return (
@@ -70,7 +75,8 @@ export default function App() {
         <Routes>
           {/*
             Students no longer use the portal (the centre fills in their form): their old addresses (/login, /register, /verify,
-            /forgot-password, /reset-password, /application) and any unknown address open the website. Staff sign in at /manage/login.
+            /forgot-password, /reset-password, /application) and any unknown address open the website, or the staff login while the
+            CMS is switched off. Staff sign in at /manage/login.
           */}
           <Route path="/document/:token" element={<DocumentViewPage />} />
           <Route path="/manage/login" element={<ManageLoginPage />} />
@@ -310,15 +316,19 @@ export default function App() {
           <Route
             path="/manage/cms/:tab?"
             element={
-              <RequirePermission can={['cms.view', 'cms.edit']}>
-                <CmsPage />
-              </RequirePermission>
+              cms ? (
+                <RequirePermission can={['cms.view', 'cms.edit']}>
+                  <CmsPage />
+                </RequirePermission>
+              ) : (
+                <Navigate to="/manage/home" replace />
+              )
             }
           />
           {/* The activity log is no longer shown in the panel: its old address opens the user's first page. */}
           <Route path="/manage/activity" element={<Navigate to="/manage/home" replace />} />
           {officerRoutes()}
-          <Route path="*" element={<ToWebsite />} />
+          <Route path="*" element={cms ? <ToWebsite /> : <Navigate to="/manage/login" replace />} />
         </Routes>
       </SessionProvider>
     </LangProvider>
