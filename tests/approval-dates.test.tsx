@@ -85,23 +85,24 @@ afterEach(() => {
 });
 
 describe('the switch', () => {
-  it('reads the build setting: only "true" / "1" / "on" turns it on', () => {
-    for (const v of ['true', 'TRUE', ' true ', '1', 'on']) expect(isApprovalDateEditEnabled(v)).toBe(true);
-    for (const v of [undefined, '', ' ', 'false', '0', 'off', 'no']) expect(isApprovalDateEditEnabled(v)).toBe(false);
+  it('reads the build setting: only "true" / "1" turns it on (matching the API switch)', () => {
+    for (const v of ['true', 'TRUE', ' true ', '1']) expect(isApprovalDateEditEnabled(v)).toBe(true);
+    for (const v of [undefined, '', ' ', 'false', '0', 'on', 'off', 'no', 'yes']) expect(isApprovalDateEditEnabled(v)).toBe(false);
     set(undefined);
     expect(approvalDateEditEnabled()).toBe(false);
     set('true');
     expect(approvalDateEditEnabled()).toBe(true);
   });
 
-  it('is in the Super Admin’s menu only when it is on', async () => {
+  it('is not in the Super Admin’s menu while it is off', async () => {
     set(undefined);
     mockApi();
     renderAt('/manage/overview');
     await waitFor(() => expect(navLinks()).toContain('External Integration'));
     expect(navLinks()).not.toContain('Approval dates');
+  });
 
-    vi.restoreAllMocks();
+  it('is in the Super Admin’s menu when it is on', async () => {
     set('true');
     mockApi();
     renderAt('/manage/overview');
