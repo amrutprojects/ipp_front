@@ -6357,3 +6357,16 @@ table.perm-cards,
     padding: 7px 9px;
   }
 }
+
+/* Printing the Approval dates preview (Super Admin → Approval dates): only the preview, not the panel chrome or the form. */
+@media print {
+  .no-print,
+  .manage-nav,
+  .topbar,
+  .manage-aside {
+    display: none !important;
+  }
+  .print-area {
+    display: block !important;
+  }
+}
