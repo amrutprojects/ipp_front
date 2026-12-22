@@ -1,8 +1,11 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api, ApiError, type RefusedStudent } from '../../api';
 import { fmtDate, Notice } from '../../components/ui';
 import { ManageShell } from './ManageLayout';
 import { messageOf } from './masters/shared';
+import { officerApi } from './officer/api';
+import SarthiSelect from './officer/SarthiSelect';
+import type { BatchRow } from './officer/types';
 
 /*
  * Super Admin → Approval dates (docs/APPROVAL_DATE_EDIT.md of the API): change the real date and time a batch was approved at
@@ -17,19 +20,6 @@ const BASE = '/manage/officer/approval-dates';
 interface Level {
   level: string;
   name: string;
-}
-interface ApprovalLine {
-  level: string;
-  name: string;
-  approved: number;
-  students: number;
-  at: string | null;
-}
-interface PickBatch {
-  id: string;
-  code: string;
-  name: string;
-  approvalStatus?: { lines: ApprovalLine[] } | null;
 }
 interface EventChange {
   registrationId: string | null;
@@ -60,6 +50,12 @@ interface SharedAudit {
   oldAt: string;
   otherBatches: string[];
 }
+/* A student whose approval has no audit log row at its time. */
+interface UnmatchedAudit {
+  registrationId: string | null;
+  name: string;
+  oldAt: string;
+}
 interface Preview {
   batch: { id: string; code: string; name: string };
   level: string;
@@ -70,18 +66,20 @@ interface Preview {
   stageUpdated: StageChange[];
   auditLogs: AuditChange[];
   auditLogsShared: SharedAudit[];
+  auditLogsMissing: UnmatchedAudit[];
   blockers: RefusedStudent[];
   canApply: boolean;
 }
 
-const batchLabel = (b: PickBatch) => `${b.code} — ${b.name}`;
+/* A batch is named "name (code)", as in the exports. */
+const batchLabel = (b: { code: string; name: string }) => `${b.name} (${b.code})`;
 
 export default function ApprovalDatesPage() {
   const [off, setOff] = useState(false);
   const [levels, setLevels] = useState<Level[]>([]);
-  const [search, setSearch] = useState('');
-  const [results, setResults] = useState<PickBatch[]>([]);
-  const [batch, setBatch] = useState<PickBatch | null>(null);
+  /* null = still loading. */
+  const [batches, setBatches] = useState<BatchRow[] | null>(null);
+  const [batchId, setBatchId] = useState('');
   const [level, setLevel] = useState('');
   const [at, setAt] = useState('');
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -101,46 +99,41 @@ export default function ApprovalDatesPage() {
       });
   }, []);
 
-  /* The batch search: the officer batches list (the Super Admin sees every batch). */
-  const latest = useRef(0);
-  useEffect(() => {
-    const q = search.trim();
-    if (!q) {
-      setResults([]);
-      return;
+  /* Every batch (the Super Admin sees them all), the newest first; read again after a change, so "Now" shows the new date. */
+  const loadBatches = useCallback(async () => {
+    try {
+      setBatches(await officerApi.batchOptions());
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404) return;
+      setBatches((b) => b ?? []);
+      setError(messageOf(e, 'Could not load the batches'));
     }
-    const id = ++latest.current;
-    const t = setTimeout(() => {
-      api<PickBatch[]>('/manage/officer/batches', { realm: 'manage', query: { search: q, limit: 15 } })
-        .then((r) => {
-          if (id === latest.current) setResults(r.data ?? []);
-        })
-        .catch(() => {
-          if (id === latest.current) setResults([]);
-        });
-    }, 250);
-    return () => clearTimeout(t);
-  }, [search]);
+  }, []);
+  useEffect(() => {
+    void loadBatches();
+  }, [loadBatches]);
+  const batch = batches?.find((b) => b.id === batchId) ?? null;
+  const batchChoices = useMemo(() => (batches ?? []).map((b) => ({ value: b.id, label: batchLabel(b) })), [batches]);
 
   const reset = () => {
     setPreview(null);
     setConfirming(false);
     setError('');
   };
-  const pick = (b: PickBatch | null) => {
-    setBatch(b);
+  const pick = (id: string) => {
+    setBatchId(id);
     reset();
     setFlash('');
   };
 
   const runPreview = useCallback(async () => {
-    if (!batch || !level || !at) return;
+    if (!batchId || !level || !at) return;
     setLoading(true);
     setError('');
     setConfirming(false);
     setFlash('');
     try {
-      const res = await api<Preview>(`${BASE}/preview`, { method: 'POST', realm: 'manage', body: { batchId: batch.id, level, at } });
+      const res = await api<Preview>(`${BASE}/preview`, { method: 'POST', realm: 'manage', body: { batchId, level, at } });
       setPreview(res.data);
     } catch (e) {
       setPreview(null);
@@ -148,25 +141,27 @@ export default function ApprovalDatesPage() {
     } finally {
       setLoading(false);
     }
-  }, [batch, level, at]);
+  }, [batchId, level, at]);
 
   const apply = async () => {
-    if (!batch || !preview?.canApply) return;
+    if (!batchId || !preview?.canApply) return;
     setApplying(true);
     setError('');
     try {
-      const res = await api<{ approvalEvents: number; stageUpdated: number; auditLogs: number; auditLogsLeft: number }>(`${BASE}/apply`, {
+      const res = await api<{ approvalEvents: number; stageUpdated: number; auditLogs: number; auditLogsLeft: number; auditLogsMissing: number }>(`${BASE}/apply`, {
         method: 'POST',
         realm: 'manage',
-        body: { batchId: batch.id, level, at },
+        body: { batchId, level, at },
       });
       const d = res.data;
       setFlash(
         `Done. ${d.approvalEvents} approval event(s), ${d.stageUpdated} application date(s) and ${d.auditLogs} audit log row(s) set to ${fmtDate(preview.newAt)}.` +
-          (d.auditLogsLeft ? ` ${d.auditLogsLeft} shared audit row(s) left unchanged.` : ''),
+          (d.auditLogsLeft ? ` ${d.auditLogsLeft} shared audit row(s) left unchanged.` : '') +
+          (d.auditLogsMissing ? ` ${d.auditLogsMissing} student(s) had no audit log row to change.` : ''),
       );
       setPreview(null);
       setConfirming(false);
+      await loadBatches();
     } catch (e) {
       setError(messageOf(e, 'Could not change the approval date'));
       if (e instanceof ApiError && e.students.length) setPreview((p) => (p ? { ...p, blockers: e.students, canApply: false } : p));
@@ -201,35 +196,15 @@ export default function ApprovalDatesPage() {
           <div className="field">
             <label htmlFor="ad-batch">Batch</label>
             <div className="field-body">
-              <input
+              <SarthiSelect
                 id="ad-batch"
-                className="inp"
-                placeholder="Search by code or name"
-                aria-label="Search batches"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                label="batch"
+                options={batchChoices}
+                value={batchId}
+                placeholder={batches === null ? 'Loading batches…' : batches.length ? 'Choose a batch…' : 'No batches yet'}
+                searchPlaceholder="Search name or code…"
+                onChange={pick}
               />
-              {results.length ? (
-                <select
-                  className="inp"
-                  aria-label="Batch"
-                  size={Math.min(6, results.length)}
-                  value={batch?.id ?? ''}
-                  onChange={(e) => pick(results.find((b) => b.id === e.target.value) ?? null)}
-                  style={{ marginTop: 6 }}
-                >
-                  {results.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {batchLabel(b)}
-                    </option>
-                  ))}
-                </select>
-              ) : null}
-              {batch ? (
-                <span className="hint">
-                  Chosen: <b>{batchLabel(batch)}</b>
-                </span>
-              ) : null}
             </div>
           </div>
 
@@ -283,7 +258,7 @@ export default function ApprovalDatesPage() {
           </div>
         </div>
         <div className="row" style={{ marginTop: 12 }}>
-          <button className="btn" onClick={() => void runPreview()} disabled={!batch || !level || !at || loading}>
+          <button className="btn" onClick={() => void runPreview()} disabled={!batchId || !level || !at || loading}>
             {loading ? 'Building preview…' : 'Preview changes'}
           </button>
         </div>
@@ -331,7 +306,7 @@ function PreviewView({ preview: p }: { preview: Preview }) {
   return (
     <div className="print-area">
       <h3>
-        {p.batch.code} — {p.batch.name}: {p.levelName} → {fmtDate(p.newAt)}
+        {batchLabel(p.batch)}: {p.levelName} → {fmtDate(p.newAt)}
       </h3>
       {!p.canApply ? (
         <Notice tone="error">
@@ -348,6 +323,13 @@ function PreviewView({ preview: p }: { preview: Preview }) {
       ) : (
         <Notice tone="info">Ready to apply. {p.students} student(s) in the batch.</Notice>
       )}
+
+      {p.auditLogsMissing?.length ? (
+        <Notice tone="warn">
+          No audit log row was found for the approval of {p.auditLogsMissing.length} student(s), so the audit log will keep its
+          own date for them: {p.auditLogsMissing.map((s) => (s.registrationId ? `${s.registrationId} (${s.name})` : s.name)).join(', ')}.
+        </Notice>
+      ) : null}
 
       <Section title={`A) Approval events to change (${p.approvalEvents.length})`}>
         <table className="tbl">

@@ -26,6 +26,8 @@ const BATCH = {
   },
 };
 
+const OTHER = { ...BATCH, id: 'b-2', code: 'IPP-B-0024', name: 'Pune December', approvalStatus: { lines: [] } };
+
 const PREVIEW = (canApply: boolean) => ({
   batch: { id: BATCH.id, code: BATCH.code, name: BATCH.name },
   level: 'COEP',
@@ -39,11 +41,16 @@ const PREVIEW = (canApply: boolean) => ({
   stageUpdated: [],
   auditLogs: [{ id: 7, action: 'officer.batch.approve', resource: 'batch', resourceId: BATCH.id, oldAt: '2026-12-12T06:30:00.000Z', newAt: '2026-12-12T12:30:00.000Z' }],
   auditLogsShared: [],
+  auditLogsMissing: [] as { registrationId: string; name: string; oldAt: string }[],
   blockers: canApply ? [] : [{ registration_id: 'IPP-000002', name: 'Ravi Kumar', reason: 'The new time is in the future. Choose a time that has already passed.' }],
   canApply,
 });
 
-function mockApi(o: { role?: TestRole; canApply?: boolean } = {}) {
+function mockApi(o: { role?: TestRole; canApply?: boolean; missing?: boolean; batches?: (typeof BATCH)[] } = {}) {
+  let applied = false;
+  /* After the change the list gives COEP's new date. */
+  const now = (b: typeof BATCH) =>
+    applied ? { ...b, approvalStatus: { lines: b.approvalStatus.lines.map((l) => (l.level === 'COEP' ? { ...l, at: '2026-12-12T12:30:00.000Z' } : l)) } } : b;
   const calls: { method: string; path: string; body: unknown }[] = [];
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const path = new URL(String(input), 'http://x').pathname.replace(/^.*?\/edp/, '');
@@ -56,9 +63,20 @@ function mockApi(o: { role?: TestRole; canApply?: boolean } = {}) {
     if (path === '/manage/notifications') return json(200, { data: [], meta: { page: 1, limit: 20, total: 0, totalPages: 0, unread: 0 } });
     if (path === '/manage/officer/approval-dates/levels')
       return json(200, { data: { levels: [{ level: 'DIVISION', name: 'Divisional Officer' }, { level: 'COEP', name: 'COEP' }, { level: 'HEAD_OFFICE', name: 'Sarthi / Head Office' }] } });
-    if (path === '/manage/officer/batches') return json(200, { data: [BATCH], meta: { page: 1, limit: 15, total: 1, totalPages: 1 } });
-    if (path === '/manage/officer/approval-dates/preview') return json(200, { data: PREVIEW(o.canApply ?? true) });
-    if (path === '/manage/officer/approval-dates/apply') return json(200, { data: { approvalEvents: 2, stageUpdated: 0, auditLogs: 1, auditLogsLeft: 0 }, message: 'Approval date changed' });
+    if (path === '/manage/officer/batches') {
+      /* One batch a page, so every page has to be read. */
+      const list = o.batches ?? [BATCH, OTHER];
+      const page = Number(new URL(String(input), 'http://x').searchParams.get('page') ?? 1);
+      return json(200, { data: list.slice(page - 1, page).map(now), meta: { page, limit: 1, total: list.length, totalPages: list.length } });
+    }
+    if (path === '/manage/officer/approval-dates/preview')
+      return json(200, {
+        data: { ...PREVIEW(o.canApply ?? true), ...(o.missing ? { auditLogs: [], auditLogsMissing: [{ registrationId: 'IPP-000002', name: 'Ravi Kumar', oldAt: '2026-12-12T06:30:00.000Z' }] } : {}) },
+      });
+    if (path === '/manage/officer/approval-dates/apply') {
+      applied = true;
+      return json(200, { data: { approvalEvents: 2, stageUpdated: 0, auditLogs: 1, auditLogsLeft: 0, auditLogsMissing: 0 }, message: 'Approval date changed' });
+    }
     return json(404, { message: 'not mocked' });
   });
   return calls;
@@ -124,13 +142,46 @@ describe('the page', () => {
   const choose = async () => {
     renderAt('/manage/approval-dates');
     expect(await screen.findByRole('heading', { name: 'Approval dates' })).toBeInTheDocument();
-    await userEvent.type(screen.getByLabelText('Search batches'), 'IPP-B-0023');
-    const picker = await screen.findByRole('listbox', { name: 'Batch' });
-    await userEvent.selectOptions(picker, BATCH.id);
+    await waitFor(() => expect(screen.getByLabelText('Batch')).toHaveTextContent('Choose a batch…'));
+    await userEvent.click(screen.getByLabelText('Batch'));
+    await userEvent.type(screen.getByRole('combobox', { name: 'Search batch' }), 'IPP-B-0023');
+    await userEvent.click(screen.getByRole('option', { name: 'Nashik December (IPP-B-0023)' }));
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Approved by' }), 'COEP');
     fireEvent.change(screen.getByLabelText('New date and time (IST)'), { target: { value: '2026-12-12T18:00' } });
     await userEvent.click(screen.getByRole('button', { name: 'Preview changes' }));
   };
+
+  it('lists every batch by its name and code, and finds one by either', async () => {
+    mockApi();
+    renderAt('/manage/approval-dates');
+    await waitFor(() => expect(screen.getByLabelText('Batch')).toHaveTextContent('Choose a batch…'));
+    await userEvent.click(screen.getByLabelText('Batch'));
+    const names = () => screen.getAllByRole('option').filter((x) => x.closest('[role="listbox"]')).map((x) => x.textContent);
+    expect(names()).toEqual(['Nashik December (IPP-B-0023)', 'Pune December (IPP-B-0024)']);
+    await userEvent.type(screen.getByRole('combobox', { name: 'Search batch' }), 'pune');
+    expect(names()).toEqual(['Pune December (IPP-B-0024)']);
+  });
+
+  it('a batch can be chosen when it is the only one', async () => {
+    mockApi({ batches: [BATCH] });
+    await choose();
+    expect(await screen.findByText('A) Approval events to change (2)')).toBeInTheDocument();
+  });
+
+  it('shows the new date under "Now" after the change', async () => {
+    mockApi();
+    await choose();
+    expect(screen.getByText('Now: 12/12/2026, 12:00 pm')).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('button', { name: 'Apply change' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Yes, apply the change' }));
+    expect(await screen.findByText('Now: 12/12/2026, 06:00 pm')).toBeInTheDocument();
+  });
+
+  it('says so when an approval has no audit log row to change', async () => {
+    mockApi({ missing: true });
+    await choose();
+    expect(await screen.findByText(/No audit log row was found/)).toHaveTextContent('IPP-000002 (Ravi Kumar)');
+  });
 
   it('previews the rows that would change and applies the change', async () => {
     const calls = mockApi({ canApply: true });

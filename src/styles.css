@@ -6358,6 +6358,21 @@ table.perm-cards,
   }
 }
 
+/* The batch dropdown of Approval dates (SarthiSelect outside Sarthi's frame): as the panel's own inputs. */
+.field .sa-sel-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+}
+.field .sa-sel-search .inp {
+  width: 100%;
+  padding-left: 34px;
+}
+
 /* Printing the Approval dates preview (Super Admin → Approval dates): only the preview, not the panel chrome or the form. */
 @media print {
   .no-print,
