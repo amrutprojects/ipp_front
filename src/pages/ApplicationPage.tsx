@@ -78,7 +78,8 @@ export default function ApplicationPage() {
     <>
       <LangToggle />
       <span className="who">
-        {user?.first_name} {user?.last_name}
+        {/* The form's name; the sign-in's until the form has one. */}
+        {app?.form?.first_name?.trim() || user?.first_name} {app?.form?.last_name?.trim() || user?.last_name}
         <br />
         <small>{user?.email}</small>
       </span>

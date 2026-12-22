@@ -259,7 +259,8 @@ export default function ApplicantDetailPage() {
   const { account, form, display: d, steps, registration: reg } = detail;
   const stage = stageOf(detail);
   const submitted = stage === 'SUBMITTED';
-  const name = [form.first_name, form.last_name].filter(Boolean).join(' ') || account.name;
+  /* As the lists show it: the API takes it from the form, with the Father Name (ipp_api program/student-name.ts). */
+  const name = account.name || [form.first_name, form.last_name].filter(Boolean).join(' ');
   const uploaded = detail.documents.filter((x) => x.file);
   const verified = uploaded.filter((x) => x.verified?.verified);
   const allVerified = uploaded.length > 0 && verified.length === uploaded.length;
