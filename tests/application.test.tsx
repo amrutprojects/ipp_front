@@ -172,6 +172,18 @@ afterEach(() => {
   localStorage.clear();
 });
 
+describe('the name beside Logout', () => {
+  it.each<[string, Record<string, string>, string]>([
+    ['the name of the form', { first_name: 'Asha', last_name: 'More' }, 'Asha More'],
+    ['the sign-in’s while the form has none', { first_name: '', last_name: ' ' }, 'Kavya Jadhav'],
+  ])('is %s', async (_, form, name) => {
+    mockApi(draft({ form: { ...FORM, ...form } }));
+    renderPage();
+    await screen.findByRole('button', { name: 'Save & Next →' });
+    expect(screen.getByText('kavya@example.com', { selector: '.who small' }).parentElement).toHaveTextContent(name);
+  });
+});
+
 describe('Save & Next asks first', () => {
   it('asks "are you sure" for a complete step; No stays, Yes saves and moves on', async () => {
     const calls = mockApi(draft());

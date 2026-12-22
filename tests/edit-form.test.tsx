@@ -218,7 +218,7 @@ describe('Edit form (tracking panel)', () => {
     await userEvent.clear(screen.getByLabelText(/^Landmark/));
     await userEvent.click(screen.getByRole('button', { name: 'Save changes (2)' }));
     expect(await screen.findByText('Changes saved.')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Kavya', level: 2 })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Kavya Jadhav', level: 2 })).toBeInTheDocument();
     expect(puts(calls)).toEqual([{ data: { father_name: 'Suresh Jadhav', x_hobby: 'Reading and cricket' } }]);
   });
 

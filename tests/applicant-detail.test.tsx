@@ -207,6 +207,13 @@ describe('Tracking panel: one student', () => {
     expect(await screen.findByRole('heading', { name: 'Student tracking' })).toBeInTheDocument();
   });
 
+  it('is titled with the name the lists show, the middle part too', async () => {
+    const d = detail();
+    mockApi(() => json(200, { data: { ...d, account: { ...d.account, name: 'Kavya Suresh Jadhav' } } }));
+    renderAt(`/manage/applicants/${ID}`);
+    expect(await screen.findByRole('heading', { name: 'Kavya Suresh Jadhav', level: 2 })).toBeInTheDocument();
+  });
+
   it.each<[string, Partial<ApplicantDetail['account']>, string]>([
     /* No OTP in the panel: an online sign-up without a form is "form not started", OTP verified or not. */
     ['signed up online, OTP not verified', { email_verified_at: null }, 'Form not started'],
