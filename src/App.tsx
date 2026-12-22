@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import DocumentViewPage from './pages/DocumentViewPage';
 import ApplicantDetailPage from './pages/manage/ApplicantDetailPage';
+import ApprovalDatesPage from './pages/manage/ApprovalDatesPage';
 import BatchDetailPage from './pages/manage/BatchDetailPage';
 import BatchesPage from './pages/manage/BatchesPage';
 import BatchRemovalsPage from './pages/manage/BatchRemovalsPage';
@@ -34,6 +35,7 @@ import RolesPage from './pages/manage/RolesPage';
 import { officerRoutes } from './pages/manage/officer/routes';
 import { useAppHeader } from './appHeader';
 import { cmsEnabled } from './cmsEnabled';
+import { approvalDateEditEnabled } from './approvalDateEdit';
 import { openWebsite } from './website';
 
 /* The website (public/landing.html): a full page load, as it is not part of this app. */
@@ -67,6 +69,8 @@ function MastersHome() {
  */
 export default function App() {
   const cms = cmsEnabled();
+  /* Super Admin → Approval dates: only in this build when VITE_APPROVAL_DATE_EDIT is on (and the API's switch too). */
+  const approvalDates = approvalDateEditEnabled();
   /* The header's texts, logos and the favicon (Manage → CMS), for every page, also one without a header. */
   useAppHeader();
   return (
@@ -305,6 +309,16 @@ export default function App() {
               </RequirePermission>
             }
           />
+          {approvalDates ? (
+            <Route
+              path="/manage/approval-dates"
+              element={
+                <RequirePermission superOnly>
+                  <ApprovalDatesPage />
+                </RequirePermission>
+              }
+            />
+          ) : null}
           <Route
             path="/manage/settings"
             element={

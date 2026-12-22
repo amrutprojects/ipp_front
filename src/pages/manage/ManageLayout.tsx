@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Navigate, NavLink, useLocation } from 'react-router-dom';
 import { cmsEnabled } from '../../cmsEnabled';
+import { approvalDateEditEnabled } from '../../approvalDateEdit';
 import { Footer, Header } from '../../components/ui';
 import { usePageTitle } from '../../pageTitles';
 import { useCan, useIsSuper, useManage } from '../../session';
@@ -164,6 +165,7 @@ export function ManageNav() {
       {isSuper ? <Item to="/manage/users" icon="users" label="Users" /> : null}
       {isSuper ? <Item to="/manage/roles" icon="roles" label="Roles" /> : null}
       {isSuper ? <Item to="/manage/integrations" icon="link" label="External Integration" /> : null}
+      {isSuper && approvalDateEditEnabled() ? <Item to="/manage/approval-dates" icon="approvals" label="Approval dates" /> : null}
       {settings ? <Item to="/manage/settings" icon="settings" label="Settings" /> : null}
       {cms ? <Item to="/manage/cms" icon="cms" label="CMS" /> : null}
     </nav>
