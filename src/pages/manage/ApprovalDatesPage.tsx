@@ -74,6 +74,19 @@ interface Preview {
 /* A batch is named "name (code)", as in the exports. */
 const batchLabel = (b: { code: string; name: string }) => `${b.name} (${b.code})`;
 
+/*
+ * A moment as fmtDate shows it, with its seconds: "12/12/2026, 06:00:27 pm". Only this page shows them, so the exact time can be
+ * checked before it is applied. (IST is a whole number of minutes from UTC, so the seconds are the same in both.)
+ */
+const fmtMoment = (iso: string | null | undefined): string => {
+  const text = fmtDate(iso);
+  const seconds = iso ? new Date(iso).getUTCSeconds() : NaN;
+  return Number.isNaN(seconds) ? text : text.replace(/(:\d{2})( [ap]m)$/, `$1:${String(seconds).padStart(2, '0')}$2`);
+};
+
+/* The time as it was entered. Some browsers write whole seconds as "18:00:27.000", which the API does not take: only that zero part goes. */
+const enteredAt = (at: string) => at.replace(/\.0+$/, '');
+
 export default function ApprovalDatesPage() {
   const [off, setOff] = useState(false);
   const [levels, setLevels] = useState<Level[]>([]);
@@ -133,7 +146,7 @@ export default function ApprovalDatesPage() {
     setConfirming(false);
     setFlash('');
     try {
-      const res = await api<Preview>(`${BASE}/preview`, { method: 'POST', realm: 'manage', body: { batchId, level, at } });
+      const res = await api<Preview>(`${BASE}/preview`, { method: 'POST', realm: 'manage', body: { batchId, level, at: enteredAt(at) } });
       setPreview(res.data);
     } catch (e) {
       setPreview(null);
@@ -151,11 +164,11 @@ export default function ApprovalDatesPage() {
       const res = await api<{ approvalEvents: number; stageUpdated: number; auditLogs: number; auditLogsLeft: number; auditLogsMissing: number }>(`${BASE}/apply`, {
         method: 'POST',
         realm: 'manage',
-        body: { batchId, level, at },
+        body: { batchId, level, at: enteredAt(at) },
       });
       const d = res.data;
       setFlash(
-        `Done. ${d.approvalEvents} approval event(s), ${d.stageUpdated} application date(s) and ${d.auditLogs} audit log row(s) set to ${fmtDate(preview.newAt)}.` +
+        `Done. ${d.approvalEvents} approval event(s), ${d.stageUpdated} application date(s) and ${d.auditLogs} audit log row(s) set to ${fmtMoment(preview.newAt)}.` +
           (d.auditLogsLeft ? ` ${d.auditLogsLeft} shared audit row(s) left unchanged.` : '') +
           (d.auditLogsMissing ? ` ${d.auditLogsMissing} student(s) had no audit log row to change.` : ''),
       );
@@ -231,7 +244,7 @@ export default function ApprovalDatesPage() {
               {currentLine ? (
                 <span className="hint">
                   {currentLine.approved >= currentLine.students && currentLine.at
-                    ? `Now: ${fmtDate(currentLine.at)}`
+                    ? `Now: ${fmtMoment(currentLine.at)}`
                     : `Not fully approved yet (${currentLine.approved}/${currentLine.students}).`}
                 </span>
               ) : batch && level ? (
@@ -247,6 +260,7 @@ export default function ApprovalDatesPage() {
                 id="ad-at"
                 className="inp"
                 type="datetime-local"
+                step={1}
                 aria-label="New date and time (IST)"
                 value={at}
                 onChange={(e) => {
@@ -306,7 +320,7 @@ function PreviewView({ preview: p }: { preview: Preview }) {
   return (
     <div className="print-area">
       <h3>
-        {batchLabel(p.batch)}: {p.levelName} → {fmtDate(p.newAt)}
+        {batchLabel(p.batch)}: {p.levelName} → {fmtMoment(p.newAt)}
       </h3>
       {!p.canApply ? (
         <Notice tone="error">
@@ -348,8 +362,8 @@ function PreviewView({ preview: p }: { preview: Preview }) {
                 <td>{e.registrationId ?? '—'}</td>
                 <td>{e.name}</td>
                 <td>{[e.from, e.to].filter(Boolean).join(' → ')}</td>
-                <td>{fmtDate(e.oldAt)}</td>
-                <td>{fmtDate(e.newAt)}</td>
+                <td>{fmtMoment(e.oldAt)}</td>
+                <td>{fmtMoment(e.newAt)}</td>
               </tr>
             ))}
           </tbody>
@@ -371,8 +385,8 @@ function PreviewView({ preview: p }: { preview: Preview }) {
               <tr key={i}>
                 <td>{s.registrationId ?? '—'}</td>
                 <td>{s.name}</td>
-                <td>{fmtDate(s.oldAt)}</td>
-                <td>{fmtDate(s.newAt)}</td>
+                <td>{fmtMoment(s.oldAt)}</td>
+                <td>{fmtMoment(s.newAt)}</td>
               </tr>
             ))}
           </tbody>
@@ -396,8 +410,8 @@ function PreviewView({ preview: p }: { preview: Preview }) {
                 <td>{a.id}</td>
                 <td>{a.action}</td>
                 <td>{[a.resource, a.resourceId].filter(Boolean).join(' ')}</td>
-                <td>{fmtDate(a.oldAt)}</td>
-                <td>{fmtDate(a.newAt)}</td>
+                <td>{fmtMoment(a.oldAt)}</td>
+                <td>{fmtMoment(a.newAt)}</td>
               </tr>
             ))}
           </tbody>
@@ -419,7 +433,7 @@ function PreviewView({ preview: p }: { preview: Preview }) {
               <tr key={a.id}>
                 <td>{a.id}</td>
                 <td>{a.action}</td>
-                <td>{fmtDate(a.oldAt)}</td>
+                <td>{fmtMoment(a.oldAt)}</td>
                 <td>{a.otherBatches.join(', ') || '—'}</td>
               </tr>
             ))}

@@ -28,18 +28,21 @@ const BATCH = {
 
 const OTHER = { ...BATCH, id: 'b-2', code: 'IPP-B-0024', name: 'Pune December', approvalStatus: { lines: [] } };
 
-const PREVIEW = (canApply: boolean) => ({
+/* As the API reads it: an IST time with or without seconds (none = 00). */
+const instant = (at: string) => new Date(`${at.length === 16 ? `${at}:00` : at}+05:30`).toISOString();
+
+const PREVIEW = (canApply: boolean, newAt: string) => ({
   batch: { id: BATCH.id, code: BATCH.code, name: BATCH.name },
   level: 'COEP',
   levelName: 'COEP',
-  newAt: '2026-12-12T12:30:00.000Z',
+  newAt,
   students: 2,
   approvalEvents: [
-    { registrationId: 'IPP-000001', name: 'Asha Patil', from: 'COEP', to: 'Head Office', oldAt: '2026-12-12T06:30:00.000Z', newAt: '2026-12-12T12:30:00.000Z' },
-    { registrationId: 'IPP-000002', name: 'Ravi Kumar', from: 'COEP', to: 'Head Office', oldAt: '2026-12-12T06:30:00.000Z', newAt: '2026-12-12T12:30:00.000Z' },
+    { registrationId: 'IPP-000001', name: 'Asha Patil', from: 'COEP', to: 'Head Office', oldAt: '2026-12-12T06:30:00.000Z', newAt },
+    { registrationId: 'IPP-000002', name: 'Ravi Kumar', from: 'COEP', to: 'Head Office', oldAt: '2026-12-12T06:30:00.000Z', newAt },
   ],
   stageUpdated: [],
-  auditLogs: [{ id: 7, action: 'officer.batch.approve', resource: 'batch', resourceId: BATCH.id, oldAt: '2026-12-12T06:30:00.000Z', newAt: '2026-12-12T12:30:00.000Z' }],
+  auditLogs: [{ id: 7, action: 'officer.batch.approve', resource: 'batch', resourceId: BATCH.id, oldAt: '2026-12-12T06:30:00.000Z', newAt }],
   auditLogsShared: [],
   auditLogsMissing: [] as { registrationId: string; name: string; oldAt: string }[],
   blockers: canApply ? [] : [{ registration_id: 'IPP-000002', name: 'Ravi Kumar', reason: 'The new time is in the future. Choose a time that has already passed.' }],
@@ -47,10 +50,10 @@ const PREVIEW = (canApply: boolean) => ({
 });
 
 function mockApi(o: { role?: TestRole; canApply?: boolean; missing?: boolean; batches?: (typeof BATCH)[] } = {}) {
-  let applied = false;
+  let applied = '';
   /* After the change the list gives COEP's new date. */
   const now = (b: typeof BATCH) =>
-    applied ? { ...b, approvalStatus: { lines: b.approvalStatus.lines.map((l) => (l.level === 'COEP' ? { ...l, at: '2026-12-12T12:30:00.000Z' } : l)) } } : b;
+    applied ? { ...b, approvalStatus: { lines: b.approvalStatus.lines.map((l) => (l.level === 'COEP' ? { ...l, at: applied } : l)) } } : b;
   const calls: { method: string; path: string; body: unknown }[] = [];
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const path = new URL(String(input), 'http://x').pathname.replace(/^.*?\/edp/, '');
@@ -71,10 +74,10 @@ function mockApi(o: { role?: TestRole; canApply?: boolean; missing?: boolean; ba
     }
     if (path === '/manage/officer/approval-dates/preview')
       return json(200, {
-        data: { ...PREVIEW(o.canApply ?? true), ...(o.missing ? { auditLogs: [], auditLogsMissing: [{ registrationId: 'IPP-000002', name: 'Ravi Kumar', oldAt: '2026-12-12T06:30:00.000Z' }] } : {}) },
+        data: { ...PREVIEW(o.canApply ?? true, instant(body.at)), ...(o.missing ? { auditLogs: [], auditLogsMissing: [{ registrationId: 'IPP-000002', name: 'Ravi Kumar', oldAt: '2026-12-12T06:30:00.000Z' }] } : {}) },
       });
     if (path === '/manage/officer/approval-dates/apply') {
-      applied = true;
+      applied = instant(body.at);
       return json(200, { data: { approvalEvents: 2, stageUpdated: 0, auditLogs: 1, auditLogsLeft: 0, auditLogsMissing: 0 }, message: 'Approval date changed' });
     }
     return json(404, { message: 'not mocked' });
@@ -139,7 +142,7 @@ describe('the switch', () => {
 describe('the page', () => {
   beforeEach(() => set('true'));
 
-  const choose = async () => {
+  const choose = async (at = '2026-12-12T18:00') => {
     renderAt('/manage/approval-dates');
     expect(await screen.findByRole('heading', { name: 'Approval dates' })).toBeInTheDocument();
     await waitFor(() => expect(screen.getByLabelText('Batch')).toHaveTextContent('Choose a batch…'));
@@ -147,7 +150,7 @@ describe('the page', () => {
     await userEvent.type(screen.getByRole('combobox', { name: 'Search batch' }), 'IPP-B-0023');
     await userEvent.click(screen.getByRole('option', { name: 'Nashik December (IPP-B-0023)' }));
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Approved by' }), 'COEP');
-    fireEvent.change(screen.getByLabelText('New date and time (IST)'), { target: { value: '2026-12-12T18:00' } });
+    fireEvent.change(screen.getByLabelText('New date and time (IST)'), { target: { value: at } });
     await userEvent.click(screen.getByRole('button', { name: 'Preview changes' }));
   };
 
@@ -171,10 +174,10 @@ describe('the page', () => {
   it('shows the new date under "Now" after the change', async () => {
     mockApi();
     await choose();
-    expect(screen.getByText('Now: 12/12/2026, 12:00 pm')).toBeInTheDocument();
+    expect(screen.getByText('Now: 12/12/2026, 12:00:00 pm')).toBeInTheDocument();
     await userEvent.click(await screen.findByRole('button', { name: 'Apply change' }));
     await userEvent.click(screen.getByRole('button', { name: 'Yes, apply the change' }));
-    expect(await screen.findByText('Now: 12/12/2026, 06:00 pm')).toBeInTheDocument();
+    expect(await screen.findByText('Now: 12/12/2026, 06:00:00 pm')).toBeInTheDocument();
   });
 
   it('says so when an approval has no audit log row to change', async () => {
@@ -196,6 +199,33 @@ describe('the page', () => {
 
     const applied = calls.find((c) => c.path === '/manage/officer/approval-dates/apply' && c.method === 'POST');
     expect(applied?.body).toEqual({ batchId: BATCH.id, level: 'COEP', at: '2026-12-12T18:00' });
+  });
+
+  it('sends the seconds selected, and shows them in the preview, the result and "Now"', async () => {
+    const calls = mockApi();
+    await choose('2026-12-12T18:00:27');
+    expect(await screen.findByRole('heading', { name: 'Nashik December (IPP-B-0023): COEP → 12/12/2026, 06:00:27 pm' })).toBeInTheDocument();
+    /* Two approval events and one audit log row, each with its old and new time. */
+    expect(screen.getAllByRole('cell', { name: '12/12/2026, 12:00:00 pm' })).toHaveLength(3);
+    expect(screen.getAllByRole('cell', { name: '12/12/2026, 06:00:27 pm' })).toHaveLength(3);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Apply change' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Yes, apply the change' }));
+    expect(await screen.findByText(/audit log row\(s\) set to 12\/12\/2026, 06:00:27 pm\./)).toBeInTheDocument();
+    expect(await screen.findByText('Now: 12/12/2026, 06:00:27 pm')).toBeInTheDocument();
+
+    const sent = calls.filter((c) => /approval-dates\/(preview|apply)$/.test(c.path)).map((c) => c.body);
+    const body = { batchId: BATCH.id, level: 'COEP', at: '2026-12-12T18:00:27' };
+    expect(sent).toEqual([body, body]);
+  });
+
+  it('takes a time to the second, and one without seconds as 00', async () => {
+    const calls = mockApi();
+    await choose('2026-12-12T18:00');
+    expect(screen.getByLabelText('New date and time (IST)')).toHaveAttribute('step', '1');
+    expect(await screen.findByRole('heading', { name: /COEP → 12\/12\/2026, 06:00:00 pm$/ })).toBeInTheDocument();
+    /* Nothing is added to what was entered. */
+    expect(calls.find((c) => c.path.endsWith('/approval-dates/preview'))?.body).toEqual({ batchId: BATCH.id, level: 'COEP', at: '2026-12-12T18:00' });
   });
 
   it('shows the refusals and offers no apply when it cannot be applied', async () => {
