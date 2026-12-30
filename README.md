@@ -40,7 +40,8 @@ API side (sarthi-api): `npm run migration:run`, then `npm run edp:admin` to crea
 
 Frontend (`.env`, see `.env.example`): `VITE_API_BASE_URL` (default `/api/v1`), `VITE_SITE_URL` (the website's own
 address, e.g. https://ipp.sumago.ai: the picture of a shared link, see below), `VITE_CMS_ENABLED` (the CMS and the public
-website, see "Switching the CMS off" below), `VITE_API_PROXY_TARGET` (dev server only).
+website, see "Switching the CMS off" below), `VITE_DISSOLVE_APPROVED_BATCH` (see "Dissolve approved batch" below),
+`VITE_API_PROXY_TARGET` (dev server only).
 
 API (`.env` of sarthi-api, see its `.env.example`):
 
@@ -70,6 +71,13 @@ other value = on.
 It is read at **build time**: after a change the portal must be built and published again, a restart is not enough. On the
 server it goes in the file the build loads (`/etc/apps/ipp_front.env`, see `deployment/README.md`, steps 5 and 6). To switch
 the CMS on again set `VITE_CMS_ENABLED=true`: a deleted line can still be set in the shell that loaded it before.
+
+### Dissolve approved batch
+
+`VITE_DISSOLVE_APPROVED_BATCH=true` (or `1`) shows the "Dissolve approved batch" button on the batch page, for the centre logins
+that may use it. Not set, empty or any other value = off: no button for anyone. It is read at **build time**: build and publish
+the portal again after a change. The API has its own switch, `DISSOLVE_APPROVED_BATCH` (restart the API after a change); while
+that one is off nothing is deleted, whatever the portal shows. Set both the same (`docs/DISSOLVE_APPROVED_BATCH.md` of the API).
 
 ## Build
 

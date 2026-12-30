@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, ApiError } from '../../api';
 import { Field, Modal, Notice, PasswordInput } from '../../components/ui';
+import { dissolveApprovedBatchEnabled } from '../../dissolveApprovedBatch';
 import type { BatchDetail } from '../../types';
 import { useCanRemove } from './BatchRemovals';
 
@@ -14,12 +15,15 @@ import { useCanRemove } from './BatchRemovals';
 
 const people = (n: number) => `${n} student${n === 1 ? '' : 's'}`;
 
-/* The button, next to Start batch: only for a final approved batch that has not started, and only for who may use it. */
+/*
+ * The button, next to Start batch: only for a final approved batch that has not started, only for who may use it, and only in a
+ * build that has it switched on (src/dissolveApprovedBatch.ts).
+ */
 export function DissolveApproved({ batch }: { batch: BatchDetail }) {
   const allowed = useCanRemove();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
-  if (!allowed || batch.run?.status !== 'NOT_STARTED' || !batch.run.ready) return null;
+  if (!dissolveApprovedBatchEnabled() || !allowed || batch.run?.status !== 'NOT_STARTED' || !batch.run.ready) return null;
   return (
     <>
       <button type="button" className="btn danger sm" onClick={() => setOpen(true)}>

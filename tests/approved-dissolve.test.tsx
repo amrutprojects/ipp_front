@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import App from '../src/App';
+import { dissolveApprovedBatchEnabled, isDissolveApprovedBatchEnabled } from '../src/dissolveApprovedBatch';
 import type { BatchDetail, BatchMember, BatchRun } from '../src/types';
 import { access, CENTRE_ALL, type TestRole } from './admins';
 
@@ -95,12 +96,15 @@ const fill = async (dialog: HTMLElement, email = 'a@example.com', password = 'Se
   await userEvent.click(within(dialog).getByRole('button', { name: 'Yes, delete permanently' }));
 };
 
+const setSwitch = (value: string | undefined) => vi.stubEnv('VITE_DISSOLVE_APPROVED_BATCH', value);
 beforeEach(() => {
+  setSwitch('true');
   localStorage.setItem('edp.manage.token', 'manage-token');
   window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
 });
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
   localStorage.clear();
 });
 
@@ -191,5 +195,50 @@ describe('Dissolve approved batch', () => {
     open();
     expect(await screen.findByText('Batch not found')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '← Batches' })).toBeInTheDocument();
+  });
+});
+
+describe('the build setting VITE_DISSOLVE_APPROVED_BATCH', () => {
+  const OFF = [undefined, '', ' ', 'false', '0', 'TRUE', 'True', ' true', 'yes', 'on', '2'];
+
+  it('is on only with "true" or "1", as the API reads its own', () => {
+    for (const v of ['true', '1']) expect([v, isDissolveApprovedBatchEnabled(v)]).toEqual([v, true]);
+    for (const v of OFF) expect([v, isDissolveApprovedBatchEnabled(v)]).toEqual([v, false]);
+    setSwitch(undefined);
+    expect(dissolveApprovedBatchEnabled()).toBe(false);
+    setSwitch('1');
+    expect(dissolveApprovedBatchEnabled()).toBe(true);
+  });
+
+  it.each([undefined, '', 'false', 'yes'])('set to %s: no button and no dialog; Start batch and Dissolve batch stay', async (value) => {
+    setSwitch(value);
+    const posts = mockApi();
+    open();
+    await loaded();
+    expect(await screen.findByRole('button', { name: 'Start batch' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: BUTTON })).toBeNull();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Dissolve batch' })).toBeDisabled();
+    expect(posts).toEqual([]);
+  });
+
+  it('off: Dissolve batch of a batch whose students are all back with the Auditor still opens', async () => {
+    setSwitch(undefined);
+    const back = (m: BatchMember): BatchMember => ({ ...m, approval: { ...m.approval!, stage: null, stage_label: 'Sent back to Auditor' } });
+    mockApi({
+      batch: () => json(200, { data: detail({ run: { ...READY, ready: false, ready_reason: 'Not yet' }, members: detail().members.map(back) }) }),
+    });
+    open();
+    await userEvent.click(await screen.findByRole('button', { name: 'Dissolve batch' }));
+    expect(screen.getByRole('alertdialog', { name: 'Dissolve Pune Batch 1?' })).toBeInTheDocument();
+  });
+
+  it('on here but off in the API: says that nothing was deleted, and stays on the page', async () => {
+    const off = 'Dissolve approved batch is switched off, so nothing was deleted.';
+    mockApi({ dissolve: () => json(404, { success: false, message: off, error: { code: 'NOT_FOUND' } }) });
+    const dialog = await openDialog();
+    await fill(dialog);
+    expect(await within(dialog).findByText(off)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Batch Details - Pune Batch 1' })).toBeInTheDocument();
   });
 });
