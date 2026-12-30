@@ -8,9 +8,10 @@ import { useCanRemove } from './BatchRemovals';
 
 /*
  * Dissolve approved batch (POST /manage/batches/:id/dissolve-approved): the Centre Auditor permanently deletes a batch every
- * student of which is final approved, before it starts, with its approval history; its students wait for a batch again. Not
- * "Dissolve batch" (BatchRemovals), which is for a batch whose students were all sent back. The signed-in user's e-mail and
- * password confirm it. No reason is asked: nothing would keep it. The API checks every rule again.
+ * student of which is final approved, before it starts, with the whole officer history of its students (earlier batches' too);
+ * its students wait for a batch again. Not "Dissolve batch" (BatchRemovals), which is for a batch whose students were all sent
+ * back. The signed-in user's e-mail and password confirm it. No reason is asked: nothing would keep it. The API checks every
+ * rule again.
  */
 
 const people = (n: number) => `${n} student${n === 1 ? '' : 's'}`;
@@ -88,6 +89,10 @@ export function DissolveApprovedDialog({
       <p>
         The batch <b>{batch.name}</b> ({batch.code}) with its <b>{people(n)}</b> is permanently deleted, together with its approval
         history. <b>This cannot be undone.</b>
+      </p>
+      <p>
+        Every earlier officer approval, rejection and rejection reason of these students is deleted too, also from the batches they
+        were in before.
       </p>
       <p>
         The students keep their forms, documents and the Auditor&apos;s approval, and wait for a batch again. The officers must

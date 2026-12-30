@@ -115,6 +115,9 @@ describe('Dissolve approved batch', () => {
     expect(dialog).toHaveTextContent(
       'The batch Pune Batch 1 (IPP-B-0001) with its 2 students is permanently deleted, together with its approval history. This cannot be undone.',
     );
+    expect(dialog).toHaveTextContent(
+      'Every earlier officer approval, rejection and rejection reason of these students is deleted too, also from the batches they were in before.',
+    );
     expect(dialog).toHaveTextContent('The officers must approve them again in a new batch.');
     /* No reason asked: nothing would keep it. */
     expect(within(dialog).queryByLabelText(/Reason/)).toBeNull();
