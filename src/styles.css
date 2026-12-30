@@ -2835,6 +2835,14 @@ a.dash-row:focus-visible {
   gap: 12px;
   margin: 8px 0 12px;
 }
+/* The run cell with its Start batch button, and Dissolve approved batch beside it (below it on a phone). */
+.run-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 12px;
+  min-width: 0;
+}
 .run-students {
   max-height: 300px;
   overflow-y: auto;

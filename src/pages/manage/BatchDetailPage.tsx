@@ -14,6 +14,7 @@ import { BatchRunCell, BatchRunHistory, useCanRun } from './BatchRun';
 import { BATCH_FIELDS, useActiveCentres } from './CreateBatchDialog';
 import { ManageShell } from './ManageLayout';
 import { StudentActions } from './StudentBatchActions';
+import { DissolveApproved } from './ApprovedDissolve';
 import { backWithAuditor, DissolveDialog, RemoveDialog, useCanRemove } from './BatchRemovals';
 import { useExports } from './ExportButtons';
 
@@ -40,7 +41,8 @@ function MemberHistory({ id }: { id: string }) {
  * is fixed. Its capacity is the size saved on it; an ADMIN adds candidates while it is not started and not full, and clears a
  * student's history or moves the student to another batch while the API allows it (approval.actions). Before it starts, the
  * Centre Auditor (batches.remove, never the Super Admin) ticks students sent back to the Auditor and removes them from the
- * batch, or dissolves the whole batch once every student is back with the Auditor, each with a reason (BatchRemovals).
+ * batch, or dissolves the whole batch once every student is back with the Auditor, each with a reason (BatchRemovals); a batch
+ * whose every student is final approved they may delete for good (ApprovedDissolve).
  */
 export default function BatchDetailPage() {
   const { id = '' } = useParams();
@@ -225,15 +227,18 @@ export default function BatchDetailPage() {
       />
       <div className="run-block">
         <b>Batch Execution Status</b>
-        <BatchRunCell
-          batch={batch}
-          canEdit={canRun}
-          onChanged={(b) => {
-            show(b);
-            setError('');
-            setDone(b.run?.status === 'ENDED' ? 'The batch was ended.' : 'The batch was started.');
-          }}
-        />
+        <div className="run-actions">
+          <BatchRunCell
+            batch={batch}
+            canEdit={canRun}
+            onChanged={(b) => {
+              show(b);
+              setError('');
+              setDone(b.run?.status === 'ENDED' ? 'The batch was ended.' : 'The batch was started.');
+            }}
+          />
+          <DissolveApproved batch={batch} />
+        </div>
       </div>
       {done ? <Notice tone="ok">{done}</Notice> : null}
       {error ? <Notice tone="error">{error}</Notice> : null}

@@ -180,6 +180,14 @@ Then steps 4–7. Tell the admin about the new branch name.
 3. The API must allow the portal's address in its `CORS_ORIGINS` setting (`/etc/apps/ipp_api.env`), otherwise
    browsers block the calls. See the API manual, guide 05.
 
+## Showing or hiding "Dissolve approved batch"
+
+1. As `ubuntu`: `sudo nano /etc/apps/ipp_front.env`, set `VITE_DISSOLVE_APPROVED_BATCH=true` to show the button or
+   `false` to hide it, save (Ctrl+O, Enter), quit (Ctrl+X).
+2. Build (step 5, skip `git pull`) and publish (step 6): the setting is written into the built files.
+3. Set `DISSOLVE_APPROVED_BATCH` to the same value in the API and restart it (API manual, guide 05). While the API's is
+   off nothing is deleted, whatever the portal shows.
+
 ## Problems
 
 | Symptom | Fix |
