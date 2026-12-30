@@ -9,9 +9,10 @@ import { isPlanDate, plusMonths } from './batchPlan';
  * Where a batch is, and starting or ending it (POST /manage/batches/:id/start and /end). A batch starts once every student in
  * it now is final approved, however many of its saved capacity that is (run.ready; run.ready_reason says why
  * not, next to the disabled Start); the Auditor confirms with Yes, then with their e-mail and password and, to start it, the
- * batch's start and end dates (days, as saved for the batch and editable: the start today or later), or, to end it, the day
- * it ended: not before its end date (a batch is not ended early: End waits for run.ends_from), filled in with that end date
- * and editable up to today. Every start and end is kept with the batch's dates then (the batch's history).
+ * batch's start and end dates (days, as saved for the batch and editable: any day, past or future, the end after the
+ * start), or, to end it, the day it ended: not before its end date (a batch is not ended early: End waits for
+ * run.ends_from), filled in with that end date and editable up to today. Every start and end is kept with the
+ * batch's dates then (the batch's history).
  */
 
 type Action = 'START' | 'END';
@@ -148,9 +149,9 @@ export const programToday = (now: Date = new Date()): string =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
 
 /*
- * The dates the Start dialog opens with: the batch's own, as saved (when it was made, or edited since), also a start date that
- * is past (shown with its error, to be changed before it starts). One the batch does not have: today for the start, three
- * months after the start for the end (as a new batch's end date is filled in). saved = the batch had that date.
+ * The dates the Start dialog opens with: the batch's own, as saved (when it was made, or edited since), also past
+ * ones. One the batch does not have: today for the start, three months after the start for the end.
+ * saved = the batch had that date.
  */
 export function startDates(
   b: Pick<Batch, 'start_date' | 'end_date'>,
@@ -162,12 +163,11 @@ export function startDates(
   return { from, to: savedTo ? b.end_date! : plusMonths(from, 3), savedFrom, savedTo };
 }
 
-/* What is wrong with the From and To dates of a start ({} = fine). */
-export function startDateIssues(from: string, to: string, today: string = programToday()): Record<string, string> {
+/* What is wrong with the From and To dates of a start ({} = fine): any day, past or future, the To date after the From date. */
+export function startDateIssues(from: string, to: string): Record<string, string> {
   const e: Record<string, string> = {};
   if (!from) e.start_date = 'Start date is required';
   else if (!isPlanDate(from)) e.start_date = 'Enter a valid start date';
-  else if (from < today) e.start_date = 'The start date cannot be before today: choose today or a later date.';
   if (!to) e.end_date = 'End date is required';
   else if (!isPlanDate(to)) e.end_date = 'Enter a valid end date';
   else if (isPlanDate(from) && to <= from) e.end_date = 'End date must be after the start date';
@@ -249,8 +249,8 @@ export function BatchRunDialog({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  /* Told as soon as the dialog shows them (a saved start date that is past), and again on Start. */
-  const dateIssues = action === 'START' ? startDateIssues(dates.from, dates.to, today) : {};
+  /* Told as soon as the dialog shows them (a saved end date not after the start), and again on Start. */
+  const dateIssues = action === 'START' ? startDateIssues(dates.from, dates.to) : {};
   const endIssue = action === 'END' ? endDayIssue(ended, ending.from, !!batch.end_date, today) : '';
 
   useEffect(() => {
@@ -267,7 +267,7 @@ export function BatchRunDialog({
     const missing: Record<string, string> = {};
     if (!email.trim()) missing.email = 'Email is required';
     if (!password) missing.password = 'Password is required';
-    if (action === 'START') Object.assign(missing, startDateIssues(dates.from, dates.to, today));
+    if (action === 'START') Object.assign(missing, startDateIssues(dates.from, dates.to));
     else if (endIssue) missing.end_date = endIssue;
     setErrors(missing);
     if (Object.keys(missing).length) return;
@@ -388,14 +388,13 @@ export function BatchRunDialog({
               <Field
                 id="run-start"
                 label="Start date"
-                hint={opened.savedFrom ? 'As set for this batch; you can change it. Today or a later date.' : 'Not set for this batch: today is filled in.'}
+                hint={opened.savedFrom ? 'As set for this batch; you can change it.' : 'Not set for this batch: today is filled in.'}
                 error={errors.start_date || dateIssues.start_date}
               >
                 <input
                   id="run-start"
                   className="inp"
                   type="date"
-                  min={today}
                   value={dates.from}
                   disabled={busy}
                   aria-invalid={errors.start_date || dateIssues.start_date ? true : undefined}
@@ -416,7 +415,6 @@ export function BatchRunDialog({
                   id="run-end"
                   className="inp"
                   type="date"
-                  min={isPlanDate(dates.from) ? dates.from : today}
                   value={dates.to}
                   disabled={busy}
                   aria-invalid={errors.end_date || dateIssues.end_date ? true : undefined}
