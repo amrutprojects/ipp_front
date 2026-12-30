@@ -370,6 +370,25 @@ describe('Create batch: dates, delivery mode and technology', () => {
     ]);
   });
 
+  it.each([
+    ['both past', '2020-01-06', '2020-04-06'],
+    ['both far ahead', '2099-01-05', '2099-04-05'],
+  ])('takes any dates, no day of the calendar closed: %s', async (_, from, to) => {
+    const calls = mockApi();
+    const dialog = await openDialog();
+    for (const box of [startBox(dialog), endBox(dialog)]) {
+      expect(box).not.toHaveAttribute('min');
+      expect(box).not.toHaveAttribute('max');
+    }
+    await nameAndCentre(dialog);
+    await waitFor(() => expect(within(dialog).getByRole('option', { name: 'Web Design (T03)' })).toBeInTheDocument());
+    await userEvent.selectOptions(within(dialog).getByLabelText(/^Technology/), 'T03');
+    datesOf(dialog, from, to);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Create batch' }));
+    await screen.findByText(/Batch "Pune Batch 1" created/);
+    expect(sent(calls, 'POST')).toMatchObject([{ start_date: from, end_date: to }]);
+  });
+
   it('checks the dates before anything is sent', async () => {
     const calls = mockApi();
     const dialog = await openDialog();

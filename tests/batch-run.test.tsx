@@ -189,7 +189,7 @@ describe('starting a batch', () => {
     expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 
-  it('then asks the e-mail, password and the batch’s start and end dates (no time): a past saved start date is told at once and must be changed; a wrong password is shown; it starts', async () => {
+  it('then asks the e-mail, password and the batch’s start and end dates (no time), any day; an end not after the start is told at once; a wrong password is shown; it starts', async () => {
     let wrong = true;
     const calls = mockApi(() =>
       wrong
@@ -202,7 +202,7 @@ describe('starting a batch', () => {
           }),
     );
     const onChanged = vi.fn();
-    /* Its saved dates: 1 December 2026 – 28 February 2027 (the start is past). */
+    /* Its saved dates: 1 December 2026 – 28 February 2027 (the start is past, which is fine). */
     render(<BatchRunCell batch={batchOf(NOT_STARTED)} canEdit onChanged={onChanged} />);
     await userEvent.click(screen.getByRole('button', { name: 'Start batch' }));
     await screen.findByRole('cell', { name: 'Asha' });
@@ -210,31 +210,29 @@ describe('starting a batch', () => {
     expect(screen.getByRole('alertdialog', { name: 'Start batch: please confirm' })).toBeInTheDocument();
 
     const dialog = () => screen.getByRole('alertdialog');
-    /* Days only, the batch's own as saved; the past start date is told at once. */
+    /* Days only, the batch’s own as saved; no day of the calendar is closed. */
     expect(screen.queryByLabelText(/date and time/)).toBeNull();
     const today = programToday();
     const from = screen.getByLabelText(/^Start date/) as HTMLInputElement;
     const to = screen.getByLabelText(/^End date/) as HTMLInputElement;
     expect([from.type, to.type]).toEqual(['date', 'date']);
     expect([from.value, to.value]).toEqual(['2026-12-01', '2027-02-28']);
-    expect(from.min).toBe(today);
-    expect(from).toHaveAccessibleDescription('The start date cannot be before today: choose today or a later date.');
-    expect(from).toHaveAttribute('aria-invalid', 'true');
+    expect([from.min, from.max, to.min, to.max]).toEqual(['', '', '', '']);
+    expect(from).toHaveAccessibleDescription('As set for this batch; you can change it.');
+    expect(from).not.toHaveAttribute('aria-invalid');
 
-    /* Nothing is sent without the e-mail, the password and a start date of today or later. */
+    /* Nothing is sent without the e-mail, the password and an end date after the start. */
     await userEvent.click(within(dialog()).getByRole('button', { name: 'Start batch' }));
     expect(screen.getByText('Email is required')).toBeInTheDocument();
     expect(screen.getByText('Password is required')).toBeInTheDocument();
     await userEvent.type(screen.getByLabelText(/^Email/), 'auditor@example.test');
     await userEvent.type(screen.getByLabelText(/^Password/), 'wrong');
-    await userEvent.click(within(dialog()).getByRole('button', { name: 'Start batch' }));
-    expect(from).toHaveAccessibleDescription('The start date cannot be before today: choose today or a later date.');
     expect(calls.filter((c) => c.method === 'POST')).toEqual([]);
 
     /* A later start date: fine; the saved end date stays as it is. */
     const later = plusDays(today, 7);
     fireEvent.change(from, { target: { value: later } });
-    expect(from).toHaveAccessibleDescription('As set for this batch; you can change it. Today or a later date.');
+    expect(from).toHaveAccessibleDescription('As set for this batch; you can change it.');
     expect(to.value).toBe('2027-02-28');
     fireEvent.change(to, { target: { value: later } });
     expect(to).toHaveAccessibleDescription('End date must be after the start date');
@@ -263,16 +261,20 @@ describe('starting a batch', () => {
     });
   });
 
-  it('sends the batch’s saved dates as they are when its start is today or later', async () => {
+  it.each([
+    ['ahead', 5, 95],
+    ['with a past start', -30, 60],
+    ['both past', -400, -310],
+  ])('sends the batch’s saved dates as they are: %s', async (_, fromDays, toDays) => {
     const calls = mockApi(() => json(200, { data: { ...batchOf({ ...NOT_STARTED, status: 'ONGOING' }), members: [], runs: [] } }));
-    const [from, to] = [plusDays(programToday(), 5), plusDays(programToday(), 95)];
+    const [from, to] = [plusDays(programToday(), fromDays), plusDays(programToday(), toDays)];
     const onChanged = vi.fn();
     render(<BatchRunCell batch={batchOf(NOT_STARTED, { start_date: from, end_date: to })} canEdit onChanged={onChanged} />);
     await userEvent.click(screen.getByRole('button', { name: 'Start batch' }));
     await screen.findByRole('cell', { name: 'Asha' });
     await userEvent.click(screen.getByRole('button', { name: 'Yes, continue' }));
     expect([(screen.getByLabelText(/^Start date/) as HTMLInputElement).value, (screen.getByLabelText(/^End date/) as HTMLInputElement).value]).toEqual([from, to]);
-    expect(screen.getByLabelText(/^Start date/)).toHaveAccessibleDescription('As set for this batch; you can change it. Today or a later date.');
+    expect(screen.getByLabelText(/^Start date/)).toHaveAccessibleDescription('As set for this batch; you can change it.');
     await userEvent.type(screen.getByLabelText(/^Email/), 'auditor@example.test');
     await userEvent.type(screen.getByLabelText(/^Password/), 'Right-Pass1');
     await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Start batch' }));
@@ -336,15 +338,13 @@ describe('starting a batch', () => {
   });
 
   it('checks the start and end dates as the API does', () => {
-    const today = '2026-12-14';
-    expect(startDateIssues('2026-12-14', '2026-12-15', today)).toEqual({});
-    expect(startDateIssues('2027-01-05', '2027-04-05', today)).toEqual({});
-    expect(startDateIssues('2026-12-13', '2027-03-13', today)).toEqual({
-      start_date: 'The start date cannot be before today: choose today or a later date.',
-    });
-    expect(startDateIssues('2026-12-20', '2026-12-20', today)).toEqual({ end_date: 'End date must be after the start date' });
-    expect(startDateIssues('', '', today)).toEqual({ start_date: 'Start date is required', end_date: 'End date is required' });
-    expect(startDateIssues('2026-02-30', '0026-01-01', today)).toEqual({ start_date: 'Enter a valid start date', end_date: 'Enter a valid end date' });
+    /* Any day, past or future. */
+    expect(startDateIssues('2020-01-06', '2020-04-06')).toEqual({});
+    expect(startDateIssues('2020-01-06', '2099-12-31')).toEqual({});
+    expect(startDateIssues('2099-01-05', '2099-04-05')).toEqual({});
+    expect(startDateIssues('2026-12-20', '2026-12-20')).toEqual({ end_date: 'End date must be after the start date' });
+    expect(startDateIssues('', '')).toEqual({ start_date: 'Start date is required', end_date: 'End date is required' });
+    expect(startDateIssues('2026-02-30', '0026-01-01')).toEqual({ start_date: 'Enter a valid start date', end_date: 'Enter a valid end date' });
   });
 
   it('leaves the e-mail and password to be typed: nothing fills them in', async () => {
